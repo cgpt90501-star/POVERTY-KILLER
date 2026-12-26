@@ -25,14 +25,14 @@ Android Gradle app module, manifest, Activity, or Application class.
    and assign it to `PovertyKillerRuntime.host` in `Application.onCreate()`.
    Do not put broker credentials or OpenAI keys in this Android app.
 3. Merge `ANDROID-MANIFEST-REQUIREMENTS.xml` into the actual app manifest.
-4. Add the AI control's Activity Result flow:
-   - Obtain `MediaProjectionManager`.
-   - Launch `createScreenCaptureIntent()` only after the user taps Start AI.
-   - If Android returns RESULT_OK, start `Mt5VisionCaptureService` with
-     `EXTRA_RESULT_CODE` and `EXTRA_RESULT_DATA`.
-   - If the user declines, leave AI stopped and show a clear explanation.
-   - Ask for notification permission on Android 13+ before starting either
-     foreground service.
+4. In the AI screen's `ComponentActivity.onCreate()`, create and retain a
+   `Mt5VisionPermissionFlow(this) { granted, message -> ... }`. Call its
+   `request()` method only from the Start AI button. It requests notification
+   permission on Android 13+, then launches the system MediaProjection consent
+   screen. On approval it starts `Mt5VisionCaptureService` with the one-use
+   result token. Call `stop()` from the AI Stop control. If permission is
+   declined, AI remains stopped and the UI should display the returned message.
+   Request notification permission separately before starting the Robot service.
 5. Start `RobotBackgroundService` only after the user explicitly enables
    Robot; provide a separate Stop control. Never auto-start after reboot,
    force-stop, crash, or a user stop.
