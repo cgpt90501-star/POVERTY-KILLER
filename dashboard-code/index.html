@@ -38,37 +38,95 @@ button,input{font:inherit}button{cursor:pointer;color:inherit}.app{width:min(100
 </div></main>
 <script>
 (()=>{'use strict';
-const $=id=>document.getElementById(id);let mode='manual',lot=0.01,aiOn=false,robotOn=false,risk={sl:null,tp:null},lastNotice='';
+const $=id=>document.getElementById(id);
+let mode='manual',lot=0.01,aiOn=false,robotOn=false,risk={sl:null,tp:null},latestQuote=null,demoVerified=false;
 function notice(msg,type=''){const n=$('notice');n.textContent=msg;n.className='notice'+(type?' '+type:'');}
-function setMode(next){mode=next;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));notice(mode==='manual'?'Manual mode selected. Orders still require a verified DEMO broker connection.':mode==='ai'?'AI mode selected. AI will not start until a real AI service and DEMO broker connection are configured.':'Robot mode selected. The rule-based strategy must be configured and tested before it can trade.')}
+function setText(id,value){$(id).textContent=value}
+function setMode(next){
+ mode=next;
+ document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+ $('aiCaption').textContent=mode==='robot'?(robotOn?'ROBOT START REQUESTED':'ROBOT ENGINE OFF'):mode==='ai'?(aiOn?'AI START REQUESTED':'AI ENGINE OFF'):'MANUAL MODE';
+ $('aiButton').setAttribute('aria-pressed',String(mode==='robot'?robotOn:mode==='ai'?aiOn:false));
+ notice(mode==='manual'?'Manual mode selected. Manual orders require a verified DEMO connection.':mode==='ai'?'AI mode selected. Press the centre control to request AI operation.':'Robot mode selected. Press the centre control to request the rule-based robot.');
+}
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
-$('lotMinus').addEventListener('click',()=>{lot=Math.max(.01,Math.round((lot-.01)*100)/100);$('lotValue').textContent=lot.toFixed(2)});
-$('lotPlus').addEventListener('click',()=>{lot=Math.min(10,Math.round((lot+.01)*100)/100);$('lotValue').textContent=lot.toFixed(2)});
-$('setRisk').addEventListener('click',()=>{const sl=$('slInput').value.trim(),tp=$('tpInput').value.trim();if(!sl||!tp||!Number.isFinite(+sl)||!Number.isFinite(+tp)||+sl<=0||+tp<=0){notice('Enter valid positive Stop Loss and Take Profit prices first.','error');return}if(+sl===+tp){notice('Stop Loss and Take Profit cannot be the same price.','error');return}risk={sl:+sl,tp:+tp};notice('Risk levels saved in this dashboard session. Broker-side validation will be required before any order.','good')});
-function requestOrder(side){if(!risk.sl||!risk.tp){notice('Order blocked: set valid Stop Loss and Take Profit levels first.','error');return}notice(side+' order NOT sent. The cTrader DEMO connection and order-execution backend are not connected yet.','error')}
-$('buyOrder').addEventListener('click',()=>requestOrder('BUY'));$('sellOrder').addEventListener('click',()=>requestOrder('SELL'));
+function setLot(v){lot=Math.max(.01,Math.min(10,Math.round(v*100)/100));setText('lotValue',lot.toFixed(2));window.dispatchEvent(new CustomEvent('pk:lot-change',{detail:{lot}}))}
+$('lotMinus').addEventListener('click',()=>setLot(lot-.01));
+$('lotPlus').addEventListener('click',()=>setLot(lot+.01));
+$('setRisk').addEventListener('click',()=>{
+ const sl=$('slInput').value.trim(),tp=$('tpInput').value.trim();
+ if(!sl||!tp||!Number.isFinite(+sl)||!Number.isFinite(+tp)||+sl<=0||+tp<=0){notice('Enter valid positive Stop Loss and Take Profit prices first.','error');return}
+ if(+sl===+tp){notice('Stop Loss and Take Profit cannot be the same price.','error');return}
+ if(latestQuote){const mid=(latestQuote.bid+latestQuote.ask)/2;if((+sl<mid&&+tp<mid)||(+sl>mid&&+tp>mid)){notice('Check SL/TP direction against the current price before saving.','error');return}}
+ risk={sl:+sl,tp:+tp};
+ window.dispatchEvent(new CustomEvent('pk:risk-settings',{detail:{stopLoss:risk.sl,takeProfit:risk.tp,lot}}));
+ notice('SL and TP saved locally. The broker must validate them again before an order.','good');
+});
+function requestOrder(side){
+ if(mode!=='manual'){notice('Select MANUAL mode before using manual BUY/SELL buttons.','error');return}
+ if(!risk.sl||!risk.tp){notice('Order blocked: set valid Stop Loss and Take Profit levels first.','error');return}
+ if(!demoVerified||!latestQuote){notice('Order blocked: waiting for a verified DEMO account and live quote. No order was sent.','error');return}
+ window.dispatchEvent(new CustomEvent('pk:manual-order-request',{detail:{side,lot,stopLoss:risk.sl,takeProfit:risk.tp,symbol:$('symbol').textContent}}));
+ notice(side+' request prepared, but not sent: no trusted order-execution bridge is connected.','error');
+}
+$('buyOrder').addEventListener('click',()=>requestOrder('BUY'));
+$('sellOrder').addEventListener('click',()=>requestOrder('SELL'));
 $('aiButton').addEventListener('click',()=>{
- const engine=mode==='robot'?'robot':'ai';
- if(engine==='ai'){aiOn=!aiOn;$('aiButton').setAttribute('aria-pressed',String(aiOn));$('aiCaption').textContent=aiOn?'AI START REQUESTED':'AI ENGINE OFF';}
- else{robotOn=!robotOn;$('aiButton').setAttribute('aria-pressed',String(robotOn));$('aiCaption').textContent=robotOn?'ROBOT START REQUESTED':'ROBOT ENGINE OFF';}
- window.dispatchEvent(new CustomEvent('pk:engine-toggle',{detail:{engine,enabled:engine==='ai'?aiOn:robotOn}}));
- $('analysisState').textContent='BACKEND REQUIRED';
- notice((engine==='ai'?'AI':'Robot')+(engine==='ai'?aiOn?' start':' stop':robotOn?' start':' stop')+' requested. No automated trading is active until its service and verified DEMO execution connection are connected.','error');
+ if(mode==='manual'){notice('Choose AI ENGINE or ROBOT mode first.','error');return}
+ const engine=mode,enabled=engine==='ai'?!aiOn:!robotOn;
+ if(engine==='ai')aiOn=enabled;else robotOn=enabled;
+ $('aiButton').setAttribute('aria-pressed',String(enabled));
+ $('aiCaption').textContent=engine==='ai'?(enabled?'AI START REQUESTED':'AI ENGINE OFF'):(enabled?'ROBOT START REQUESTED':'ROBOT ENGINE OFF');
+ window.dispatchEvent(new CustomEvent('pk:engine-toggle',{detail:{engine,enabled}}));
+ notice((engine==='ai'?'AI':'Robot')+(enabled?' start':' stop')+' requested. Trading remains inactive until the real service and verified DEMO execution connection are connected.','error');
 });
-// Backend integration is event-driven: incoming cached/streamed values update the UI without polling.
+const validNum=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));
+function clearLiveValues(){
+ latestQuote=null;
+ setText('price','— / —');setText('spread','—');setText('session','—');setText('timeframe','—');setText('trend','—');
+ setText('rsiValue','—');setText('rsiState','Waiting for data');setText('maWhite','MA WHITE · —');setText('maYellow','MA YELLOW · —');
+ setText('buyStrength','—%');setText('sellStrength','—%');$('buyFill').style.width='0%';$('sellFill').style.width='0%';
+ setText('strengthState','NO MARKET FEED');setText('buySignal','—');setText('sellSignal','—');setText('buySignalSub','WAITING FOR SIGNAL');setText('sellSignalSub','WAITING FOR SIGNAL');
+ $('buySignalCard').classList.add('neutral');$('buySignalCard').classList.remove('sell');$('sellSignalCard').classList.add('neutral');$('sellSignalCard').classList.remove('sell');
+ setText('analysisState','AWAITING VERIFIED DATA');
+}
 window.addEventListener('pk:market-update',event=>{
- const d=event.detail||{};const num=v=>Number.isFinite(Number(v))?Number(v):null;const fmt=(v,n=5)=>v===null?'—':v.toFixed(n);
- const bid=num(d.bid),ask=num(d.ask),rsi=num(d.rsi),buy=num(d.buyStrength),sell=num(d.sellStrength);
- if(d.symbol)$('symbol').textContent=String(d.symbol);
- if(bid!==null&&ask!==null){$('price').textContent=fmt(bid)+' / '+fmt(ask);$('connectionText').textContent='DEMO FEED';$('connectionStatus').querySelector('.dot').style.background='#76e6b0';}
- if(num(d.spread)!==null)$('spread').textContent=fmt(num(d.spread),1)+' pips';
- if(rsi!==null&&rsi>=0&&rsi<=100){$('rsiValue').textContent=rsi.toFixed(2);$('rsiState').textContent=rsi>=70?'Overbought':rsi<=30?'Oversold':'Neutral range';}
- if(num(d.maWhite)!==null)$('maWhite').textContent='MA WHITE · '+fmt(num(d.maWhite));
- if(num(d.maYellow)!==null)$('maYellow').textContent='MA YELLOW · '+fmt(num(d.maYellow));
- if(buy!==null&&sell!==null&&buy>=0&&sell>=0&&buy+sell>0){const total=buy+sell,bp=100*buy/total,sp=100-bp;$('buyStrength').textContent=bp.toFixed(0)+'%';$('sellStrength').textContent=sp.toFixed(0)+'%';$('buyFill').style.width=bp+'%';$('sellFill').style.width=sp+'%';$('strengthState').textContent='STREAMING DATA';$('buySignalSub').textContent=bp>55?'BUY PRESSURE LEADING':'BUY PRESSURE';$('sellSignalSub').textContent=sp>55?'SELL PRESSURE LEADING':'SELL PRESSURE';}
- if(d.session)$('session').textContent=String(d.session);if(d.timeframe)$('timeframe').textContent=String(d.timeframe);if(d.trend)$('trend').textContent=String(d.trend);
- $('analysisState').textContent='MARKET DATA UPDATED';
+ const d=event.detail||{};
+ if(d.bid!==undefined||d.ask!==undefined){
+  if(!validNum(d.bid)||!validNum(d.ask)||Number(d.bid)<=0||Number(d.ask)<=0||Number(d.bid)>Number(d.ask)){notice('Invalid broker quote received. Live values rejected.','error');return}
+  latestQuote={bid:Number(d.bid),ask:Number(d.ask)};
+  const digits=Number.isInteger(d.digits)&&d.digits>=0&&d.digits<=8?d.digits:5;
+  setText('price',latestQuote.bid.toFixed(digits)+' / '+latestQuote.ask.toFixed(digits));
+ }
+ if(typeof d.symbol==='string'&&d.symbol.trim())setText('symbol',d.symbol.trim());
+ if(validNum(d.spreadPips)&&Number(d.spreadPips)>=0)setText('spread',Number(d.spreadPips).toFixed(1)+' pips');
+ if(validNum(d.rsi)&&Number(d.rsi)>=0&&Number(d.rsi)<=100){const r=Number(d.rsi);setText('rsiValue',r.toFixed(2));setText('rsiState',r>=70?'Overbought':r<=30?'Oversold':'Neutral range')}
+ const digits=Number.isInteger(d.digits)&&d.digits>=0&&d.digits<=8?d.digits:5;
+ if(validNum(d.maWhite))setText('maWhite','MA WHITE · '+Number(d.maWhite).toFixed(digits));
+ if(validNum(d.maYellow))setText('maYellow','MA YELLOW · '+Number(d.maYellow).toFixed(digits));
+ if(validNum(d.buyStrength)&&validNum(d.sellStrength)&&Number(d.buyStrength)>=0&&Number(d.sellStrength)>=0&&Number(d.buyStrength)<=100&&Number(d.sellStrength)<=100&&(Number(d.buyStrength)+Number(d.sellStrength)>0)){
+  const total=Number(d.buyStrength)+Number(d.sellStrength),bp=100*Number(d.buyStrength)/total,sp=100-bp;
+  setText('buyStrength',bp.toFixed(0)+'%');setText('sellStrength',sp.toFixed(0)+'%');$('buyFill').style.width=bp+'%';$('sellFill').style.width=sp+'%';setText('strengthState','DATA RECEIVED');
+ }
+ const signal=typeof d.signal==='string'?d.signal.toUpperCase():'';
+ if(['BUY','SELL','NEUTRAL'].includes(signal)){
+  setText('buySignal',signal==='BUY'?'BUY':'—');setText('sellSignal',signal==='SELL'?'SELL':'—');
+  setText('buySignalSub',signal==='BUY'?'ENGINE SIGNAL':'NO BUY SIGNAL');setText('sellSignalSub',signal==='SELL'?'ENGINE SIGNAL':'NO SELL SIGNAL');
+  $('buySignalCard').classList.toggle('neutral',signal!=='BUY');$('buySignalCard').classList.toggle('sell',signal==='SELL');
+  $('sellSignalCard').classList.toggle('neutral',signal!=='SELL');$('sellSignalCard').classList.toggle('sell',signal==='SELL');
+ }else{setText('buySignal','—');setText('sellSignal','—');setText('buySignalSub','WAITING FOR SIGNAL');setText('sellSignalSub','WAITING FOR SIGNAL')}
+ if(typeof d.session==='string')setText('session',d.session);
+ if(typeof d.timeframe==='string')setText('timeframe',d.timeframe);
+ if(typeof d.trend==='string')setText('trend',d.trend);
+ setText('analysisState','MARKET DATA RECEIVED');
 });
-window.addEventListener('pk:connection-status',event=>{const d=event.detail||{};$('connectionText').textContent=d.connected?'DEMO CONNECTED':'NOT CONNECTED';$('connectionStatus').querySelector('.dot').style.background=d.connected?'#76e6b0':'#d3a45d';});
+window.addEventListener('pk:connection-status',event=>{
+ const d=event.detail||{},connected=d.connected===true&&d.environment==='DEMO'&&d.accountVerified===true;
+ demoVerified=connected;
+ setText('connectionText',connected?'DEMO CONNECTED':'NOT CONNECTED');
+ $('connectionStatus').querySelector('.dot').style.background=connected?'#9be4bd':'#d3a45d';
+ if(!connected){clearLiveValues();notice('Broker connection is not verified as DEMO. Live values are cleared and orders remain blocked.','error')}
+ else notice('DEMO account identity verified. Waiting for market-data updates.','good');
+});
 })();
 </script></body></html>
