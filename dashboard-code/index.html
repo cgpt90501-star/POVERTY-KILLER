@@ -66,7 +66,10 @@ function requestOrder(side){
  if(mode!=='manual'){notice('Select MANUAL mode before using manual BUY/SELL buttons.','error');return}
  if(!risk.sl||!risk.tp){notice('Order blocked: set valid Stop Loss and Take Profit levels first.','error');return}
  if(!demoVerified||!latestQuote){notice('Order blocked: waiting for a verified DEMO account and live quote. No order was sent.','error');return}
- window.dispatchEvent(new CustomEvent('pk:manual-order-request',{detail:{side,lot,stopLoss:risk.sl,takeProfit:risk.tp,symbol:$('symbol').textContent}}));
+ const entry=side==='BUY'?latestQuote.ask:latestQuote.bid;
+ if(side==='BUY'&&(risk.sl>=entry||risk.tp<=entry)){notice('BUY blocked: Stop Loss must be below entry and Take Profit must be above entry.','error');return}
+ if(side==='SELL'&&(risk.sl<=entry||risk.tp>=entry)){notice('SELL blocked: Stop Loss must be above entry and Take Profit must be below entry.','error');return}
+ window.dispatchEvent(new CustomEvent('pk:manual-order-request',{detail:{side,lot,stopLoss:risk.sl,takeProfit:risk.tp,symbol:$('symbol').textContent,referencePrice:entry}}));
  notice(side+' request prepared, but not sent: no trusted order-execution bridge is connected.','error');
 }
 $('buyOrder').addEventListener('click',()=>requestOrder('BUY'));
