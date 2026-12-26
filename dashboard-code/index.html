@@ -47,8 +47,28 @@ $('lotPlus').addEventListener('click',()=>{lot=Math.min(10,Math.round((lot+.01)*
 $('setRisk').addEventListener('click',()=>{const sl=$('slInput').value.trim(),tp=$('tpInput').value.trim();if(!sl||!tp||!Number.isFinite(+sl)||!Number.isFinite(+tp)||+sl<=0||+tp<=0){notice('Enter valid positive Stop Loss and Take Profit prices first.','error');return}if(+sl===+tp){notice('Stop Loss and Take Profit cannot be the same price.','error');return}risk={sl:+sl,tp:+tp};notice('Risk levels saved in this dashboard session. Broker-side validation will be required before any order.','good')});
 function requestOrder(side){if(!risk.sl||!risk.tp){notice('Order blocked: set valid Stop Loss and Take Profit levels first.','error');return}notice(side+' order NOT sent. The cTrader DEMO connection and order-execution backend are not connected yet.','error')}
 $('buyOrder').addEventListener('click',()=>requestOrder('BUY'));$('sellOrder').addEventListener('click',()=>requestOrder('SELL'));
-$('aiButton').addEventListener('click',()=>{if(!aiOn){aiOn=true;$('aiButton').setAttribute('aria-pressed','true');$('aiCaption').textContent='AI REQUESTED';$('analysisState').textContent='BACKEND REQUIRED';notice('AI start requested, but AI trading is not active: connect the AI service and verified DEMO execution backend first.','error')}else{aiOn=false;$('aiButton').setAttribute('aria-pressed','false');$('aiCaption').textContent='AI ENGINE OFF';notice('AI engine switched off in the dashboard.')}});
-document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.mode==='robot'){robotOn=false;notice('Robot mode selected. Automatic trading remains off until the rule engine and DEMO connection are implemented.')}}));
-$('timeframe').addEventListener?.('click',()=>{});
+$('aiButton').addEventListener('click',()=>{
+ const engine=mode==='robot'?'robot':'ai';
+ if(engine==='ai'){aiOn=!aiOn;$('aiButton').setAttribute('aria-pressed',String(aiOn));$('aiCaption').textContent=aiOn?'AI START REQUESTED':'AI ENGINE OFF';}
+ else{robotOn=!robotOn;$('aiButton').setAttribute('aria-pressed',String(robotOn));$('aiCaption').textContent=robotOn?'ROBOT START REQUESTED':'ROBOT ENGINE OFF';}
+ window.dispatchEvent(new CustomEvent('pk:engine-toggle',{detail:{engine,enabled:engine==='ai'?aiOn:robotOn}}));
+ $('analysisState').textContent='BACKEND REQUIRED';
+ notice((engine==='ai'?'AI':'Robot')+(engine==='ai'?aiOn?' start':' stop':robotOn?' start':' stop')+' requested. No automated trading is active until its service and verified DEMO execution connection are connected.','error');
+});
+// Backend integration is event-driven: incoming cached/streamed values update the UI without polling.
+window.addEventListener('pk:market-update',event=>{
+ const d=event.detail||{};const num=v=>Number.isFinite(Number(v))?Number(v):null;const fmt=(v,n=5)=>v===null?'—':v.toFixed(n);
+ const bid=num(d.bid),ask=num(d.ask),rsi=num(d.rsi),buy=num(d.buyStrength),sell=num(d.sellStrength);
+ if(d.symbol)$('symbol').textContent=String(d.symbol);
+ if(bid!==null&&ask!==null){$('price').textContent=fmt(bid)+' / '+fmt(ask);$('connectionText').textContent='DEMO FEED';$('connectionStatus').querySelector('.dot').style.background='#76e6b0';}
+ if(num(d.spread)!==null)$('spread').textContent=fmt(num(d.spread),1)+' pips';
+ if(rsi!==null&&rsi>=0&&rsi<=100){$('rsiValue').textContent=rsi.toFixed(2);$('rsiState').textContent=rsi>=70?'Overbought':rsi<=30?'Oversold':'Neutral range';}
+ if(num(d.maWhite)!==null)$('maWhite').textContent='MA WHITE · '+fmt(num(d.maWhite));
+ if(num(d.maYellow)!==null)$('maYellow').textContent='MA YELLOW · '+fmt(num(d.maYellow));
+ if(buy!==null&&sell!==null&&buy>=0&&sell>=0&&buy+sell>0){const total=buy+sell,bp=100*buy/total,sp=100-bp;$('buyStrength').textContent=bp.toFixed(0)+'%';$('sellStrength').textContent=sp.toFixed(0)+'%';$('buyFill').style.width=bp+'%';$('sellFill').style.width=sp+'%';$('strengthState').textContent='STREAMING DATA';$('buySignalSub').textContent=bp>55?'BUY PRESSURE LEADING':'BUY PRESSURE';$('sellSignalSub').textContent=sp>55?'SELL PRESSURE LEADING':'SELL PRESSURE';}
+ if(d.session)$('session').textContent=String(d.session);if(d.timeframe)$('timeframe').textContent=String(d.timeframe);if(d.trend)$('trend').textContent=String(d.trend);
+ $('analysisState').textContent='MARKET DATA UPDATED';
+});
+window.addEventListener('pk:connection-status',event=>{const d=event.detail||{};$('connectionText').textContent=d.connected?'DEMO CONNECTED':'NOT CONNECTED';$('connectionStatus').querySelector('.dot').style.background=d.connected?'#76e6b0':'#d3a45d';});
 })();
 </script></body></html>
