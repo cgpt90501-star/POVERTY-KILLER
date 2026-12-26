@@ -1,20 +1,20 @@
-"""POVERTY KILLER deterministic EUR/USD Robot engine.
+"""POVERTY KILLER deterministic EUR/USD Robot strategy.
 
-Pure strategy evaluation over a prepared snapshot. This module never calls the
-broker, fetches candles, polls market data, or submits orders. The shared
-execution/risk service must independently validate every candidate.
+Pure decision logic over one prepared, completed-candle snapshot. This module
+never polls cTrader, downloads candles, calls an AI provider, or submits orders.
+The shared server-side execution service must independently re-check all risk,
+broker constraints, DEMO identity, and idempotency before execution.
 
-Strategy copied from the user's ISAAC-AI EUR/USD breakout-and-retest rules,
-with the additional explicit five-pip breakout and two-candle retest-hold
-checks recorded in the earlier strategy specification. Any missing evidence
-means WAIT, never a guessed trade.
+The account owner chooses the lot in the dashboard. The engine never silently
+changes that lot or calculates a replacement size. It rejects the chosen lot
+if broker bounds/step are invalid or if its estimated stop-loss exposure would
+exceed the configured 1% equity risk ceiling.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
 from math import isfinite
-from typing import Optional
 
 
 class Side(str, Enum):
@@ -35,13 +35,17 @@ class RobotRules:
     ema_slow: int = 200
     rsi_period: int = 14
     atr_period: int = 14
-    min_breakout_pips: float = 5.0
-    retest_hold_candles: int = 2
-    buy_rsi_min: float = 45.0
-    buy_rsi_max: float = 65.0
-    sell_rsi_min: float = 35.0
-    sell_rsi_max: float = 55.0
+    minimum_breakout_pips: float = 2.0
+    breakout_spread_multiple: float = 1.5
+    breakout_atr_fraction: float = 0.15
+    buy_rsi_min: float = 40.0
+    buy_rsi_max: float = 70.0
+    sell_rsi_min: float = 30.0
+    sell_rsi_max: float = 60.0
+    preferred_buy_rsi: tuple[float, float] = (45.0, 65.0)
+    preferred_sell_rsi: tuple[float, float] = (35.0, 55.0)
     max_distance_from_ema50_pips: float = 60.0
+    max_ema_distance_atr_multiple: float = 1.5
     stop_min_pips: float = 12.0
     stop_max_pips: float = 18.0
     first_target_r: float = 2.0
@@ -79,32 +83,46 @@ class RobotSnapshot:
     stop_beyond_retest_extreme: bool
     m15_confirmation: str
     rsi14: float
-    adx14: float
+    atr14_pips: float
     distance_from_ema50_pips: float
     stop_distance_pips: float
     support_resistance_room_r: float
+    spread_pips: float
     daily_losses: int
     daily_entries: int
     daily_equity_change_percent: float
     open_positions: int
+    # Lot is chosen by the user in the dashboard; it is never auto-sized.
+    user_selected_lot: float
+    broker_min_lot: float
+    broker_max_lot: float
+    broker_lot_step: float
     pip_value_per_lot: float
     equity: float
-    available_volume_step: float = 0.01
 
 
 @dataclass(frozen=True)
 class TradeCandidate:
     side: Side
     reason: str
+    user_selected_lot: float
+    estimated_stop_risk_percent: float
     stop_distance_pips: float
     first_target_r: float
     final_target_r: float
     scale_out_fraction: float
-    risk_per_trade_percent: float
+    risk_limit_percent: float
 
 
 def _finite(value: float) -> bool:
-    return isfinite(float(value))
+    try:
+        return isfinite(float(value))
+    except (TypeError, ValueError):
+        return False
+
+
+def _wait(reason: str) -> TradeCandidate:
+    return TradeCandidate(Side.WAIT, reason, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
 
 class RobotTradingEngine:
@@ -114,65 +132,126 @@ class RobotTradingEngine:
     def evaluate(self, s: RobotSnapshot) -> TradeCandidate:
         r = self.rules
         if s.symbol != r.symbol:
-            return self._wait("Only EUR/USD is enabled.")
+            return _wait("Only EUR/USD is enabled.")
         if not s.data_fresh or not s.demo_account_verified:
-            return self._wait("Fresh data and verified DEMO identity are required.")
-        if not (s.session_allowed and s.high_impact_news_clear):
-            return self._wait("Outside approved session or inside the high-impact news blackout.")
-        if not (s.spread_allowed and s.volatility_allowed):
-            return self._wait("Spread or volatility filter rejected the setup.")
+            return _wait("Fresh market data and verified DEMO account identity are required.")
+        if not s.session_allowed or not s.high_impact_news_clear:
+            return _wait("Outside the approved session or inside the major-news blackout.")
+        if not s.spread_allowed or not s.volatility_allowed:
+            return _wait("Spread or volatility protection rejected this setup.")
         if s.daily_losses >= r.max_daily_losses or s.daily_entries >= r.max_daily_entries:
-            return self._wait("Daily loss or entry limit reached.")
+            return _wait("Daily loss or entry limit reached.")
+        if not _finite(s.daily_equity_change_percent):
+            return _wait("Daily equity result is missing.")
         if s.daily_equity_change_percent <= -r.daily_loss_stop_percent:
-            return self._wait("Daily equity-loss protection reached.")
+            return _wait("Daily equity-loss protection reached.")
         if s.daily_equity_change_percent >= r.daily_profit_protection_percent:
-            return self._wait("Daily profit-protection target reached.")
+            return _wait("Daily profit-protection target reached.")
         if s.open_positions >= r.max_open_positions:
-            return self._wait("Maximum open-position limit reached.")
-        values = (s.breakout_distance_pips, s.rsi14, s.adx14, s.distance_from_ema50_pips,
-                  s.stop_distance_pips, s.support_resistance_room_r, s.pip_value_per_lot,
-                  s.equity, s.daily_equity_change_percent)
-        if not all(_finite(v) for v in values):
-            return self._wait("Required indicator or risk evidence is missing.")
-        if s.breakout_distance_pips < r.min_breakout_pips:
-            return self._wait("H1 structure breakout is smaller than the required five pips.")
-        if s.retest_hold_count < r.retest_hold_candles or not s.m15_candle_closed:
-            return self._wait("The M15 retest/confirmation candle is not fully closed and confirmed.")
-        if not s.stop_beyond_retest_extreme:
-            return self._wait("Stop Loss is not confirmed beyond the retest swing extreme.")
-        if s.distance_from_ema50_pips > r.max_distance_from_ema50_pips:
-            return self._wait("Price is too extended from EMA50.")
+            return _wait("Maximum open-position limit reached.")
+        if not s.m15_candle_closed:
+            return _wait("Wait for the M15 confirmation candle to close.")
+
+        numeric = (
+            s.breakout_distance_pips, s.rsi14, s.atr14_pips,
+            s.distance_from_ema50_pips, s.stop_distance_pips,
+            s.support_resistance_room_r, s.spread_pips,
+            s.user_selected_lot, s.broker_min_lot, s.broker_max_lot,
+            s.broker_lot_step, s.pip_value_per_lot, s.equity,
+        )
+        if not all(_finite(v) for v in numeric):
+            return _wait("Required market, broker or lot information is missing.")
+        if s.atr14_pips <= 0 or s.spread_pips < 0 or s.equity <= 0:
+            return _wait("ATR, spread or account equity is invalid.")
+        if s.pip_value_per_lot <= 0 or s.broker_lot_step <= 0:
+            return _wait("Broker pip value or volume step is invalid.")
+        if s.broker_min_lot <= 0 or s.broker_max_lot < s.broker_min_lot:
+            return _wait("Broker lot limits are invalid.")
+        if not (s.broker_min_lot <= s.user_selected_lot <= s.broker_max_lot):
+            return _wait("The lot selected in the dashboard is outside broker limits.")
+        step_units = (s.user_selected_lot - s.broker_min_lot) / s.broker_lot_step
+        if abs(step_units - round(step_units)) > 1e-6:
+            return _wait("The selected lot does not match the broker's volume step.")
+
+        # Keep the chosen lot, but reject it if its stop-loss exposure exceeds 1%.
         if not (r.stop_min_pips <= s.stop_distance_pips <= r.stop_max_pips):
-            return self._wait("Structural stop distance is outside the 12–18 pip rule.")
-        if s.adx14 < 20:
-            return self._wait("ADX trend-strength filter is not satisfied.")
+            return _wait("A valid structural Stop Loss must be between 12 and 18 pips.")
+        estimated_risk = (
+            s.user_selected_lot * s.pip_value_per_lot * s.stop_distance_pips
+            / s.equity * 100.0
+        )
+        if estimated_risk > r.risk_per_trade_percent + 1e-9:
+            return _wait(
+                f"Your selected lot risks approximately {estimated_risk:.2f}% at this Stop Loss; "
+                f"the limit is {r.risk_per_trade_percent:.2f}%. Choose a smaller lot."
+            )
 
-        buy_trend = (s.h1_trend.upper() == "BULLISH" and s.h4_trend.upper() == "BULLISH"
-                     and s.price_above_ema50_h1 and s.price_above_ema200_h1
-                     and s.price_above_ema50_h4 and s.price_above_ema200_h4)
-        sell_trend = (s.h1_trend.upper() == "BEARISH" and s.h4_trend.upper() == "BEARISH"
-                      and not s.price_above_ema50_h1 and not s.price_above_ema200_h1
-                      and not s.price_above_ema50_h4 and not s.price_above_ema200_h4)
+        # Adaptive breakout threshold avoids both tiny noise breaks and a rigid 5-pip rule.
+        breakout_floor = max(
+            r.minimum_breakout_pips,
+            s.spread_pips * r.breakout_spread_multiple,
+            s.atr14_pips * r.breakout_atr_fraction,
+        )
+        if s.breakout_distance_pips < breakout_floor:
+            return _wait("The structure break is not sufficiently clear relative to spread and ATR.")
+        if s.retest_hold_count < 1:
+            return _wait("A retest of the broken H1 level has not been confirmed.")
+        if not s.stop_beyond_retest_extreme:
+            return _wait("Stop Loss must sit beyond the retest swing extreme.")
 
-        if (buy_trend and s.h1_structure_break.upper() == "RESISTANCE"
-                and s.m15_confirmation.upper() in {"BULLISH_ENGULFING", "BULLISH_PIN_BAR"}
-                and r.buy_rsi_min <= s.rsi14 <= r.buy_rsi_max):
-            return self._candidate(Side.BUY, s, "H1/H4 bullish alignment, H1 resistance breakout, two-candle M15 retest hold, bullish candle and RSI confirmation.")
-        if (sell_trend and s.h1_structure_break.upper() == "SUPPORT"
-                and s.m15_confirmation.upper() in {"BEARISH_ENGULFING", "BEARISH_PIN_BAR"}
-                and r.sell_rsi_min <= s.rsi14 <= r.sell_rsi_max):
-            return self._candidate(Side.SELL, s, "H1/H4 bearish alignment, H1 support breakdown, two-candle M15 retest hold, bearish candle and RSI confirmation.")
-        return self._wait("No complete breakout-and-retest setup. Wait for a new completed M15 candle.")
+        # Avoid chasing an extended move; ATR adapts the distance cap to volatility.
+        extension_limit = min(
+            r.max_distance_from_ema50_pips,
+            max(12.0, s.atr14_pips * r.max_ema_distance_atr_multiple),
+        )
+        if s.distance_from_ema50_pips > extension_limit:
+            return _wait("Price is extended from EMA50; do not chase the move.")
+
+        if not (0.0 <= s.rsi14 <= 100.0):
+            return _wait("RSI reading is invalid.")
+
+        h1 = s.h1_trend.upper()
+        h4 = s.h4_trend.upper()
+        confirmation = s.m15_confirmation.upper()
+        buy_h1 = h1 == "BULLISH" and s.price_above_ema50_h1 and s.price_above_ema200_h1
+        sell_h1 = h1 == "BEARISH" and not s.price_above_ema50_h1 and not s.price_above_ema200_h1
+        # H4 may be aligned or neutral; a clearly opposing H4 trend blocks the entry.
+        buy_h4_ok = h4 in {"BULLISH", "NEUTRAL"}
+        sell_h4_ok = h4 in {"BEARISH", "NEUTRAL"}
+
+        buy_patterns = {"BULLISH_ENGULFING", "BULLISH_PIN_BAR", "BULLISH_STRONG_CLOSE"}
+        sell_patterns = {"BEARISH_ENGULFING", "BEARISH_PIN_BAR", "BEARISH_STRONG_CLOSE"}
+        buy = (
+            buy_h1 and buy_h4_ok and s.h1_structure_break.upper() == "RESISTANCE"
+            and confirmation in buy_patterns and r.buy_rsi_min <= s.rsi14 <= r.buy_rsi_max
+        )
+        sell = (
+            sell_h1 and sell_h4_ok and s.h1_structure_break.upper() == "SUPPORT"
+            and confirmation in sell_patterns and r.sell_rsi_min <= s.rsi14 <= r.sell_rsi_max
+        )
+        if buy:
+            return self._candidate(Side.BUY, s, "H1 bullish trend; H4 aligned/neutral; H1 resistance break and M15 retest confirmation.")
+        if sell:
+            return self._candidate(Side.SELL, s, "H1 bearish trend; H4 aligned/neutral; H1 support break and M15 retest confirmation.")
+        return _wait("No complete breakout-and-retest setup. Wait for the next completed M15 candle.")
 
     def _candidate(self, side: Side, s: RobotSnapshot, reason: str) -> TradeCandidate:
         r = self.rules
         if s.support_resistance_room_r < r.first_target_r:
-            return self._wait("Insufficient room to the next H1 structure for minimum reward/risk.")
+            return _wait("Insufficient room to the next H1 structure for the first 2R target.")
         final_target_r = min(r.second_target_r, s.support_resistance_room_r)
-        return TradeCandidate(side, reason, s.stop_distance_pips, r.first_target_r,
-                              final_target_r, r.first_scale_out_fraction,
-                              r.risk_per_trade_percent)
-
-    @staticmethod
-    def _wait(reason: str) -> TradeCandidate:
-        return TradeCandidate(Side.WAIT, reason, 0.0, 0.0, 0.0, 0.0, 0.0)
+        risk_percent = (
+            s.user_selected_lot * s.pip_value_per_lot * s.stop_distance_pips
+            / s.equity * 100.0
+        )
+        return TradeCandidate(
+            side=side,
+            reason=reason,
+            user_selected_lot=s.user_selected_lot,
+            estimated_stop_risk_percent=risk_percent,
+            stop_distance_pips=s.stop_distance_pips,
+            first_target_r=r.first_target_r,
+            final_target_r=final_target_r,
+            scale_out_fraction=r.first_scale_out_fraction,
+            risk_limit_percent=r.risk_per_trade_percent,
+        )
