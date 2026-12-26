@@ -16,7 +16,7 @@ button,input{font:inherit}button{cursor:pointer;color:inherit}.app{width:min(100
 .notice{margin-top:11px;padding:10px 12px;border-radius:10px;border:1px solid #6b5a35;background:#211c11;color:#e8d39e;font-size:11px}.notice.error{border-color:#8b5555;background:#241517;color:#ffc4bf}.notice.good{border-color:#4c866a;background:#102019;color:#b8f0cf}.footer{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px;color:#71817d;font-size:10px}.hidden{display:none!important}
 @media(max-width:430px){.app{padding:8px 6px 24px}.shell{padding:9px;border-radius:17px}.gridtop{grid-template-columns:.9fr 1.2fr .9fr;gap:6px}.signal{min-height:120px;padding:8px 4px}.slbox{padding:7px 5px}.field input{font-size:12px;padding:8px 4px}.airow{gap:5px}.metric{padding:8px 6px}.aiButton{width:68px;height:68px}.lower{gap:7px}.section{padding:9px}.tradebtn .symbol{font-size:22px}.status{padding:6px 7px;font-size:10px}}
 @media(min-width:600px){.app{padding-top:24px}.shell{padding:18px}.gridtop{gap:13px}.section{padding:15px}.signal{min-height:160px}}
-</style></head>
+.aiReport{margin-top:12px;padding:10px;border:1px solid #665638;border-radius:12px;background:linear-gradient(145deg,#171910,#0c1213)}.aiReportHead{display:flex;justify-content:space-between;gap:8px;align-items:center;color:var(--gold2);font-size:10px;letter-spacing:.08em}.aiReportHead strong{font-size:12px;color:#d8e8dc}.aiReport p{font-size:11px;line-height:1.5;color:#d0d9d3;margin:9px 0}.aiReportGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.aiReportGrid>div{min-width:0;border:1px solid #2c3938;border-radius:8px;padding:7px;background:#0a1011}.aiReportGrid small{display:block;font-size:9px;color:#91a19a;margin-bottom:4px}.aiReportGrid b{display:block;font-size:11px;color:#f0dfad;overflow-wrap:anywhere}.aiReportFoot{margin-top:8px;padding-top:7px;border-top:1px solid #2a3533;font-size:10px;line-height:1.4;color:#9eaaa4}</style></head>
 <body><main class="app"><div class="shell">
 <header class="header"><div class="brand"><div class="crest">♛</div><div><h1>POVERTY KILLER</h1><p>TRADING TERMINAL</p></div></div><div class="status" id="connectionStatus"><i class="dot"></i><span id="connectionText">NOT CONNECTED</span></div></header>
 <nav class="modebar" aria-label="Trading mode"><button class="mode" data-mode="manual" aria-pressed="true">MANUAL</button><button class="mode" data-mode="ai" aria-pressed="false">AI ENGINE</button><button class="mode" data-mode="robot" aria-pressed="false">ROBOT</button></nav>
@@ -31,7 +31,7 @@ button,input{font:inherit}button{cursor:pointer;color:inherit}.app{width:min(100
 <div class="metric"><div class="name">MOVING AVERAGES</div><div class="value" style="font-size:14px;color:#f1e2b6" id="maWhite">MA WHITE · —</div><div class="foot" id="maYellow">MA YELLOW · —</div></div></div>
 </section>
 <section class="section"><div class="sectiontitle"><h2>BUY / SELL PRESSURE</h2><span class="subtle" id="strengthState">NO MARKET FEED</span></div><div class="strength"><div class="strengthside left"><small>BUY STRENGTH</small><b id="buyStrength">—%</b></div><div class="needle">↔</div><div class="strengthside right"><small>SELL STRENGTH</small><b id="sellStrength">—%</b></div><div class="strengthbar"><div class="buyfill" id="buyFill" style="width:0%"></div><div class="sellfill" id="sellFill" style="width:0%"></div></div></div></section>
-<div class="lower"><section class="section"><div class="sectiontitle"><h2>MARKET DATA INFO</h2><span class="subtle">CACHED FEED</span></div><div class="dataRows"><div class="dataRow"><span>Symbol</span><strong id="symbol">EUR/USD</strong></div><div class="dataRow"><span>Bid / Ask</span><strong id="price">— / —</strong></div><div class="dataRow"><span>Spread</span><strong id="spread">—</strong></div><div class="dataRow"><span>Session</span><strong id="session">—</strong></div><div class="dataRow"><span>Timeframe</span><strong id="timeframe">—</strong></div><div class="dataRow"><span>Trend</span><strong id="trend">—</strong></div></div></section>
+<div class="lower"><section class="section"><div class="sectiontitle"><h2>MARKET DATA INFO</h2><span class="subtle" id="aiReportState">CACHED FEED · AI WAITING</span></div><div class="dataRows"><div class="dataRow"><span>Symbol</span><strong id="symbol">EUR/USD</strong></div><div class="dataRow"><span>Bid / Ask</span><strong id="price">— / —</strong></div><div class="dataRow"><span>Spread</span><strong id="spread">—</strong></div><div class="dataRow"><span>Session</span><strong id="session">—</strong></div><div class="dataRow"><span>Timeframe</span><strong id="timeframe">—</strong></div><div class="dataRow"><span>Trend</span><strong id="trend">—</strong></div></div><div class="aiReport" aria-live="polite"><div class="aiReportHead"><b>AI MARKET READING</b><strong id="aiDecision">WAITING</strong></div><p id="aiSummary">AI analysis will appear here when the connected AI engine returns a verified report.</p><div class="aiReportGrid"><div><small>SETUP STRENGTH</small><b id="aiStrength">—</b></div><div><small>ENTRY</small><b id="aiEntry">—</b></div><div><small>STOP LOSS</small><b id="aiStop">—</b></div><div><small>TAKE PROFIT</small><b id="aiTarget">—</b></div><div><small>LOT IDEA</small><b id="aiLot">—</b></div><div><small>NEXT ACTION</small><b id="aiNext">Waiting for AI</b></div></div><div class="aiReportFoot" id="aiInvalidation">No AI report received yet.</div><div class="aiReportFoot" id="aiReportTime">Not analysed yet</div></div></section>
 <section class="section tradepanel"><div class="sectiontitle"><h2>ORDER EXECUTION</h2><span class="subtle">DEMO ONLY</span></div><div class="tradebuttons"><button class="tradebtn" id="buyOrder"><span class="symbol">↑</span>BUY<small>OPEN LONG</small></button><button class="tradebtn sell" id="sellOrder"><span class="symbol">↓</span>SELL<small>OPEN SHORT</small></button></div><div class="lot"><button class="step" id="lotMinus" aria-label="Decrease lot">−</button><div class="lotvalue"><b id="lotValue">0.01</b><small>LOT SIZE</small></div><button class="step" id="lotPlus" aria-label="Increase lot">+</button></div></section></div>
 <div class="notice" id="notice" role="status" aria-live="polite">Dashboard ready. Connect the DEMO backend to receive real market data and enable order execution.</div>
 <div class="footer"><span>EUR/USD · DEMO DEVELOPMENT</span><span>UI refresh uses local state only · No polling</span></div>
@@ -93,6 +93,27 @@ function clearLiveValues(){
  $('buySignalCard').classList.add('neutral');$('buySignalCard').classList.remove('sell');$('sellSignalCard').classList.add('neutral');$('sellSignalCard').classList.remove('sell');
  setText('analysisState','AWAITING VERIFIED DATA');
 }
+
+window.addEventListener('pk:ai-analysis-update',event=>{
+ const d=event.detail||{};
+ const allowed=['BUY','SELL','WAIT'];
+ const decision=String(d.decision||'WAIT').toUpperCase();
+ if(!allowed.includes(decision)){notice('Invalid AI report rejected.','error');return}
+ const val=v=>(v===null||v===undefined||v===''?'—':String(v));
+ setText('aiReportState', 'AI REPORT · '+val(d.status||'LATEST'));
+ setText('aiDecision',decision);
+ setText('aiSummary',val(d.summary||d.rationale||'No explanation supplied.'));
+ setText('aiStrength',val(d.setupStrength||d.setup_strength));
+ setText('aiEntry',val(d.entry));
+ setText('aiStop',val(d.stopLoss||d.stop_loss));
+ setText('aiTarget',val(d.takeProfit||d.take_profit));
+ setText('aiLot',val(d.suggestedLot||d.suggested_lot));
+ setText('aiNext',val(d.nextAction||d.next_action|| (decision==='WAIT'?'Wait for a clearer setup':'Review risk and execution checks')));
+ setText('aiInvalidation', 'Invalidation: '+val(d.invalidation||'Not supplied'));
+ setText('aiReportTime', 'Analysed: '+val(d.analysedAt||d.analysed_at)+' · Source: '+val(d.source||'AI engine'));
+ if(d.decision){setText('analysisState','AI REPORT RECEIVED')}
+});
+
 window.addEventListener('pk:market-update',event=>{
  const d=event.detail||{};
  if(d.bid!==undefined||d.ask!==undefined){
