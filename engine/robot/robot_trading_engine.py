@@ -168,8 +168,9 @@ class RobotTradingEngine:
         r = self.rules
         if s.support_resistance_room_r < r.first_target_r:
             return self._wait("Insufficient room to the next H1 structure for minimum reward/risk.")
+        final_target_r = min(r.second_target_r, s.support_resistance_room_r)
         return TradeCandidate(side, reason, s.stop_distance_pips, r.first_target_r,
-                              r.second_target_r, r.first_scale_out_fraction,
+                              final_target_r, r.first_scale_out_fraction,
                               r.risk_per_trade_percent)
 
     @staticmethod
