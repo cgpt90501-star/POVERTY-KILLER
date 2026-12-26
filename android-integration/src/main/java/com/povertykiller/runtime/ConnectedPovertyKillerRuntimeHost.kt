@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - Neither feature can call the other's port.
  *
  * Install once from the future Android Application.onCreate():
- * PovertyKillerRuntime.install(
+ * PovertyKillerRuntimeInstaller.install(
  *     vision = yourVisionProcessor,
  *     robot = yourRobotCycleRunner,
  *     events = yourRuntimeEvents
