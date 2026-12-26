@@ -17,7 +17,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
-import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.graphics.Bitmap
@@ -42,7 +41,6 @@ class Mt5VisionCaptureService : Service() {
     private var worker: HandlerThread? = null
     private var handler: Handler? = null
     private val capturePending = AtomicBoolean(false)
-    private var lastFrameRequestElapsed = 0L
     private var width = 0
     private var height = 0
     private var density = 0
@@ -51,7 +49,6 @@ class Mt5VisionCaptureService : Service() {
         override fun run() {
             if (projection == null) return
             capturePending.set(true)
-            lastFrameRequestElapsed = SystemClock.elapsedRealtime()
             handler?.postDelayed({
                 if (capturePending.compareAndSet(true, false)) {
                     PovertyKillerRuntime.host?.onVisionUnavailable(
@@ -219,9 +216,10 @@ class Mt5VisionCaptureService : Service() {
         reader?.setOnImageAvailableListener(null, null)
         reader?.close()
         reader = null
-        projection?.unregisterCallback(projectionCallback)
-        projection?.stop()
+        val activeProjection = projection
         projection = null
+        activeProjection?.unregisterCallback(projectionCallback)
+        activeProjection?.stop()
         PovertyKillerRuntime.host?.onVisionUnavailable("AI MT5 screen reading stopped.")
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
             @Suppress("DEPRECATION")
