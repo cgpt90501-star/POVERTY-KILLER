@@ -1,22 +1,21 @@
 # Dashboard frontend integration contract
 
-The dashboard frontend is at `dashboard-code/index.html`. It is a dependency-free, responsive browser UI. It makes local controls work, but it does not itself connect to cTrader, run an AI model, implement the robot strategy, or send broker orders.
+The dashboard frontend is `dashboard-code/index.html`. It is a dependency-free responsive browser UI. It has no broker connection, AI model, robot strategy or direct order capability. It never invents live readings.
 
 ## Events emitted by the dashboard
 
-### Engine toggle
-The dashboard emits `pk:engine-toggle` on `window`:
+- `pk:engine-toggle`: `{ engine: "ai" | "robot", enabled: boolean }`. This is a user request only, not proof that an engine started.
+- `pk:lot-change`: `{ lot: number }`.
+- `pk:risk-settings`: `{ stopLoss: number, takeProfit: number, lot: number }`.
+- `pk:manual-order-request`: `{ side, lot, stopLoss, takeProfit, symbol, referencePrice }`. The current UI intentionally reports that this request is not sent because no trusted order-execution bridge exists. A future bridge must return a separately verified broker order result; never show success merely because this event fired.
 
-```js
-{ engine: "ai" | "robot", enabled: true | false }
-```
-
-A future trusted application/backend bridge may listen to this event. The backend must independently verify the account is DEMO, connection state, user authorization, strategy configuration, and risk limits before enabling automation.
+A trusted backend must independently validate DEMO account identity, permission, symbol, market state, lot limits, SL/TP direction and distance, daily risk limits, duplicate-order idempotency, and strategy authorization. Never accept UI checks as a replacement for server-side checks.
 
 ## Events consumed by the dashboard
 
 ### Market update
-Dispatch `pk:market-update` with a single prepared update from the shared cached market-data gateway:
+
+Send one prepared update from the shared cached/streaming market-data gateway. All fields are optional and must be real, validated values. Example schema:
 
 ```js
 window.dispatchEvent(new CustomEvent("pk:market-update", {
@@ -24,12 +23,14 @@ window.dispatchEvent(new CustomEvent("pk:market-update", {
     symbol: "EUR/USD",
     bid: 1.08000,
     ask: 1.08012,
-    spread: 1.2,
+    digits: 5,
+    spreadPips: 1.2,
     rsi: 52.4,
     maWhite: 1.07980,
     maYellow: 1.07950,
     buyStrength: 78,
     sellStrength: 22,
+    signal: "BUY",
     session: "London",
     timeframe: "M15",
     trend: "Bullish"
@@ -37,29 +38,38 @@ window.dispatchEvent(new CustomEvent("pk:market-update", {
 }));
 ```
 
-Values must come from real broker data and locally calculated indicators. Do not fabricate market updates. Strength values are normalized by the UI to a 100% total.
+- `bid` and `ask` must be positive and bid must not exceed ask.
+- `spreadPips` is specifically in pips; do not pass a raw price difference under this name.
+- RSI must be between 0 and 100.
+- Buy/sell strength values must be between 0 and 100. The UI normalizes their ratio to 100%.
+- `signal` must be an explicit engine-produced `BUY`, `SELL`, or `NEUTRAL`. Pressure values alone must never be represented as an order signal.
+- Do not send sample values from this document to a live UI; they illustrate the data contract only.
 
-### Connection status
-Dispatch `pk:connection-status`:
+### Verified connection status
 
 ```js
 window.dispatchEvent(new CustomEvent("pk:connection-status", {
-  detail: { connected: true }
+  detail: { connected: true, environment: "DEMO", accountVerified: true }
 }));
 ```
 
-Only set connected=true after the cTrader DEMO session and account identity have been verified.
+The dashboard shows DEMO CONNECTED only when all three fields match. A disconnect or unverified state clears displayed live values and blocks manual order requests.
 
-## Order execution boundary
+## No-fake-data and execution boundaries
 
-The BUY/SELL buttons currently validate that SL and TP are set, then clearly report that no order was sent because no execution bridge exists yet. Do not change this into a simulated success message. The next integration must add a secure, authenticated order-request bridge and broker-confirmation handling. All orders must pass server-side risk checks and idempotency protection. Never put OAuth client secrets, access tokens, refresh tokens, or broker passwords in this HTML or the Android APK.
+- Missing values display as an em dash or waiting state, never a hard-coded market reading.
+- The upper BUY/SELL cards display only explicit engine signals.
+- The strength bar starts empty, not at a misleading 50/50.
+- Screen redraws do not trigger broker requests.
+- The frontend has no polling timer and no third-party JavaScript dependency.
+- Manual order requests are not orders until a trusted backend accepts them and cTrader confirms execution.
+- AI/Robot toggle events are requests only; the backend must confirm actual engine state separately.
 
 ## Operating constraints
 
-- Initial instrument remains EUR/USD.
-- DEMO only for development and testing.
-- LIVE execution remains disabled until the owner explicitly authorizes it.
-- One shared cTrader connection and one shared market-data gateway for Manual, AI, and Robot.
-- Cache historical candles, process incremental/streaming updates, calculate indicators locally, and never poll the broker because the dashboard rerendered.
-- AI analysis is event-driven and rate-limited; no continuous screenshot/candle requests.
-- The frontend has no polling loop and no third-party JavaScript dependencies.
+- Initial instrument: EUR/USD.
+- DEMO only during development and testing.
+- LIVE execution disabled unless the owner separately and explicitly authorizes it.
+- One shared cTrader connection and market-data gateway for all three modes.
+- Cache historical candles, use incremental/streaming updates, calculate indicators locally, and rate-limit event-driven AI analysis.
+- Keep OAuth secrets, access/refresh tokens and broker passwords out of the APK, HTML, repository, screenshots and logs.
