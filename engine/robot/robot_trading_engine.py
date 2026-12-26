@@ -28,6 +28,9 @@ class RobotRules:
     symbol: str = "EURUSD"
     entry_timeframe: str = "M15"
     confirmation_timeframes: tuple[str, str] = ("H1", "H4")
+    structure_lookback_candles: int = 5
+    london_session_eat: tuple[str, str] = ("10:00", "13:00")
+    new_york_session_eat: tuple[str, str] = ("15:30", "19:00")
     ema_fast: int = 50
     ema_slow: int = 200
     rsi_period: int = 14
@@ -72,6 +75,8 @@ class RobotSnapshot:
     h1_structure_break: str
     breakout_distance_pips: float
     retest_hold_count: int
+    m15_candle_closed: bool
+    stop_beyond_retest_extreme: bool
     m15_confirmation: str
     rsi14: float
     adx14: float
@@ -131,8 +136,10 @@ class RobotTradingEngine:
             return self._wait("Required indicator or risk evidence is missing.")
         if s.breakout_distance_pips < r.min_breakout_pips:
             return self._wait("H1 structure breakout is smaller than the required five pips.")
-        if s.retest_hold_count < r.retest_hold_candles:
-            return self._wait("The M15 retest has not held for two completed candles.")
+        if s.retest_hold_count < r.retest_hold_candles or not s.m15_candle_closed:
+            return self._wait("The M15 retest/confirmation candle is not fully closed and confirmed.")
+        if not s.stop_beyond_retest_extreme:
+            return self._wait("Stop Loss is not confirmed beyond the retest swing extreme.")
         if s.distance_from_ema50_pips > r.max_distance_from_ema50_pips:
             return self._wait("Price is too extended from EMA50.")
         if not (r.stop_min_pips <= s.stop_distance_pips <= r.stop_max_pips):
