@@ -73,3 +73,28 @@ The dashboard shows DEMO CONNECTED only when all three fields match. A disconnec
 - One shared cTrader connection and market-data gateway for all three modes.
 - Cache historical candles, use incremental/streaming updates, calculate indicators locally, and rate-limit event-driven AI analysis.
 - Keep OAuth secrets, access/refresh tokens and broker passwords out of the APK, HTML, repository, screenshots and logs.
+
+## AI analysis report displayed in Market Data Info
+
+The existing Market Data Info panel also renders the latest AI report. The backend may dispatch:
+
+```js
+window.dispatchEvent(new CustomEvent("pk:ai-analysis-update", {
+  detail: {
+    decision: "WAIT", // BUY | SELL | WAIT
+    summary: "Evidence-based explanation of the current market read.",
+    setupStrength: "moderate",
+    entry: null,
+    stopLoss: null,
+    takeProfit: null,
+    suggestedLot: null,
+    nextAction: "Wait for a clearer setup.",
+    invalidation: "The current market read is invalid if ...",
+    analysedAt: "2026-12-26T12:00:00Z",
+    source: "OpenAI AI engine",
+    status: "LATEST"
+  }
+}));
+```
+
+All values above are illustrative only. The dashboard displays the report; it does not authorize an order. BUY/SELL displayed here are analysis proposals only. Manual BUY/SELL still require the manual order path and server-side checks. Never populate the panel with fabricated or stale data. On a new AI run, the backend should send a fresh report; on disconnect it should mark the report stale or clear it.
