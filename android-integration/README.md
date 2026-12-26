@@ -21,9 +21,14 @@ Android Gradle app module, manifest, Activity, or Application class.
 ## Required app wiring
 
 1. Copy the Kotlin package into the Android app source set.
-2. Implement `PovertyKillerRuntimeHost` in the app's Application/service layer
-   and assign it to `PovertyKillerRuntime.host` in `Application.onCreate()`.
-   Do not put broker credentials or OpenAI keys in this Android app.
+2. In the app's `Application.onCreate()`, call
+   `PovertyKillerRuntimeInstaller.install(vision = ..., robot = ..., events = ...)`.
+   The new `ConnectedPovertyKillerRuntimeHost` routes screen frames only to
+   `VisionFrameProcessor` and Robot ticks only to `RobotCycleRunner`. It clears
+   the in-memory JPEG byte array after synchronous processing and rejects
+   overlapping work. If a port is null, that feature reports unavailable and
+   takes no trading action. Do not put broker credentials or OpenAI keys in
+   this Android app.
 3. Merge `ANDROID-MANIFEST-REQUIREMENTS.xml` into the actual app manifest.
 4. In the AI screen's `ComponentActivity.onCreate()`, create and retain a
    `Mt5VisionPermissionFlow(this) { granted, message -> ... }`. Call its
@@ -61,10 +66,21 @@ Android Gradle app module, manifest, Activity, or Application class.
   scheduling opportunity, not permission to poll the broker repeatedly; the
   host must use a cached/streaming feed and only process new market events.
 
-## Current completion boundary
+## Current completion boundary and intentionally deferred integrations
 
-The Android service source and manifest declarations are now present, but
-end-to-end connection is not complete until the missing Android app host,
-Activity permission flow, backend image endpoint/AI image-input adapter, and
-Robot market-feed/execution host are implemented. Do not represent this source
-drop as a tested APK or a running trading system.
+The two Android services now have a concrete in-process host bridge and
+separate typed ports. This connects the service callbacks to the correct
+feature-specific handlers without coupling AI vision to Robot. The bridge is
+ready for the app layer to install local implementations.
+
+This phase intentionally does NOT connect cTrader, broker APIs, order
+execution, or a paid OpenAI API account. Those external integrations are
+pending approval/credentials and must be added later behind the existing
+feature ports, without changing the service separation. The repository still
+has no Android Gradle app module, Application class, or Activity, so the
+permission flow and installer cannot yet be invoked by real app buttons, and
+there is no Android build/test result. The actual local `VisionFrameProcessor`
+and `RobotCycleRunner` implementations must be supplied by the future app
+runtime; until then each service safely reports that its handler is not
+configured. Do not represent this source drop as a tested APK or a running
+trading system.
