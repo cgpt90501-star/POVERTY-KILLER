@@ -45,6 +45,8 @@ class MainActivity : ComponentActivity() {
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
             settings.allowContentAccess = false
+            settings.allowFileAccessFromFileURLs = false
+            settings.allowUniversalAccessFromFileURLs = false
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.setSupportMultipleWindows(false)
             addJavascriptInterface(DashboardBridge(), "PovertyKillerAndroid")
@@ -136,7 +138,7 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private inner class DashboardBridge {
+    inner class DashboardBridge {
 
         @JavascriptInterface
         fun getRuntimeStatus(): String = runtimeJson().toString()
