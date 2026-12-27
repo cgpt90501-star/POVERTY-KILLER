@@ -39,3 +39,13 @@ def test_each_fresh_snapshot_clears_omitted_indicators():
     assert "function clearDisplayedReadings()" in html
     assert "// Each accepted snapshot replaces the prior snapshot completely" in html
     assert "delete el.dataset.live" in html
+
+
+def test_eurusd_and_five_second_stale_timeout():
+    html = Path("dashboard-code/index.html").read_text(encoding="utf-8")
+    assert "EUR/USD" in html
+    assert "EURUSD" in html
+    assert "quoteAgeMs:5000" in html
+    assert "Not Connected. No order was sent." in html
+    assert 'id="lotValue">—</div>' in html
+    assert "let lot=null" in html

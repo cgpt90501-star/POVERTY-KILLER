@@ -111,7 +111,7 @@ All fields are required for connected state: connected=true, environment=DEMO, a
 
 Required quote fields: symbol=EURUSD, observedAt (ISO timestamp), positive bid and ask with bid <= ask. Optional real readings: digits, spreadPips, rsi, maWhite, maYellow, buyStrength, sellStrength, session, timeframe and trend.
 
-The dashboard rejects a market update unless DEMO identity is verified, the symbol is EUR/USD, the quote is valid, and observedAt is within 30 seconds. A local 5-second freshness check clears expired readings; it does not poll the broker. The native connector must publish updates from its shared validated cache/stream. Never send placeholder values.
+The dashboard rejects a market update unless DEMO identity is verified, the symbol is EUR/USD, the quote is valid, and observedAt is within 5 seconds. A local 5-second freshness check clears expired readings; it does not poll the broker. The native connector must publish updates from its shared validated cache/stream. Never send placeholder values.
 
 ### Confirmed engine and order states
 
@@ -121,3 +121,7 @@ The dashboard rejects a market update unless DEMO identity is verified, the symb
 - pk:disconnect / pk:connection-error: immediately clear live readings and block order requests.
 
 The frontend is a presentation and interaction layer. Server-side risk checks, DEMO-only authorization, cTrader execution, duplicate protection and broker confirmation remain mandatory and are not supplied by this UI bridge.
+
+## Instrument correction
+
+The dashboard and manual request path are EUR/USD only (`EURUSD`). The supplied reference artwork is used for its visual layout; its printed XAUUSD label is not the trading instrument. A trusted service must publish only EUR/USD DEMO quotes and M15-derived indicators. Live trading remains unavailable until that service and broker confirmation path are implemented.
