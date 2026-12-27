@@ -12,8 +12,8 @@ def test_original_artwork_and_requested_instrument_are_preserved():
     html = Path("dashboard-code/index.html").read_text(encoding="utf-8")
     assert '<img class="art" src="bot-b-original.jpg"' in html
     assert 'id="instrumentText"' in html
-    assert 'XAUUSD GOLD' in html
-    assert 'FOREX · EUR/USD' not in html
+    assert 'FOREX - EUR/USD' in html
+    assert 'XAUUSD GOLD' not in html
 
 
 def test_dashboard_starts_blank_and_ai_is_not_connected():
@@ -44,6 +44,17 @@ def test_stop_loss_take_profit_and_set_confirmation_are_local():
     assert "e.target.select()" in html
     assert "SAVED  Lot:" in html
     assert "saved={lot:lot.toFixed(2),sl:$('slInput').value.trim(),tp:$('tpInput').value.trim()}" in html
+
+
+def test_risk_labels_are_above_separate_inputs_and_controls_fit_right_column():
+    html = Path("dashboard-code/index.html").read_text(encoding="utf-8")
+    assert 'class="riskLabel slLabel">STOP LOSS</div>' in html
+    assert 'class="riskLabel tpLabel">TAKE PROFIT</div>' in html
+    assert '.slLabel{top:19.1%}.tpLabel{top:25.1%}' in html
+    assert '.sl{top:21.7%}.tp{top:27.7%}' in html
+    assert '.set{left:56%;top:32.1%;width:37%' in html
+    assert 'class="lotGlyph minus"' in html and 'class="lotGlyph plus"' in html
+    assert 'class="strengthMask left"' in html and 'class="strengthMask right"' in html
 
 
 def test_lot_starts_at_001_and_plus_minus_replace_value():
