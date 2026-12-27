@@ -1,0 +1,26 @@
+name: POVERTY KILLER Python Tests
+
+on:
+  push:
+    branches: ["main", "stage1-local-runtime-integration-2026-12-27"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test runner
+        run: python -m pip install --upgrade pip pytest
+      - name: Run all automated tests
+        run: python -m pytest -q
