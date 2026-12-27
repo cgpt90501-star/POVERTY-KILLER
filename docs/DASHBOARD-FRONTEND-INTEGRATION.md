@@ -7,7 +7,7 @@ The dashboard frontend is `dashboard-code/index.html`. It is a dependency-free r
 - `pk:engine-toggle`: `{ engine: "ai" | "robot", enabled: boolean }`. This is a user request only, not proof that an engine started.
 - `pk:lot-change`: `{ lot: number }`.
 - `pk:risk-settings`: `{ stopLoss: number, takeProfit: number, lot: number }`.
-- `pk:manual-order-request`: `{ side, lot, stopLoss, takeProfit, symbol, referencePrice }`. The current UI intentionally reports that this request is not sent because no trusted order-execution bridge exists. A future bridge must return a separately verified broker order result; never show success merely because this event fired.
+- `pk:manual-order-request`: `{ requestId, side, lot, stopLoss, takeProfit, symbol, referencePrice }`. The dashboard creates a unique `requestId` for each user submission; the trusted backend must retain it for idempotency and reuse it on retries. The current UI intentionally reports that this request is not sent because no trusted order-execution bridge exists. A future bridge must return a separately verified broker order result; never show success merely because this event fired.
 
 A trusted backend must independently validate DEMO account identity, permission, symbol, market state, lot limits, SL/TP direction and distance, daily risk limits, duplicate-order idempotency, and strategy authorization. Never accept UI checks as a replacement for server-side checks.
 
