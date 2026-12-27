@@ -32,3 +32,10 @@ def test_no_fake_startup_market_readings_or_false_ai_running_state():
     assert 'id="rsiValue">—</div>' in html
     assert 'id="aiCaption" aria-live="polite">AI WAITING</div>' in html
     assert "setAIState('STOPPED','AI WAITING')" in html
+
+
+def test_each_fresh_snapshot_clears_omitted_indicators():
+    html = Path("dashboard-code/index.html").read_text(encoding="utf-8")
+    assert "function clearDisplayedReadings()" in html
+    assert "// Each accepted snapshot replaces the prior snapshot completely" in html
+    assert "delete el.dataset.live" in html
