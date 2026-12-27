@@ -2,7 +2,7 @@ name: POVERTY KILLER Python Tests
 
 on:
   push:
-    branches: ["main", "stage1-local-runtime-integration-2026-12-27"]
+    branches: ["main", "stage1-local-runtime-integration-2026-12-27", "dashboard-live-polish-2026-12-27"]
   pull_request:
     branches: ["main"]
 

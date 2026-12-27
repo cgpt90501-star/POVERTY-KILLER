@@ -98,3 +98,30 @@ window.dispatchEvent(new CustomEvent("pk:ai-analysis-update", {
 ```
 
 All values above are illustrative only. The dashboard displays the report; it does not authorize an order. BUY/SELL displayed here are analysis proposals only. Manual BUY/SELL still require the manual order path and server-side checks. Never populate the panel with fabricated or stale data. On a new AI run, the backend should send a fresh report; on disconnect it should mark the report stale or clear it.
+
+## Live dashboard v2 event contract
+
+The polished dashboard starts in CONNECTING / AI WAITING. It never labels itself connected until a trusted native service publishes a verified DEMO identity. Android now exposes a native publishDashboardEvent(eventName, detailJson) entry point for a future trusted connector. It accepts only approved event names and JSON objects. This is a transport seam, not a broker connector; no cTrader session or order executor is implemented by this bridge.
+
+### Connection status
+
+All fields are required for connected state: connected=true, environment=DEMO, accountVerified=true, symbol=EURUSD.
+
+### Market update
+
+Required quote fields: symbol=EURUSD, timeframe=M15, observedAt (ISO timestamp), positive bid and ask with bid <= ask. RSI and moving averages must be calculated from real EUR/USD M15 candles by the trusted data service; do not send illustrative values. Optional real readings: digits, spreadPips, rsi, maWhite, maYellow, buyStrength, sellStrength, session, timeframe and trend.
+
+The dashboard rejects a market update unless DEMO identity is verified, the symbol is EUR/USD, the quote is valid, and observedAt is within 5 seconds. A local 5-second freshness check clears expired readings; it does not poll the broker. The native connector must publish updates from its shared validated cache/stream. Never send placeholder values.
+
+### Confirmed engine and order states
+
+- pk:engine-status: engine=ai or robot; state=STARTING, RUNNING, STOPPED or ERROR. A button tap only requests a state change; this event confirms it.
+- pk:ai-analysis-update: must include a fresh ISO analysedAt and decision BUY, SELL or WAIT. Reports older than five minutes are ignored.
+- pk:manual-order-result: requestId and status CONFIRMED, REJECTED or PENDING. Only a trusted broker response may send CONFIRMED.
+- pk:disconnect / pk:connection-error: immediately clear live readings and block order requests.
+
+The frontend is a presentation and interaction layer. Server-side risk checks, DEMO-only authorization, cTrader execution, duplicate protection and broker confirmation remain mandatory and are not supplied by this UI bridge.
+
+## Instrument correction
+
+The dashboard and manual request path are EUR/USD only (`EURUSD`). The supplied reference artwork is used for its visual layout; its printed symbol label is not the trading instrument. A trusted service must publish only EUR/USD DEMO quotes and M15-derived indicators. Live trading remains unavailable until that service and broker confirmation path are implemented.

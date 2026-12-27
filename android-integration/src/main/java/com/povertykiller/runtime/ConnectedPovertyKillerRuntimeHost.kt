@@ -2,33 +2,21 @@ package com.povertykiller.runtime
 
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Concrete in-process bridge shared by the two Android foreground services.
- *
- * This deliberately contains NO broker, cTrader, OpenAI, or network client.
- * Those credentials/connections are pending and are added behind the ports
- * later. The bridge guarantees strict feature separation:
- * - MT5 frames are delivered only to VisionFrameProcessor.
- * - Robot ticks are delivered only to RobotCycleRunner.
- * - Neither feature can call the other's port.
- *
- * Install once from the future Android Application.onCreate():
- * PovertyKillerRuntimeInstaller.install(
- *     vision = yourVisionProcessor,
- *     robot = yourRobotCycleRunner,
- *     events = yourRuntimeEvents
- * )
- *
- * If either port is absent, that feature fails closed and reports WAIT /
- * unavailable rather than pretending that analysis or a Robot cycle ran.
- */
+data class VisionFrameResult(
+    val chartIdentityVerified: Boolean,
+    val symbol: String,
+    val timeframe: String,
+    val analysisAccepted: Boolean,
+    val message: String
+)
+
 fun interface VisionFrameProcessor {
-    /** Consume an in-memory JPEG synchronously; do not retain it after return. */
-    fun processFrame(jpeg: ByteArray, capturedAtEpochMs: Long)
+    /** Consume the in-memory JPEG synchronously; do not retain the byte array. */
+    fun processFrame(jpeg: ByteArray, capturedAtEpochMs: Long): VisionFrameResult
 }
 
 fun interface RobotCycleRunner {
-    /** Run one local Robot cycle using its own prepared data source. */
+    /** Run one local Robot evaluation from its own validated market-data source. */
     fun runCycle()
 }
 
@@ -48,30 +36,55 @@ class ConnectedPovertyKillerRuntimeHost(
     private val visionBusy = AtomicBoolean(false)
     private val robotBusy = AtomicBoolean(false)
 
+    init {
+        PovertyKillerRuntimeStatus.configure(
+            visionConfigured = visionProcessor != null,
+            robotConfigured = robotRunner != null
+        )
+    }
+
     override fun onVisionFrame(jpeg: ByteArray, capturedAtEpochMs: Long) {
-        if (visionProcessor == null) {
-            events.onAiStatus(false, "AI image processor is not configured. No AI analysis was performed.")
+        val processor = visionProcessor
+        if (processor == null) {
             jpeg.fill(0)
+            val message = "AI vision processor is not configured. AI must WAIT."
+            PovertyKillerRuntimeStatus.clearVision(message)
+            events.onAiStatus(false, message)
             return
         }
-        if (jpeg.isEmpty() || capturedAtEpochMs <= 0L) {
-            events.onAiStatus(false, "Invalid or timestamp-free screen frame; AI must WAIT.")
+        if (jpeg.isEmpty() || capturedAtEpochMs <= 0L ||
+            System.currentTimeMillis() - capturedAtEpochMs > MAX_FRAME_AGE_MS
+        ) {
             jpeg.fill(0)
+            val message = "Screen frame is empty or stale. AI must WAIT."
+            PovertyKillerRuntimeStatus.clearVision(message)
+            events.onAiStatus(false, message)
             return
         }
         if (!visionBusy.compareAndSet(false, true)) {
-            events.onAiStatus(false, "Previous AI frame is still processing; this frame was discarded.")
             jpeg.fill(0)
+            events.onAiStatus(false, "Previous AI frame is still processing; frame skipped.")
             return
         }
+
         try {
-            // Synchronous ownership: the service's byte array is cleared on
-            // return, including exceptions. A future network adapter must
-            // finish consuming it inside this call or make its own bounded copy.
-            visionProcessor.processFrame(jpeg, capturedAtEpochMs)
-            events.onAiStatus(true, "MT5 frame delivered to the configured AI vision processor.")
+            val result = processor.processFrame(jpeg, capturedAtEpochMs)
+            PovertyKillerRuntimeStatus.setVisionResult(
+                verified = result.chartIdentityVerified,
+                symbol = result.symbol,
+                timeframe = result.timeframe,
+                accepted = result.analysisAccepted,
+                message = result.message
+            )
+            val ready = result.chartIdentityVerified &&
+                result.analysisAccepted &&
+                result.symbol.trim().uppercase().replace("/", "") == "EURUSD" &&
+                result.timeframe.trim().uppercase() == "M15"
+            events.onAiStatus(ready, result.message)
         } catch (error: Exception) {
-            events.onAiStatus(false, "AI frame processing failed: ${error.javaClass.simpleName}; AI must WAIT.")
+            val message = "AI frame processing failed (\${error.javaClass.simpleName}); AI must WAIT."
+            PovertyKillerRuntimeStatus.clearVision(message)
+            events.onAiStatus(false, message)
         } finally {
             jpeg.fill(0)
             visionBusy.set(false)
@@ -79,35 +92,46 @@ class ConnectedPovertyKillerRuntimeHost(
     }
 
     override fun onVisionUnavailable(reason: String) {
+        PovertyKillerRuntimeStatus.clearVision(reason)
         events.onAiStatus(false, reason)
     }
 
     override fun runRobotCycle() {
         val runner = robotRunner
         if (runner == null) {
-            events.onRobotStatus(false, "Robot cycle runner is not configured; no trading action was taken.")
+            val message = "Robot market-data runner is not configured; no cycle was executed."
+            PovertyKillerRuntimeStatus.setRobotRunning(false, message)
+            events.onRobotStatus(false, message)
             return
         }
         if (!robotBusy.compareAndSet(false, true)) {
-            events.onRobotStatus(true, "Previous Robot cycle is still running; overlapping cycle skipped.")
+            events.onRobotStatus(true, "Previous Robot cycle is running; overlapping cycle skipped.")
             return
         }
         try {
             runner.runCycle()
-            events.onRobotStatus(true, "Robot cycle runner completed.")
+            val message = "Robot evaluation completed. No broker order was submitted."
+            PovertyKillerRuntimeStatus.setRobotRunning(true, message)
+            events.onRobotStatus(true, message)
         } catch (error: Exception) {
-            events.onRobotStatus(true, "Robot cycle failed: ${error.javaClass.simpleName}; remain paused.")
+            val message = "Robot cycle failed (\${error.javaClass.simpleName}); analysis paused."
+            PovertyKillerRuntimeStatus.setRobotRunning(false, message)
+            events.onRobotStatus(false, message)
         } finally {
             robotBusy.set(false)
         }
     }
 
     override fun onRobotRuntimeState(running: Boolean, detail: String) {
+        PovertyKillerRuntimeStatus.setRobotRunning(running, detail)
         events.onRobotStatus(running, detail)
+    }
+
+    companion object {
+        private const val MAX_FRAME_AGE_MS = 120_000L
     }
 }
 
-/** Single installation point used by the Android Application layer. */
 object PovertyKillerRuntimeInstaller {
     @Synchronized
     fun install(
@@ -123,5 +147,8 @@ object PovertyKillerRuntimeInstaller {
     @Synchronized
     fun clear() {
         PovertyKillerRuntime.host = null
+        PovertyKillerRuntimeStatus.configure(false, false)
+        PovertyKillerRuntimeStatus.clearVision("Runtime host removed.")
+        PovertyKillerRuntimeStatus.setRobotRunning(false, "Robot stopped.")
     }
 }

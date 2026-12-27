@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * A fresh consent token is required for each new projection session.
  *
  * This service never writes screenshots to disk. It samples one frame every
- * 150 seconds and passes JPEG bytes directly to the app's AI host adapter.
+ * 30 seconds and passes JPEG bytes directly to the app's AI host adapter.
  */
 class Mt5VisionCaptureService : Service() {
     private var projection: MediaProjection? = null
@@ -48,7 +48,10 @@ class Mt5VisionCaptureService : Service() {
     private val sampleRunnable = object : Runnable {
         override fun run() {
             if (projection == null) return
-            capturePending.set(true)
+            if (!capturePending.compareAndSet(false, true)) {
+                handler?.postDelayed(this, SAMPLE_INTERVAL_MS)
+                return
+            }
             handler?.postDelayed({
                 if (capturePending.compareAndSet(true, false)) {
                     PovertyKillerRuntime.host?.onVisionUnavailable(
@@ -103,8 +106,13 @@ class Mt5VisionCaptureService : Service() {
             val metrics = DisplayMetrics()
             @Suppress("DEPRECATION")
             (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-            width = metrics.widthPixels.coerceAtLeast(1)
-            height = metrics.heightPixels.coerceAtLeast(1)
+            val scale = minOf(
+                1.0,
+                MAX_CAPTURE_WIDTH.toDouble() / metrics.widthPixels.coerceAtLeast(1),
+                MAX_CAPTURE_HEIGHT.toDouble() / metrics.heightPixels.coerceAtLeast(1)
+            )
+            width = (metrics.widthPixels * scale).toInt().coerceAtLeast(1)
+            height = (metrics.heightPixels * scale).toInt().coerceAtLeast(1)
             density = metrics.densityDpi
             reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
             reader?.setOnImageAvailableListener({ source -> consumeRequestedFrame(source) }, handler)
@@ -114,9 +122,10 @@ class Mt5VisionCaptureService : Service() {
                 width, height, density,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 reader?.surface, null, handler
-            )
+            ) ?: throw IllegalStateException("Virtual display could not be created")
+            PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen capture active; waiting for verified EUR/USD M15 chart analysis.")
             PovertyKillerRuntime.host?.onVisionUnavailable(
-                "Capture active. Waiting for a fresh visible MT5 EUR/USD chart."
+                "Capture active. Waiting for a fresh visible MT5 EUR/USD M15 chart."
             )
             handler?.postDelayed(sampleRunnable, INITIAL_SAMPLE_DELAY_MS)
         } catch (error: Exception) {
@@ -133,6 +142,7 @@ class Mt5VisionCaptureService : Service() {
         if (!capturePending.compareAndSet(true, false)) return
         var image: Image? = null
         var bitmap: Bitmap? = null
+        var cropped: Bitmap? = null
         try {
             image = source.acquireLatestImage() ?: run {
                 PovertyKillerRuntime.host?.onVisionUnavailable("No display image available; AI must WAIT.")
@@ -145,7 +155,7 @@ class Mt5VisionCaptureService : Service() {
             val paddedWidth = width + rowPadding / pixelStride
             bitmap = Bitmap.createBitmap(paddedWidth, height, Bitmap.Config.ARGB_8888)
             bitmap.copyPixelsFromBuffer(plane.buffer)
-            val cropped = if (paddedWidth == width) bitmap else Bitmap.createBitmap(bitmap, 0, 0, width, height)
+            cropped = if (paddedWidth == width) bitmap else Bitmap.createBitmap(bitmap, 0, 0, width, height)
             val output = ByteArrayOutputStream()
             if (!cropped.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)) {
                 throw IllegalStateException("JPEG encoding failed")
@@ -156,14 +166,19 @@ class Mt5VisionCaptureService : Service() {
             }
             // No file is created. The host must crop/validate EURUSD chart,
             // upload to the protected AI backend, and clear its byte buffer.
-            PovertyKillerRuntime.host?.onVisionFrame(bytes, System.currentTimeMillis())
-                ?: PovertyKillerRuntime.host?.onVisionUnavailable("AI host is not connected; trading remains paused.")
-            if (cropped !== bitmap) cropped.recycle()
+            val host = PovertyKillerRuntime.host
+            if (host == null) {
+                bytes.fill(0)
+                PovertyKillerRuntimeStatus.clearVision("AI host is not connected; AI must WAIT.")
+            } else {
+                host.onVisionFrame(bytes, System.currentTimeMillis())
+            }
         } catch (error: Exception) {
             PovertyKillerRuntime.host?.onVisionUnavailable(
                 "Frame processing failed: ${error.javaClass.simpleName}; AI must WAIT."
             )
         } finally {
+            if (cropped != null && cropped !== bitmap) cropped?.recycle()
             bitmap?.recycle()
             image?.close()
         }
@@ -193,7 +208,7 @@ class Mt5VisionCaptureService : Service() {
         return builder
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle("POVERTY KILLER — AI MT5 reading")
-            .setContentText("Screen capture is active. AI samples the visible chart every 150 seconds.")
+            .setContentText("Screen capture is active. AI samples the visible chart every 30 seconds.")
             .setOngoing(true)
             .addAction(android.R.drawable.ic_media_pause, "Stop AI reading", stopPending)
             .build()
@@ -218,8 +233,13 @@ class Mt5VisionCaptureService : Service() {
         reader = null
         val activeProjection = projection
         projection = null
-        activeProjection?.unregisterCallback(projectionCallback)
-        activeProjection?.stop()
+        try {
+            activeProjection?.unregisterCallback(projectionCallback)
+        } catch (_: Exception) { }
+        try {
+            activeProjection?.stop()
+        } catch (_: Exception) { }
+        PovertyKillerRuntimeStatus.setCaptureActive(false, "AI MT5 screen reading stopped.")
         PovertyKillerRuntime.host?.onVisionUnavailable("AI MT5 screen reading stopped.")
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
             @Suppress("DEPRECATION")
@@ -243,10 +263,12 @@ class Mt5VisionCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "projection_result_data"
         private const val CHANNEL_ID = "pk_ai_vision"
         private const val NOTIFICATION_ID = 4101
-        private const val SAMPLE_INTERVAL_MS = 150_000L
+        private const val SAMPLE_INTERVAL_MS = 30_000L
+        private const val MAX_CAPTURE_WIDTH = 1280
+        private const val MAX_CAPTURE_HEIGHT = 720
         private const val INITIAL_SAMPLE_DELAY_MS = 2_000L
         private const val FRAME_TIMEOUT_MS = 12_000L
         private const val MAX_FRAME_BYTES = 5 * 1024 * 1024
-        private const val JPEG_QUALITY = 82
+        private const val JPEG_QUALITY = 78
     }
 }
