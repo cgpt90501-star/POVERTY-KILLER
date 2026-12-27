@@ -30,8 +30,8 @@ def test_no_fake_startup_market_readings_or_false_ai_running_state():
     html = Path("dashboard-code/index.html").read_text(encoding="utf-8")
     assert 'id="price">—</div>' in html
     assert 'id="rsiValue">—</div>' in html
-    assert 'id="aiCaption" aria-live="polite">AI WAITING</div>' in html
-    assert "setAIState('STOPPED','AI WAITING')" in html
+    assert 'id="aiCaption" aria-live="polite">NOT CONNECTED</div>' in html
+    assert "setAIState('STOPPED','NOT CONNECTED')" in html
 
 
 def test_each_fresh_snapshot_clears_omitted_indicators():
