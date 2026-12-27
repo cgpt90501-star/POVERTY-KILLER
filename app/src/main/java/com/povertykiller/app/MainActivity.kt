@@ -1,36 +1,89 @@
 package com.povertykiller.app
 
-import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.graphics.Color
+import androidx.activity.ComponentActivity
+import com.povertykiller.runtime.Mt5VisionCaptureService
+import com.povertykiller.runtime.PovertyKillerRuntimeStatus
+import com.povertykiller.runtime.RobotBackgroundService
+import org.json.JSONArray
 import org.json.JSONObject
 
-class MainActivity : Activity() {
-    private lateinit var dashboard: WebView
+class MainActivity : ComponentActivity() {
 
-    /**
-     * Native connector entry point for validated dashboard events.
-     * This is a transport seam only; it does not connect to a broker or execute orders.
-     */
+    private lateinit var dashboard: WebView
+    private lateinit var visionPermissionFlow: com.povertykiller.runtime.Mt5VisionPermissionFlow
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        activeActivity = this
+        window.statusBarColor = Color.rgb(7, 10, 12)
+        window.navigationBarColor = Color.rgb(7, 10, 12)
+
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+
+        visionPermissionFlow = com.povertykiller.runtime.Mt5VisionPermissionFlow(this) { granted, message ->
+            val detail = JSONObject()
+                .put("permissionGranted", granted)
+                .put("message", message)
+            publishDashboardEvent("pk:connection-status", detail.toString())
+            dispatchRuntimeStatus()
+        }
+
+        dashboard = WebView(this).apply {
+            setBackgroundColor(Color.rgb(7, 10, 12))
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = true
+            settings.allowContentAccess = false
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
+            addJavascriptInterface(DashboardBridge(), "PovertyKillerAndroid")
+            webViewClient = WebViewClient()
+            webChromeClient = WebChromeClient()
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+        }
+
+        setContentView(dashboard)
+
+        if (savedInstanceState == null || dashboard.restoreState(savedInstanceState) == null) {
+            dashboard.loadUrl("file:///android_asset/index.html")
+        }
+
+        dashboard.postDelayed({ dispatchRuntimeStatus() }, 350)
+    }
+
     fun publishDashboardEvent(eventName: String, detailJson: String): Boolean {
         val allowedEvents = setOf(
-            "pk:connection-status", "pk:disconnect", "pk:connection-error",
-            "pk:market-update", "pk:engine-status", "pk:ai-analysis-update",
+            "pk:connection-status",
+            "pk:disconnect",
+            "pk:connection-error",
+            "pk:runtime-status",
+            "pk:ai-analysis-update",
+            "pk:automatic-status",
             "pk:manual-order-result"
         )
         if (eventName !in allowedEvents || !::dashboard.isInitialized) return false
+
         val safeDetail = try {
             JSONObject(detailJson).toString()
         } catch (_: Exception) {
             return false
         }
+
         val safeName = JSONObject.quote(eventName)
         runOnUiThread {
-            if (::dashboard.isInitialized) {
+            if (::dashboard.isInitialized && !isFinishing) {
                 dashboard.evaluateJavascript(
                     "window.dispatchEvent(new CustomEvent($safeName,{detail:$safeDetail}));",
                     null
@@ -40,32 +93,197 @@ class MainActivity : Activity() {
         return true
     }
 
-    @Suppress("DEPRECATION")
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(7, 10, 12)
-        window.navigationBarColor = Color.rgb(7, 10, 12)
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-        dashboard = WebView(this).apply {
-            setBackgroundColor(Color.rgb(7, 10, 12))
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = true
-            settings.allowContentAccess = false
-            settings.javaScriptCanOpenWindowsAutomatically = false
-            settings.setSupportMultipleWindows(false)
-            webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
-            isVerticalScrollBarEnabled = false
-            isHorizontalScrollBarEnabled = false
+    private fun runtimeJson(): JSONObject {
+        val state = PovertyKillerRuntimeStatus.snapshot()
+        val blockers = JSONArray()
+        state.blockers().forEach(blockers::put)
+
+        return JSONObject()
+            .put("androidBridgeReady", state.androidBridgeReady)
+            .put("visionProcessorConfigured", state.visionProcessorConfigured)
+            .put("robotRunnerConfigured", state.robotRunnerConfigured)
+            .put("captureActive", state.captureActive)
+            .put("chartIdentityVerified", state.chartIdentityVerified)
+            .put("symbol", state.symbol)
+            .put("timeframe", state.timeframe)
+            .put("visionReady", state.visionReady)
+            .put("robotRunning", state.robotRunning)
+            .put("canStartAutomatic", state.canStartAutomatic)
+            .put("aiMessage", state.aiMessage)
+            .put("robotMessage", state.robotMessage)
+            .put("blockers", blockers)
+    }
+
+    fun dispatchRuntimeStatus() {
+        if (!::dashboard.isInitialized) return
+        val detail = runtimeJson().toString()
+        publishDashboardEvent("pk:runtime-status", detail)
+        val state = PovertyKillerRuntimeStatus.snapshot()
+        publishDashboardEvent(
+            "pk:automatic-status",
+            JSONObject()
+                .put("running", state.robotRunning)
+                .put("message", state.robotMessage)
+                .toString()
+        )
+        publishDashboardEvent(
+            "pk:ai-analysis-update",
+            JSONObject()
+                .put("verified", state.visionReady)
+                .put("decision", if (state.visionReady) "READY" else "WAIT")
+                .put("message", state.aiMessage)
+                .toString()
+        )
+    }
+
+    private inner class DashboardBridge {
+
+        @JavascriptInterface
+        fun getRuntimeStatus(): String = runtimeJson().toString()
+
+        @JavascriptInterface
+        fun connectEverything(): String {
+            val state = PovertyKillerRuntimeStatus.snapshot()
+
+            if (state.visionProcessorConfigured && !state.captureActive) {
+                runOnUiThread {
+                    try {
+                        visionPermissionFlow.request()
+                    } catch (error: Exception) {
+                        publishDashboardEvent(
+                            "pk:connection-error",
+                            JSONObject()
+                                .put("message", "Could not request MT5 screen permission: \${error.javaClass.simpleName}")
+                                .toString()
+                        )
+                    }
+                }
+            }
+
+            val updated = PovertyKillerRuntimeStatus.snapshot()
+            val blockers = updated.blockers()
+            return JSONObject()
+                .put("ok", true)
+                .put("connected", blockers.isEmpty())
+                .put("message", if (blockers.isEmpty()) "All required components are ready." else blockers.joinToString(" "))
+                .put("status", runtimeJson())
+                .toString()
         }
-        setContentView(dashboard)
-        if (savedInstanceState == null) dashboard.loadUrl("file:///android_asset/index.html")
-        else dashboard.restoreState(savedInstanceState)
+
+        @JavascriptInterface
+        fun startAutomatic(): String {
+            val state = PovertyKillerRuntimeStatus.snapshot()
+            if (!state.canStartAutomatic) {
+                return JSONObject()
+                    .put("ok", false)
+                    .put("running", false)
+                    .put("message", state.blockers().joinToString(" "))
+                    .toString()
+            }
+
+            return try {
+                val intent = Intent(this@MainActivity, RobotBackgroundService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(intent)
+                } else {
+                    startService(intent)
+                }
+                JSONObject()
+                    .put("ok", true)
+                    .put("running", false)
+                    .put("message", "Robot start request accepted. Waiting for the service to confirm its running state.")
+                    .toString()
+            } catch (error: Exception) {
+                JSONObject()
+                    .put("ok", false)
+                    .put("running", false)
+                    .put("message", "Robot service could not start: \${error.javaClass.simpleName}")
+                    .toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun stopAutomatic(): String {
+            return try {
+                stopService(
+                    Intent(this@MainActivity, RobotBackgroundService::class.java).apply {
+                        action = RobotBackgroundService.ACTION_STOP
+                    }
+                )
+                JSONObject()
+                    .put("ok", true)
+                    .put("running", false)
+                    .put("message", "Robot stop requested.")
+                    .toString()
+            } catch (error: Exception) {
+                JSONObject()
+                    .put("ok", false)
+                    .put("message", "Robot stop failed: \${error.javaClass.simpleName}")
+                    .toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun stopMt5Reading(): String {
+            return try {
+                visionPermissionFlow.stop()
+                JSONObject().put("ok", true).put("message", "MT5 screen reading stop requested.").toString()
+            } catch (error: Exception) {
+                JSONObject().put("ok", false).put("message", "Could not stop MT5 reading: \${error.javaClass.simpleName}").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun setRisk(stopLoss: String, takeProfit: String): String {
+            val sl = stopLoss.toDoubleOrNull()
+            val tp = takeProfit.toDoubleOrNull()
+            if (sl == null || tp == null || !sl.isFinite() || !tp.isFinite() ||
+                sl <= 0.0 || tp <= 0.0 || sl == tp
+            ) {
+                return JSONObject()
+                    .put("ok", false)
+                    .put("message", "Stop Loss and Take Profit must be positive, valid and different.")
+                    .toString()
+            }
+
+            getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
+                .edit()
+                .putString("stop_loss", sl.toString())
+                .putString("take_profit", tp.toString())
+                .apply()
+
+            return JSONObject()
+                .put("ok", true)
+                .put("message", "Stop Loss and Take Profit saved on this device. No order was sent.")
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun prepareManualRequest(side: String, lotText: String, stopLossText: String, takeProfitText: String): String {
+            val normalizedSide = side.trim().uppercase()
+            val lot = lotText.toDoubleOrNull()
+            val sl = stopLossText.toDoubleOrNull()
+            val tp = takeProfitText.toDoubleOrNull()
+
+            val reason = when {
+                normalizedSide != "BUY" && normalizedSide != "SELL" -> "Only BUY or SELL is accepted."
+                lot == null || !lot.isFinite() || lot <= 0.0 -> "Enter a valid lot size."
+                sl == null || tp == null || !sl.isFinite() || !tp.isFinite() || sl <= 0.0 || tp <= 0.0 ->
+                    "Set valid Stop Loss and Take Profit values first."
+                else -> "Manual order preparation is not connected to a trusted market-data and DEMO account provider. No order was sent."
+            }
+
+            return JSONObject()
+                .put("ok", false)
+                .put("accepted", false)
+                .put("message", reason)
+                .put("executionAuthorized", false)
+                .toString()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        dashboard.saveState(outState)
+        if (::dashboard.isInitialized) dashboard.saveState(outState)
         super.onSaveInstanceState(outState)
     }
 
@@ -76,12 +294,27 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (activeActivity === this) activeActivity = null
         if (::dashboard.isInitialized) {
+            dashboard.removeJavascriptInterface("PovertyKillerAndroid")
             dashboard.stopLoading()
             dashboard.loadUrl("about:blank")
             dashboard.removeAllViews()
             dashboard.destroy()
         }
         super.onDestroy()
+    }
+
+    companion object {
+        @Volatile
+        private var activeActivity: MainActivity? = null
+
+        @JvmStatic
+        fun dispatchRuntimeStatus() {
+            val activity = activeActivity ?: return
+            activity.runOnUiThread {
+                if (!activity.isFinishing) activity.dispatchRuntimeStatus()
+            }
+        }
     }
 }
