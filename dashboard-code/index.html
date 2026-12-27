@@ -62,6 +62,10 @@ $('setRisk').addEventListener('click',()=>{
  window.dispatchEvent(new CustomEvent('pk:risk-settings',{detail:{stopLoss:risk.sl,takeProfit:risk.tp,lot}}));
  notice('SL and TP saved locally. The broker must validate them again before an order.','good');
 });
+function createManualRequestId(){
+ if(window.crypto&&typeof window.crypto.randomUUID==='function')return window.crypto.randomUUID();
+ return 'manual-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
+}
 function requestOrder(side){
  if(mode!=='manual'){notice('Select MANUAL mode before using manual BUY/SELL buttons.','error');return}
  if(!risk.sl||!risk.tp){notice('Order blocked: set valid Stop Loss and Take Profit levels first.','error');return}
@@ -69,7 +73,7 @@ function requestOrder(side){
  const entry=side==='BUY'?latestQuote.ask:latestQuote.bid;
  if(side==='BUY'&&(risk.sl>=entry||risk.tp<=entry)){notice('BUY blocked: Stop Loss must be below entry and Take Profit must be above entry.','error');return}
  if(side==='SELL'&&(risk.sl<=entry||risk.tp>=entry)){notice('SELL blocked: Stop Loss must be above entry and Take Profit must be below entry.','error');return}
- window.dispatchEvent(new CustomEvent('pk:manual-order-request',{detail:{side,lot,stopLoss:risk.sl,takeProfit:risk.tp,symbol:$('symbol').textContent,referencePrice:entry}}));
+ window.dispatchEvent(new CustomEvent('pk:manual-order-request',{detail:{requestId:createManualRequestId(),side,lot,stopLoss:risk.sl,takeProfit:risk.tp,symbol:$('symbol').textContent,referencePrice:entry}}));
  notice(side+' request prepared, but not sent: no trusted order-execution bridge is connected.','error');
 }
 $('buyOrder').addEventListener('click',()=>requestOrder('BUY'));
