@@ -109,7 +109,7 @@ All fields are required for connected state: connected=true, environment=DEMO, a
 
 ### Market update
 
-Required quote fields: symbol=EURUSD, observedAt (ISO timestamp), positive bid and ask with bid <= ask. Optional real readings: digits, spreadPips, rsi, maWhite, maYellow, buyStrength, sellStrength, session, timeframe and trend.
+Required quote fields: symbol=EURUSD, timeframe=M15, observedAt (ISO timestamp), positive bid and ask with bid <= ask. RSI and moving averages must be calculated from real EUR/USD M15 candles by the trusted data service; do not send illustrative values. Optional real readings: digits, spreadPips, rsi, maWhite, maYellow, buyStrength, sellStrength, session, timeframe and trend.
 
 The dashboard rejects a market update unless DEMO identity is verified, the symbol is EUR/USD, the quote is valid, and observedAt is within 5 seconds. A local 5-second freshness check clears expired readings; it does not poll the broker. The native connector must publish updates from its shared validated cache/stream. Never send placeholder values.
 

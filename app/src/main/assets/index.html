@@ -177,6 +177,7 @@ function onMarket(event){
  if(!demoVerified){notice('Market update ignored: DEMO account is not verified.','warning');return}
  const symbol=String(d.symbol||'').replace('/','').toUpperCase();
  if(symbol!=='EURUSD'){notice('Market update rejected: only verified EUR/USD data is allowed.','warning');return}
+ if(String(d.timeframe||'').toUpperCase()!=='M15'){notice('Market update rejected: EUR/USD M15 data is required.','warning');return}
  const observed=Date.parse(d.observedAt||'');
  if(!Number.isFinite(observed)||observed>Date.now()+5000||Date.now()-observed>LIMITS.quoteAgeMs){
   notice('Market update rejected: timestamp is missing, future-dated or stale.','warning');return;
