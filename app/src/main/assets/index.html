@@ -118,7 +118,7 @@ function requestOrder(side){
  if(side==='SELL'&&(risk.sl<=entry||risk.tp>=entry)){notice('SELL blocked: SL must be above entry and TP below entry.','warning');return}
  const requestId=(crypto.randomUUID?crypto.randomUUID():'manual-'+Date.now()+'-'+Math.random().toString(16).slice(2));
  emit('pk:manual-order-request',{requestId,side,lot,stopLoss:risk.sl,takeProfit:risk.tp,symbol:'EURUSD',referencePrice:entry});
- notice(side+' request sent to the app bridge. Waiting for independent broker confirmation; no execution is assumed.');
+ notice(side+' request prepared locally. No broker order was sent; a trusted execution service is not connected.');
 }
 $('aiButton').addEventListener('click',()=>{
  aiRequested=!aiRequested;
