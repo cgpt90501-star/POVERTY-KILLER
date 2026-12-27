@@ -18,7 +18,11 @@
 .aiState.running{color:#fff0a8;text-shadow:0 0 5px #ffd36a,0 0 12px #e8a52a;animation:pk-breathe 1.35s ease-in-out infinite}
 .aiState.error{color:#ffaaa0;text-shadow:0 0 8px #ff5145}
 .aiState.waiting{color:#c9b98f}
-.cover[data-live="true"]{text-shadow:0 0 5px currentColor,0 1px 3px #000}\n/* Opaque value windows hide the sample figures printed in the artwork until real services publish data. */\n.rsi,.rsiState,.ma1,.ma2,.buyStrength,.sellStrength,.price,.spread,.session,.timeframe,.trend,.lotValue{background:rgba(4,7,10,.98);text-shadow:none}\n.hot:disabled{pointer-events:none;opacity:1;cursor:default}\n.status{left:85.5%;width:10.5%;font-size:clamp(6px,1.2vw,11px);letter-spacing:0}
+.cover[data-live="true"]{text-shadow:0 0 5px currentColor,0 1px 3px #000}
+/* Opaque value windows hide the sample figures printed in the artwork until real services publish data. */
+.rsi,.rsiState,.ma1,.ma2,.buyStrength,.sellStrength,.price,.spread,.session,.timeframe,.trend,.lotValue{background:rgba(4,7,10,.98);text-shadow:none}
+.hot:disabled{pointer-events:none;opacity:1;cursor:default}
+.status{left:85.5%;width:10.5%;font-size:clamp(6px,1.2vw,11px);letter-spacing:0}
 @keyframes pk-breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
 @keyframes pk-alert{0%,100%{opacity:1}50%{opacity:.72}}
 @media(prefers-reduced-motion:reduce){.status,.aiState{animation:none!important;transition:none!important}}
@@ -205,7 +209,8 @@ setInterval(()=>{
 },5000);
 setConnection('CONNECTING','CONNECTING');
 setAIState('STOPPED','AI WAITING');
-$('instrumentText').textContent='FOREX · EUR/USD';\n// No trading or AI controls are enabled until their real native services are implemented and verified.
+$('instrumentText').textContent='FOREX · EUR/USD';
+// No trading or AI controls are enabled until their real native services are implemented and verified.
 })();
 </script>
 </body></html>
