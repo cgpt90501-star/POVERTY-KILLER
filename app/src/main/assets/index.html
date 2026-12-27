@@ -23,9 +23,9 @@ button,input{font:inherit}button{cursor:pointer;color:inherit}.app{width:min(100
 <header class="header"><div class="brand"><div class="mark">B</div><div class="brandtext"><h1>BOT <span>B</span></h1><p>OPTION A</p><small>POVERTY KILLER · v2.4 PRO · EUR/USD</small></div></div><div class="status" id="connectionStatus"><i class="dot"></i><span id="connectionText">DEMO ONLY</span></div></header>
 <nav class="modebar" aria-label="Trading mode"><button class="mode" data-mode="manual" aria-pressed="true">MANUAL</button><button class="mode" data-mode="ai" aria-pressed="false">AI ENGINE</button><button class="mode" data-mode="robot" aria-pressed="false">ROBOT</button></nav>
 <section class="topgrid" aria-label="Trade signal and stop settings">
-<div class="signal neutral" id="buySignalCard"><div class="arrow">↗</div><strong id="buySignal">BUY</strong><small id="buySignalSub">▲ LONG</small></div>
+<div class="signal" id="buySignalCard"><div class="arrow">↗</div><strong id="buySignal">BUY</strong><small id="buySignalSub">▲ LONG</small></div>
 <div class="slbox"><div class="slhead"><span>SL</span><span>TP</span><span>SET</span></div><div class="fields"><div class="field"><label for="slInput">STOP LOSS</label><input id="slInput" type="number" step="0.00001" placeholder="—"></div><div class="field"><label for="tpInput">TAKE PROFIT</label><input id="tpInput" type="number" step="0.00001" placeholder="—"></div></div><button class="goldbtn" id="setRisk">⚙ SET</button></div>
-<div class="signal neutral" id="sellSignalCard"><div class="arrow">↘</div><strong id="sellSignal">SELL</strong><small id="sellSignalSub">▼ SHORT</small></div>
+<div class="signal sell" id="sellSignalCard"><div class="arrow">↘</div><strong id="sellSignal">SELL</strong><small id="sellSignalSub">▼ SHORT</small></div>
 </section>
 <section class="section"><div class="sectiontitle"><h2>IRS · INTELLIGENT SIGNAL</h2><span class="subtle" id="analysisState">AI ANALYZING</span></div>
 <div class="irsgrid"><div class="metric"><div class="name">◉ RSI · 14</div><div class="value" id="rsiValue">—</div><div class="rsiTrack"><i class="rsiNeedle" id="rsiNeedle"></i></div><div class="rsiScale"><span>0</span><span>50</span><span>100</span></div><div class="rsiState" id="rsiState">WAITING</div></div>
@@ -93,10 +93,10 @@ const validNum=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));
 function clearLiveValues(){
  latestQuote=null;
  setText('price','— / —');setText('spread','—');setText('session','—');setText('timeframe','—');setText('trend','—');
- setText('rsiValue','—');setText('rsiState','Waiting for data');setText('maWhite','MA WHITE · —');setText('maYellow','MA YELLOW · —');
+ setText('rsiValue','—');setText('rsiState','WAITING');if($('rsiNeedle'))$('rsiNeedle').style.left='50%';setText('maWhite','MA WHITE · —');setText('maYellow','MA YELLOW · —');
  setText('buyStrength','—%');setText('sellStrength','—%');$('buyFill').style.width='0%';$('sellFill').style.width='0%';
- setText('strengthState','NO MARKET FEED');setText('buySignal','—');setText('sellSignal','—');setText('buySignalSub','WAITING FOR SIGNAL');setText('sellSignalSub','WAITING FOR SIGNAL');
- $('buySignalCard').classList.add('neutral');$('buySignalCard').classList.remove('sell');$('sellSignalCard').classList.add('neutral');$('sellSignalCard').classList.remove('sell');
+ setText('strengthState','NO MARKET FEED');setText('buySignal','BUY');setText('sellSignal','SELL');setText('buySignalSub','▲ LONG · WAITING');setText('sellSignalSub','▼ SHORT · WAITING');
+ $('buySignalCard').classList.remove('neutral','sell');$('sellSignalCard').classList.remove('neutral');$('sellSignalCard').classList.add('sell');
  setText('analysisState','AWAITING VERIFIED DATA');
 }
 
@@ -130,7 +130,7 @@ window.addEventListener('pk:market-update',event=>{
  }
  if(typeof d.symbol==='string'&&d.symbol.trim())setText('symbol',d.symbol.trim());
  if(validNum(d.spreadPips)&&Number(d.spreadPips)>=0)setText('spread',Number(d.spreadPips).toFixed(1)+' pips');
- if(validNum(d.rsi)&&Number(d.rsi)>=0&&Number(d.rsi)<=100){const r=Number(d.rsi);setText('rsiValue',r.toFixed(2));setText('rsiState',r>=70?'Overbought':r<=30?'Oversold':'Neutral range')}
+ if(validNum(d.rsi)&&Number(d.rsi)>=0&&Number(d.rsi)<=100){const r=Number(d.rsi);setText('rsiValue',r.toFixed(2));if($('rsiNeedle'))$('rsiNeedle').style.left=r+'%';setText('rsiState',r>=70?'Overbought':r<=30?'Oversold':'Neutral range')}
  const digits=Number.isInteger(d.digits)&&d.digits>=0&&d.digits<=8?d.digits:5;
  if(validNum(d.maWhite))setText('maWhite','MA WHITE · '+Number(d.maWhite).toFixed(digits));
  if(validNum(d.maYellow))setText('maYellow','MA YELLOW · '+Number(d.maYellow).toFixed(digits));
@@ -144,7 +144,7 @@ window.addEventListener('pk:market-update',event=>{
   setText('buySignalSub',signal==='BUY'?'ENGINE SIGNAL':'NO BUY SIGNAL');setText('sellSignalSub',signal==='SELL'?'ENGINE SIGNAL':'NO SELL SIGNAL');
   $('buySignalCard').classList.toggle('neutral',signal!=='BUY');$('buySignalCard').classList.toggle('sell',signal==='SELL');
   $('sellSignalCard').classList.toggle('neutral',signal!=='SELL');$('sellSignalCard').classList.toggle('sell',signal==='SELL');
- }else{setText('buySignal','—');setText('sellSignal','—');setText('buySignalSub','WAITING FOR SIGNAL');setText('sellSignalSub','WAITING FOR SIGNAL')}
+ }else{setText('buySignal','BUY');setText('sellSignal','SELL');setText('buySignalSub','▲ LONG · WAITING');setText('sellSignalSub','▼ SHORT · WAITING')}
  if(typeof d.session==='string')setText('session',d.session);
  if(typeof d.timeframe==='string')setText('timeframe',d.timeframe);
  if(typeof d.trend==='string')setText('trend',d.trend);
