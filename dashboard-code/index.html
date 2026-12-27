@@ -15,7 +15,9 @@ body{min-height:100dvh;display:flex;align-items:center;justify-content:center;ba
 .hot{position:absolute;z-index:7;border:0;background:transparent;color:transparent;padding:0;margin:0;min-width:0;min-height:0;outline:none;-webkit-tap-highlight-color:transparent}
 .hot:focus-visible{outline:1px solid #ffe29a;border-radius:8px}
 .topPatch{position:absolute;z-index:2;pointer-events:none;background:#080a0d}
-.connect{left:78%;top:7.2%;width:18%;height:3.5%;border:1px solid #d6ad57;border-radius:999px;background:#16120a;color:#f5d98e;font-size:clamp(9px,2vw,15px);font-weight:900;z-index:8}
+.connect{left:78%;top:7.2%;width:18%;height:3.5%;border:1px solid #d6ad57;border-radius:999px;background:#16120a;color:#f5d98e;font-size:clamp(7px,1.55vw,11px);font-weight:900;z-index:8}
+.auto{left:78%;top:10.9%;width:18%;height:2.6%;border:1px solid #d6ad57;border-radius:999px;background:#30230d;color:#f5d98e;font-size:clamp(7px,1.45vw,10px);font-weight:900;z-index:8}
+.auto:disabled{opacity:.42}
 .instrument{left:67%;top:13.2%;width:29%;height:3.2%;background:#080a0d;color:#f5d98e;font-size:clamp(9px,2vw,15px)}
 .marketSymbol{left:67%;top:16.5%;width:29%;height:2.5%;background:#080a0d;color:#f5d98e;font-size:clamp(8px,1.8vw,13px)}
 .riskPanel{position:absolute;z-index:6;left:53.5%;top:18.5%;width:43%;height:19.2%;padding:3.2% 5% 3%;display:flex;flex-direction:column;justify-content:space-between;gap:2%;background:#080a0d;border:1px solid #bd9449;border-radius:10px}
@@ -55,7 +57,8 @@ body{min-height:100dvh;display:flex;align-items:center;justify-content:center;ba
 <main class="stage" id="stage" aria-label="BOT B Option A dashboard">
 <img class="art" src="bot-b-original.jpg" alt="">
 <div class="topPatch" style="left:65%;top:6.5%;width:33%;height:13.2%" aria-hidden="true"></div>
-<button class="connect" id="connectButton" type="button">CONNECT</button>
+<button class="connect" id="connectButton" type="button">CONNECT EVERYTHING</button>
+<button class="auto" id="autoButton" type="button" disabled>START AUTOMATIC</button>
 <div class="cover instrument" id="instrumentText">FOREX - EUR/USD</div>
 <div class="cover marketSymbol" id="marketSymbol">MARKET DATA SYMBOL: EUR/USD</div>
 
@@ -88,18 +91,120 @@ body{min-height:100dvh;display:flex;align-items:center;justify-content:center;ba
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
-let lot=0.01,saved={lot:'0.01',sl:'',tp:''};
-function show(message){const n=$('notice');n.textContent=message;n.classList.add('show');clearTimeout(show.timer);show.timer=setTimeout(()=>n.classList.remove('show'),4500)}
-$('connectButton').addEventListener('click',()=>show('Connection not built yet - dashboard stage.'));
-$('buyOrder').addEventListener('click',()=>show('Not Connected'));
-$('sellOrder').addEventListener('click',()=>show('Not Connected'));
-$('lotPlus').addEventListener('click',()=>{lot=Math.min(10,Math.round((lot+0.01)*100)/100);$('lotValue').textContent=lot.toFixed(2)});
-$('lotMinus').addEventListener('click',()=>{lot=Math.max(0.01,Math.round((lot-0.01)*100)/100);$('lotValue').textContent=lot.toFixed(2)});
+const state={lot:0.01,connected:false,automatic:false,canStartAutomatic:false};
+
+function show(message){
+ const n=$('notice');
+ n.textContent=String(message||'');
+ n.classList.add('show');
+ clearTimeout(show.timer);
+ show.timer=setTimeout(()=>n.classList.remove('show'),6500);
+}
+function nativeCall(name,...args){
+ const bridge=window.PovertyKillerAndroid;
+ if(!bridge||typeof bridge[name]!=='function'){
+  return {ok:false,message:'Android bridge is not available. Reopen the installed app.'};
+ }
+ try{
+  const raw=bridge[name](...args);
+  return typeof raw==='string'?JSON.parse(raw):raw;
+ }catch(error){
+  return {ok:false,message:'Android request failed: '+error.message};
+ }
+}
+function clearMarket(){
+ for(const id of ['rsiValue','maWhite','maYellow','price','spread','session','trend'])$(id).textContent='--';
+ $('rsiState').textContent='WAITING';
+ $('buyStrength').textContent='Buy Strength --%';
+ $('sellStrength').textContent='Sell Strength --%';
+ $('aiCaption').textContent='AI WAITING';
+}
+function applyStatus(data){
+ if(!data)return;
+ state.connected=!!(data.androidBridgeReady&&data.visionReady&&data.robotRunnerConfigured&&data.chartIdentityVerified);
+ state.canStartAutomatic=!!data.canStartAutomatic;
+ state.automatic=!!data.robotRunning;
+ $('connectButton').textContent=state.connected?'CONNECTED':'CONNECT EVERYTHING';
+ $('autoButton').disabled=!state.canStartAutomatic&&!state.automatic;
+ $('autoButton').textContent=state.automatic?'STOP AUTOMATIC':'START AUTOMATIC';
+ $('aiCaption').textContent=data.visionReady?'AI READY':'AI WAITING';
+ if(data.visionReady){
+  $('analysisState').textContent='VERIFIED EUR/USD M15 CHART';
+ }else{
+  $('analysisState').textContent='WAITING FOR VERIFIED EUR/USD M15 CHART';
+  clearMarket();
+ }
+}
+function refreshStatus(){
+ const result=nativeCall('getRuntimeStatus');
+ if(result&&result.androidBridgeReady!==undefined)applyStatus(result);
+}
+window.addEventListener('pk:runtime-status',event=>applyStatus(event.detail));
+window.addEventListener('pk:automatic-status',event=>{
+ const d=event.detail||{};
+ state.automatic=d.running===true;
+ $('autoButton').textContent=state.automatic?'STOP AUTOMATIC':'START AUTOMATIC';
+ $('autoButton').disabled=!state.canStartAutomatic&&!state.automatic;
+ if(d.message)show(d.message);
+});
+window.addEventListener('pk:ai-analysis-update',event=>{
+ const d=event.detail||{};
+ $('aiCaption').textContent=d.verified?'AI READY':'AI WAITING';
+});
+window.addEventListener('pk:connection-error',event=>{
+ state.connected=false;
+ show((event.detail&&event.detail.message)||'Connection failed.');
+});
+$('connectButton').addEventListener('click',()=>{
+ clearMarket();
+ $('aiCaption').textContent='CHECKING';
+ show('Checking Android bridge, MT5 capture, AI chart reading and Robot readiness...');
+ const result=nativeCall('connectEverything');
+ if(result.status)applyStatus(result.status);
+ else refreshStatus();
+ show(result.message||'Connection check completed.');
+});
+$('autoButton').addEventListener('click',()=>{
+ const result=nativeCall(state.automatic?'stopAutomatic':'startAutomatic');
+ if(result.ok!==true){
+  show(result.message||'Automatic analysis is blocked.');
+  refreshStatus();
+  return;
+ }
+ show(result.message||'Automatic service request sent.');
+ refreshStatus();
+});
+$('buyOrder').addEventListener('click',()=>{
+ if(!state.connected){show('Not Connected');return;}
+ const result=nativeCall('prepareManualRequest','BUY',state.lot.toFixed(2),$('slInput').value,$('tpInput').value);
+ show(result.message||'Manual BUY is not available.');
+});
+$('sellOrder').addEventListener('click',()=>{
+ if(!state.connected){show('Not Connected');return;}
+ const result=nativeCall('prepareManualRequest','SELL',state.lot.toFixed(2),$('slInput').value,$('tpInput').value);
+ show(result.message||'Manual SELL is not available.');
+});
+$('lotPlus').addEventListener('click',()=>{
+ state.lot=Math.min(10,Math.round((state.lot+0.01)*100)/100);
+ $('lotValue').textContent=state.lot.toFixed(2);
+});
+$('lotMinus').addEventListener('click',()=>{
+ state.lot=Math.max(0.01,Math.round((state.lot-0.01)*100)/100);
+ $('lotValue').textContent=state.lot.toFixed(2);
+});
 for(const id of ['slInput','tpInput'])$(id).addEventListener('focus',e=>e.target.select());
-$('setRisk').addEventListener('click',()=>{saved={lot:lot.toFixed(2),sl:$('slInput').value.trim(),tp:$('tpInput').value.trim()};show('SAVED  Lot: '+saved.lot+'  |  SL: '+(saved.sl||'--')+'  |  TP: '+(saved.tp||'--'))});
+$('setRisk').addEventListener('click',()=>{
+ const sl=$('slInput').value.trim(),tp=$('tpInput').value.trim();
+ if(!sl||!tp){show('Enter Stop Loss and Take Profit first.');return;}
+ const result=nativeCall('setRisk',sl,tp);
+ show(result.message||'Risk settings were not saved.');
+});
 $('instrumentText').textContent='FOREX - EUR/USD';
 $('marketSymbol').textContent='MARKET DATA SYMBOL: EUR/USD';
 $('timeframe').textContent='M15';
+clearMarket();
+refreshStatus();
+setTimeout(refreshStatus,500);
 })();
 </script>
 </body>
