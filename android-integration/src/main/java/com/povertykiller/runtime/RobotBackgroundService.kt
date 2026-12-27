@@ -30,6 +30,11 @@ class RobotBackgroundService : Service() {
     private val cycle = object : Runnable {
         override fun run() {
             if (stopping) return
+            if (!PovertyKillerRuntimeStatus.snapshot().canStartAutomatic) {
+                PovertyKillerRuntime.host?.onRobotRuntimeState(false, "Automatic analysis paused: a required connection or verified chart was lost.")
+                stopSafely()
+                return
+            }
             try {
                 val host = PovertyKillerRuntime.host
                 if (host == null) {
@@ -64,6 +69,11 @@ class RobotBackgroundService : Service() {
             return START_NOT_STICKY
         }
         if (stopping) return START_NOT_STICKY
+        if (!PovertyKillerRuntimeStatus.snapshot().canStartAutomatic) {
+            PovertyKillerRuntime.host?.onRobotRuntimeState(false, "Automatic analysis blocked: AI chart and Robot runner are not both ready.")
+            stopSelf()
+            return START_NOT_STICKY
+        }
         startAsForeground()
         acquireBoundedWakeLock()
         PovertyKillerRuntime.host?.onRobotRuntimeState(true, "Robot background service started by user.")
