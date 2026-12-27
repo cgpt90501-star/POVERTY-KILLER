@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080b0d"><title>POVERTY KILLER — Trading Terminal</title>
+<style>
+:root{color-scheme:dark;--bg:#070a0c;--panel:#10171a;--panel2:#141e21;--line:#29383a;--gold:#efd58f;--gold2:#fff0c4;--green:#9be4bd;--green2:#d0f5df;--red:#e9a6a5;--red2:#f8d4ce;--muted:#91a2a2;--text:#f5f4ed;--shadow:0 10px 28px #0008}
+*{box-sizing:border-box}html{background:var(--bg);scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#29332b 0,#0b1011 42%,#060809 100%);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+button,input{font:inherit}button{cursor:pointer;color:inherit}.app{width:min(100%,760px);margin:auto;padding:14px 12px 34px}.shell{border:1px solid #6d6040;border-radius:22px;padding:13px;background:linear-gradient(145deg,#11191b,#090d0f 70%);box-shadow:0 0 0 1px #fff1 inset,0 0 35px #e7c16b12,var(--shadow);overflow:hidden}
+.header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 3px 14px;border-bottom:1px solid #66563655}.brand{display:flex;align-items:center;gap:10px;min-width:0}.crest{width:42px;height:42px;border:1px solid #b9974d;border-radius:13px;display:grid;place-items:center;color:var(--gold2);font-size:25px;text-shadow:0 0 12px #edc76a99;background:linear-gradient(145deg,#302719,#111617)}.brand h1{margin:0;font-size:clamp(20px,5vw,30px);letter-spacing:.08em;line-height:1}.brand p{margin:4px 0 0;color:var(--gold);font-size:10px;letter-spacing:.28em}.status{display:flex;align-items:center;gap:7px;border:1px solid #42514a;border-radius:99px;padding:7px 10px;color:#c6d5ca;font-size:11px;white-space:nowrap}.dot{width:7px;height:7px;border-radius:50%;background:#d3a45d;box-shadow:0 0 9px #d3a45d}
+.modebar{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:13px 0}.mode{border:1px solid var(--line);background:#0b1113;border-radius:11px;padding:10px 5px;color:#b7c2be;font-size:12px;font-weight:700}.mode[aria-pressed=true]{border-color:#d4b66e;color:var(--gold2);background:linear-gradient(180deg,#382e1a88,#171811);box-shadow:0 0 14px #d6b75b18 inset}
+.gridtop{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:9px}.signal{min-height:135px;border-radius:16px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:linear-gradient(150deg,#1b3028,#111b17);border:1px solid #8bdab188;box-shadow:0 0 18px #9be4bd20 inset}.signal.neutral{background:linear-gradient(150deg,#1b2020,#101516);border-color:#64706a66;box-shadow:none}.signal.neutral{background:linear-gradient(150deg,#1b2020,#101516);border-color:#64706a66;box-shadow:none}.signal.sell{background:linear-gradient(150deg,#352123,#1b1415);border-color:#e7a3a388;box-shadow:0 0 18px #e9a6a520 inset}.signal .arrow{font-size:25px;color:var(--green2);text-shadow:0 0 13px #7ce8b2}.signal.sell .arrow{color:var(--red2);text-shadow:0 0 13px #f18e91}.signal strong{font-size:clamp(18px,4.5vw,25px);letter-spacing:.04em;margin-top:5px}.signal small{color:#aebbb5;font-size:10px;letter-spacing:.13em}.slbox{border:1px solid #8e7544;border-radius:15px;padding:10px;background:linear-gradient(160deg,#1b1a14,#0e1314);display:flex;flex-direction:column;justify-content:center;gap:8px}.slhead{display:flex;justify-content:space-around;color:var(--gold);font-size:11px;font-weight:800;letter-spacing:.12em}.fields{display:grid;grid-template-columns:1fr 1fr;gap:6px}.field label{display:block;color:#9eaaa5;font-size:10px;margin:0 0 4px}.field input{width:100%;min-width:0;background:#080d0f;border:1px solid #394345;border-radius:8px;padding:9px 6px;color:var(--text);font-variant-numeric:tabular-nums}.field input:focus{outline:1px solid var(--gold)}.goldbtn{border:1px solid #e6c879;border-radius:9px;background:linear-gradient(180deg,#f0d68f,#b58a3e);color:#201a0d;font-weight:900;padding:10px;box-shadow:0 3px 12px #d4ad5a25}
+.section{margin-top:11px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#121a1c,#0b1012);padding:12px}.sectiontitle{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.sectiontitle h2{margin:0;font-size:12px;letter-spacing:.15em;color:var(--gold2)}.subtle{color:var(--muted);font-size:10px}.airow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;align-items:center}.metric{border:1px solid #314144;border-radius:12px;padding:10px;background:#0b1113;min-width:0}.metric .name{font-size:10px;color:#b3c1bd}.metric .value{font-size:clamp(21px,5vw,29px);font-weight:800;margin:5px 0;color:var(--green2);font-variant-numeric:tabular-nums}.metric .foot{font-size:10px;color:var(--muted)}.aiCore{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px}.aiButton{width:84px;height:84px;border-radius:50%;border:1px solid #d7bd75;background:radial-gradient(circle,#56472a 0,#1d211b 56%,#101718 70%);color:#ffe6a1;font-size:28px;box-shadow:0 0 0 5px #bfa45b12,0 0 24px #d8b95b36,inset 0 0 20px #e9c87522}.aiButton[aria-pressed=true]{box-shadow:0 0 0 5px #8ce8b42b,0 0 28px #7ee7b477,inset 0 0 20px #e9c87544}.aiCaption{text-align:center;color:var(--gold2);font-size:10px;letter-spacing:.12em}
+.strength{display:grid;grid-template-columns:1fr 44px 1fr;align-items:center;gap:0;border:1px solid #3c4b47;border-radius:14px;padding:9px;background:#0a1011;overflow:hidden}.strengthside{min-width:0}.strengthside.right{text-align:right}.strengthside b{display:block;font-size:clamp(17px,4vw,23px);font-variant-numeric:tabular-nums}.strengthside.left b{color:var(--green2)}.strengthside.right b{color:var(--red2)}.strengthside small{font-size:10px;color:#aab8b2}.strengthbar{grid-column:1/4;height:13px;display:flex;border-radius:99px;overflow:hidden;background:#253032;margin-top:9px}.buyfill{background:linear-gradient(90deg,#3d9f75,#a6efc8);width:50%;transition:width .25s}.sellfill{background:linear-gradient(90deg,#f2b2a8,#c45e66);width:50%;transition:width .25s}.needle{grid-column:2;grid-row:1;justify-self:center;width:30px;height:30px;border:1px solid #ddc47b;border-radius:50%;display:grid;place-items:center;color:var(--gold2);background:#11191a;z-index:1}
+.lower{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dataRows{display:grid;gap:0}.dataRow{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #263335;font-size:11px}.dataRow:last-child{border-bottom:0}.dataRow span:first-child{color:#9caeaa}.dataRow strong{font-weight:650;text-align:right;overflow-wrap:anywhere}.tradepanel{display:flex;flex-direction:column;justify-content:center;gap:10px}.tradebuttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tradebtn{border-radius:50%;aspect-ratio:1/1;border:1px solid #79d9a7;background:radial-gradient(circle at 50% 35%,#244b39,#0b1712 72%);color:#c5f6d9;font-weight:800;box-shadow:0 0 18px #68d9a328,inset 0 0 16px #6fe2a51c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}.tradebtn.sell{border-color:#dc8887;background:radial-gradient(circle at 50% 35%,#552c30,#190e10 72%);color:#ffd0cb;box-shadow:0 0 18px #e68a8a24,inset 0 0 16px #e68a8a18}.tradebtn .symbol{font-size:26px}.tradebtn small{font-size:9px;font-weight:500;letter-spacing:.08em}.lot{display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid #a88b4d;border-radius:12px;padding:8px;background:#0b1011}.step{width:32px;height:32px;border-radius:50%;border:1px solid #9f884f;background:#1b1c16;color:var(--gold2);font-size:19px}.lotvalue{text-align:center;min-width:60px}.lotvalue b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.lotvalue small{font-size:9px;color:#aab4ae;letter-spacing:.15em}
+.notice{margin-top:11px;padding:10px 12px;border-radius:10px;border:1px solid #6b5a35;background:#211c11;color:#e8d39e;font-size:11px}.notice.error{border-color:#8b5555;background:#241517;color:#ffc4bf}.notice.good{border-color:#4c866a;background:#102019;color:#b8f0cf}.footer{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px;color:#71817d;font-size:10px}.hidden{display:none!important}
+@media(max-width:430px){.app{padding:8px 6px 24px}.shell{padding:9px;border-radius:17px}.gridtop{grid-template-columns:.9fr 1.2fr .9fr;gap:6px}.signal{min-height:120px;padding:8px 4px}.slbox{padding:7px 5px}.field input{font-size:12px;padding:8px 4px}.airow{gap:5px}.metric{padding:8px 6px}.aiButton{width:68px;height:68px}.lower{gap:7px}.section{padding:9px}.tradebtn .symbol{font-size:22px}.status{padding:6px 7px;font-size:10px}}
+@media(min-width:600px){.app{padding-top:24px}.shell{padding:18px}.gridtop{gap:13px}.section{padding:15px}.signal{min-height:160px}}
+.aiReport{margin-top:12px;padding:10px;border:1px solid #665638;border-radius:12px;background:linear-gradient(145deg,#171910,#0c1213)}.aiReportHead{display:flex;justify-content:space-between;gap:8px;align-items:center;color:var(--gold2);font-size:10px;letter-spacing:.08em}.aiReportHead strong{font-size:12px;color:#d8e8dc}.aiReport p{font-size:11px;line-height:1.5;color:#d0d9d3;margin:9px 0}.aiReportGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.aiReportGrid>div{min-width:0;border:1px solid #2c3938;border-radius:8px;padding:7px;background:#0a1011}.aiReportGrid small{display:block;font-size:9px;color:#91a19a;margin-bottom:4px}.aiReportGrid b{display:block;font-size:11px;color:#f0dfad;overflow-wrap:anywhere}.aiReportFoot{margin-top:8px;padding-top:7px;border-top:1px solid #2a3533;font-size:10px;line-height:1.4;color:#9eaaa4}</style></head>
+<body><main class="app"><div class="shell">
+<header class="header"><div class="brand"><div class="crest">♛</div><div><h1>POVERTY KILLER</h1><p>TRADING TERMINAL</p></div></div><div class="status" id="connectionStatus"><i class="dot"></i><span id="connectionText">NOT CONNECTED</span></div></header>
+<nav class="modebar" aria-label="Trading mode"><button class="mode" data-mode="manual" aria-pressed="true">MANUAL</button><button class="mode" data-mode="ai" aria-pressed="false">AI ENGINE</button><button class="mode" data-mode="robot" aria-pressed="false">ROBOT</button></nav>
+<section class="gridtop" aria-label="Trade signal and stop settings">
+<div class="signal neutral" id="buySignalCard"><div class="arrow">↗</div><strong id="buySignal">—</strong><small id="buySignalSub">WAITING FOR SIGNAL</small></div>
+<div class="slbox"><div class="slhead"><span>STOP LOSS</span><span>TAKE PROFIT</span></div><div class="fields"><div class="field"><label for="slInput">SL PRICE</label><input id="slInput" type="number" step="0.00001" placeholder="—"></div><div class="field"><label for="tpInput">TP PRICE</label><input id="tpInput" type="number" step="0.00001" placeholder="—"></div></div><button class="goldbtn" id="setRisk">⚙ SET RISK LEVELS</button></div>
+<div class="signal neutral" id="sellSignalCard"><div class="arrow">↘</div><strong id="sellSignal">—</strong><small id="sellSignalSub">WAITING FOR SIGNAL</small></div>
+</section>
+<section class="section"><div class="sectiontitle"><h2>IRS · INTELLIGENT SIGNAL</h2><span class="subtle" id="analysisState">AWAITING MARKET DATA</span></div>
+<div class="airow"><div class="metric"><div class="name">RSI · 14</div><div class="value" id="rsiValue">—</div><div class="foot" id="rsiState">No feed</div></div>
+<div class="aiCore"><button class="aiButton" id="aiButton" aria-pressed="false" title="Start or stop AI trading">AI</button><div class="aiCaption" id="aiCaption">AI ENGINE OFF</div></div>
+<div class="metric"><div class="name">MOVING AVERAGES</div><div class="value" style="font-size:14px;color:#f1e2b6" id="maWhite">MA WHITE · —</div><div class="foot" id="maYellow">MA YELLOW · —</div></div></div>
+</section>
+<section class="section"><div class="sectiontitle"><h2>BUY / SELL PRESSURE</h2><span class="subtle" id="strengthState">NO MARKET FEED</span></div><div class="strength"><div class="strengthside left"><small>BUY STRENGTH</small><b id="buyStrength">—%</b></div><div class="needle">↔</div><div class="strengthside right"><small>SELL STRENGTH</small><b id="sellStrength">—%</b></div><div class="strengthbar"><div class="buyfill" id="buyFill" style="width:0%"></div><div class="sellfill" id="sellFill" style="width:0%"></div></div></div></section>
+<div class="lower"><section class="section"><div class="sectiontitle"><h2>MARKET DATA INFO</h2><span class="subtle" id="aiReportState">CACHED FEED · AI WAITING</span></div><div class="dataRows"><div class="dataRow"><span>Symbol</span><strong id="symbol">EUR/USD</strong></div><div class="dataRow"><span>Bid / Ask</span><strong id="price">— / —</strong></div><div class="dataRow"><span>Spread</span><strong id="spread">—</strong></div><div class="dataRow"><span>Session</span><strong id="session">—</strong></div><div class="dataRow"><span>Timeframe</span><strong id="timeframe">—</strong></div><div class="dataRow"><span>Trend</span><strong id="trend">—</strong></div></div><div class="aiReport" aria-live="polite"><div class="aiReportHead"><b>AI MARKET READING</b><strong id="aiDecision">WAITING</strong></div><p id="aiSummary">AI analysis will appear here when the connected AI engine returns a verified report.</p><div class="aiReportGrid"><div><small>SETUP STRENGTH</small><b id="aiStrength">—</b></div><div><small>ENTRY</small><b id="aiEntry">—</b></div><div><small>STOP LOSS</small><b id="aiStop">—</b></div><div><small>TAKE PROFIT</small><b id="aiTarget">—</b></div><div><small>LOT IDEA</small><b id="aiLot">—</b></div><div><small>NEXT ACTION</small><b id="aiNext">Waiting for AI</b></div></div><div class="aiReportFoot" id="aiInvalidation">No AI report received yet.</div><div class="aiReportFoot" id="aiReportTime">Not analysed yet</div></div></section>
+<section class="section tradepanel"><div class="sectiontitle"><h2>ORDER EXECUTION</h2><span class="subtle">DEMO ONLY</span></div><div class="tradebuttons"><button class="tradebtn" id="buyOrder"><span class="symbol">↑</span>BUY<small>OPEN LONG</small></button><button class="tradebtn sell" id="sellOrder"><span class="symbol">↓</span>SELL<small>OPEN SHORT</small></button></div><div class="lot"><button class="step" id="lotMinus" aria-label="Decrease lot">−</button><div class="lotvalue"><b id="lotValue">0.01</b><small>LOT SIZE</small></div><button class="step" id="lotPlus" aria-label="Increase lot">+</button></div></section></div>
+<div class="notice" id="notice" role="status" aria-live="polite">Dashboard ready. Connect the DEMO backend to receive real market data and enable order execution.</div>
+<div class="footer"><span>EUR/USD · DEMO DEVELOPMENT</span><span>UI refresh uses local state only · No polling</span></div>
+</div></main>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+let mode='manual',lot=0.01,aiOn=false,robotOn=false,risk={sl:null,tp:null},latestQuote=null,demoVerified=false;
+function notice(msg,type=''){const n=$('notice');n.textContent=msg;n.className='notice'+(type?' '+type:'');}
+function setText(id,value){$(id).textContent=value}
+function setMode(next){
+ mode=next;
+ document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+ $('aiCaption').textContent=mode==='robot'?(robotOn?'ROBOT START REQUESTED':'ROBOT ENGINE OFF'):mode==='ai'?(aiOn?'AI START REQUESTED':'AI ENGINE OFF'):'MANUAL MODE';
+ $('aiButton').setAttribute('aria-pressed',String(mode==='robot'?robotOn:mode==='ai'?aiOn:false));
+ notice(mode==='manual'?'Manual mode selected. Manual orders require a verified DEMO connection.':mode==='ai'?'AI mode selected. Press the centre control to request AI operation.':'Robot mode selected. Press the centre control to request the rule-based robot.');
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
+function setLot(v){lot=Math.max(.01,Math.min(10,Math.round(v*100)/100));setText('lotValue',lot.toFixed(2));window.dispatchEvent(new CustomEvent('pk:lot-change',{detail:{lot}}))}
+$('lotMinus').addEventListener('click',()=>setLot(lot-.01));
+$('lotPlus').addEventListener('click',()=>setLot(lot+.01));
+$('setRisk').addEventListener('click',()=>{
+ const sl=$('slInput').value.trim(),tp=$('tpInput').value.trim();
+ if(!sl||!tp||!Number.isFinite(+sl)||!Number.isFinite(+tp)||+sl<=0||+tp<=0){notice('Enter valid positive Stop Loss and Take Profit prices first.','error');return}
+ if(+sl===+tp){notice('Stop Loss and Take Profit cannot be the same price.','error');return}
+ if(latestQuote){const mid=(latestQuote.bid+latestQuote.ask)/2;if((+sl<mid&&+tp<mid)||(+sl>mid&&+tp>mid)){notice('Check SL/TP direction against the current price before saving.','error');return}}
+ risk={sl:+sl,tp:+tp};
+ window.dispatchEvent(new CustomEvent('pk:risk-settings',{detail:{stopLoss:risk.sl,takeProfit:risk.tp,lot}}));
+ notice('SL and TP saved locally. The broker must validate them again before an order.','good');
+});
+function createManualRequestId(){
+ if(window.crypto&&typeof window.crypto.randomUUID==='function')return window.crypto.randomUUID();
+ return 'manual-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
+}
+function requestOrder(side){
+ if(mode!=='manual'){notice('Select MANUAL mode before using manual BUY/SELL buttons.','error');return}
+ if(!risk.sl||!risk.tp){notice('Order blocked: set valid Stop Loss and Take Profit levels first.','error');return}
+ if(!demoVerified||!latestQuote){notice('Order blocked: waiting for a verified DEMO account and live quote. No order was sent.','error');return}
+ const entry=side==='BUY'?latestQuote.ask:latestQuote.bid;
+ if(side==='BUY'&&(risk.sl>=entry||risk.tp<=entry)){notice('BUY blocked: Stop Loss must be below entry and Take Profit must be above entry.','error');return}
+ if(side==='SELL'&&(risk.sl<=entry||risk.tp>=entry)){notice('SELL blocked: Stop Loss must be above entry and Take Profit must be below entry.','error');return}
+ window.dispatchEvent(new CustomEvent('pk:manual-order-request',{detail:{requestId:createManualRequestId(),side,lot,stopLoss:risk.sl,takeProfit:risk.tp,symbol:$('symbol').textContent,referencePrice:entry}}));
+ notice(side+' request prepared, but not sent: no trusted order-execution bridge is connected.','error');
+}
+$('buyOrder').addEventListener('click',()=>requestOrder('BUY'));
+$('sellOrder').addEventListener('click',()=>requestOrder('SELL'));
+$('aiButton').addEventListener('click',()=>{
+ if(mode==='manual'){notice('Choose AI ENGINE or ROBOT mode first.','error');return}
+ const engine=mode,enabled=engine==='ai'?!aiOn:!robotOn;
+ if(engine==='ai')aiOn=enabled;else robotOn=enabled;
+ $('aiButton').setAttribute('aria-pressed',String(enabled));
+ $('aiCaption').textContent=engine==='ai'?(enabled?'AI START REQUESTED':'AI ENGINE OFF'):(enabled?'ROBOT START REQUESTED':'ROBOT ENGINE OFF');
+ window.dispatchEvent(new CustomEvent('pk:engine-toggle',{detail:{engine,enabled}}));
+ notice((engine==='ai'?'AI':'Robot')+(enabled?' start':' stop')+' requested. Trading remains inactive until the real service and verified DEMO execution connection are connected.','error');
+});
+const validNum=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));
+function clearLiveValues(){
+ latestQuote=null;
+ setText('price','— / —');setText('spread','—');setText('session','—');setText('timeframe','—');setText('trend','—');
+ setText('rsiValue','—');setText('rsiState','Waiting for data');setText('maWhite','MA WHITE · —');setText('maYellow','MA YELLOW · —');
+ setText('buyStrength','—%');setText('sellStrength','—%');$('buyFill').style.width='0%';$('sellFill').style.width='0%';
+ setText('strengthState','NO MARKET FEED');setText('buySignal','—');setText('sellSignal','—');setText('buySignalSub','WAITING FOR SIGNAL');setText('sellSignalSub','WAITING FOR SIGNAL');
+ $('buySignalCard').classList.add('neutral');$('buySignalCard').classList.remove('sell');$('sellSignalCard').classList.add('neutral');$('sellSignalCard').classList.remove('sell');
+ setText('analysisState','AWAITING VERIFIED DATA');
+}
+
+window.addEventListener('pk:ai-analysis-update',event=>{
+ const d=event.detail||{};
+ const allowed=['BUY','SELL','WAIT'];
+ const decision=String(d.decision||'WAIT').toUpperCase();
+ if(!allowed.includes(decision)){notice('Invalid AI report rejected.','error');return}
+ const val=v=>(v===null||v===undefined||v===''?'—':String(v));
+ setText('aiReportState', 'AI REPORT · '+val(d.status||'LATEST'));
+ setText('aiDecision',decision);
+ setText('aiSummary',val(d.summary||d.rationale||'No explanation supplied.'));
+ setText('aiStrength',val(d.setupStrength||d.setup_strength));
+ setText('aiEntry',val(d.entry));
+ setText('aiStop',val(d.stopLoss||d.stop_loss));
+ setText('aiTarget',val(d.takeProfit||d.take_profit));
+ setText('aiLot',val(d.suggestedLot||d.suggested_lot));
+ setText('aiNext',val(d.nextAction||d.next_action|| (decision==='WAIT'?'Wait for a clearer setup':'Review risk and execution checks')));
+ setText('aiInvalidation', 'Invalidation: '+val(d.invalidation||'Not supplied'));
+ setText('aiReportTime', 'Analysed: '+val(d.analysedAt||d.analysed_at)+' · Source: '+val(d.source||'AI engine'));
+ if(d.decision){setText('analysisState','AI REPORT RECEIVED')}
+});
+
+window.addEventListener('pk:market-update',event=>{
+ const d=event.detail||{};
+ if(d.bid!==undefined||d.ask!==undefined){
+  if(!validNum(d.bid)||!validNum(d.ask)||Number(d.bid)<=0||Number(d.ask)<=0||Number(d.bid)>Number(d.ask)){notice('Invalid broker quote received. Live values rejected.','error');return}
+  latestQuote={bid:Number(d.bid),ask:Number(d.ask)};
+  const digits=Number.isInteger(d.digits)&&d.digits>=0&&d.digits<=8?d.digits:5;
+  setText('price',latestQuote.bid.toFixed(digits)+' / '+latestQuote.ask.toFixed(digits));
+ }
+ if(typeof d.symbol==='string'&&d.symbol.trim())setText('symbol',d.symbol.trim());
+ if(validNum(d.spreadPips)&&Number(d.spreadPips)>=0)setText('spread',Number(d.spreadPips).toFixed(1)+' pips');
+ if(validNum(d.rsi)&&Number(d.rsi)>=0&&Number(d.rsi)<=100){const r=Number(d.rsi);setText('rsiValue',r.toFixed(2));setText('rsiState',r>=70?'Overbought':r<=30?'Oversold':'Neutral range')}
+ const digits=Number.isInteger(d.digits)&&d.digits>=0&&d.digits<=8?d.digits:5;
+ if(validNum(d.maWhite))setText('maWhite','MA WHITE · '+Number(d.maWhite).toFixed(digits));
+ if(validNum(d.maYellow))setText('maYellow','MA YELLOW · '+Number(d.maYellow).toFixed(digits));
+ if(validNum(d.buyStrength)&&validNum(d.sellStrength)&&Number(d.buyStrength)>=0&&Number(d.sellStrength)>=0&&Number(d.buyStrength)<=100&&Number(d.sellStrength)<=100&&(Number(d.buyStrength)+Number(d.sellStrength)>0)){
+  const total=Number(d.buyStrength)+Number(d.sellStrength),bp=100*Number(d.buyStrength)/total,sp=100-bp;
+  setText('buyStrength',bp.toFixed(0)+'%');setText('sellStrength',sp.toFixed(0)+'%');$('buyFill').style.width=bp+'%';$('sellFill').style.width=sp+'%';setText('strengthState','DATA RECEIVED');
+ }
+ const signal=typeof d.signal==='string'?d.signal.toUpperCase():'';
+ if(['BUY','SELL','NEUTRAL'].includes(signal)){
+  setText('buySignal',signal==='BUY'?'BUY':'—');setText('sellSignal',signal==='SELL'?'SELL':'—');
+  setText('buySignalSub',signal==='BUY'?'ENGINE SIGNAL':'NO BUY SIGNAL');setText('sellSignalSub',signal==='SELL'?'ENGINE SIGNAL':'NO SELL SIGNAL');
+  $('buySignalCard').classList.toggle('neutral',signal!=='BUY');$('buySignalCard').classList.toggle('sell',signal==='SELL');
+  $('sellSignalCard').classList.toggle('neutral',signal!=='SELL');$('sellSignalCard').classList.toggle('sell',signal==='SELL');
+ }else{setText('buySignal','—');setText('sellSignal','—');setText('buySignalSub','WAITING FOR SIGNAL');setText('sellSignalSub','WAITING FOR SIGNAL')}
+ if(typeof d.session==='string')setText('session',d.session);
+ if(typeof d.timeframe==='string')setText('timeframe',d.timeframe);
+ if(typeof d.trend==='string')setText('trend',d.trend);
+ setText('analysisState','MARKET DATA RECEIVED');
+});
+window.addEventListener('pk:connection-status',event=>{
+ const d=event.detail||{},connected=d.connected===true&&d.environment==='DEMO'&&d.accountVerified===true;
+ demoVerified=connected;
+ setText('connectionText',connected?'DEMO CONNECTED':'NOT CONNECTED');
+ $('connectionStatus').querySelector('.dot').style.background=connected?'#9be4bd':'#d3a45d';
+ if(!connected){clearLiveValues();notice('Broker connection is not verified as DEMO. Live values are cleared and orders remain blocked.','error')}
+ else notice('DEMO account identity verified. Waiting for market-data updates.','good');
+});
+})();
+</script></body></html>
