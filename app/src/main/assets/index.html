@@ -15,7 +15,9 @@ body{min-height:100dvh;display:flex;align-items:center;justify-content:center;ba
 .hot{position:absolute;z-index:7;border:0;background:transparent;color:transparent;padding:0;margin:0;min-width:0;min-height:0;outline:none;-webkit-tap-highlight-color:transparent}
 .hot:focus-visible{outline:1px solid #ffe29a;border-radius:8px}
 .topPatch{position:absolute;z-index:2;pointer-events:none;background:#080a0d}
-.connect{left:78%;top:7.2%;width:18%;height:3.5%;border:1px solid #d6ad57;border-radius:999px;background:#16120a;color:#f5d98e;font-size:clamp(7px,1.55vw,11px);font-weight:900;z-index:8}\n.auto{left:78%;top:10.9%;width:18%;height:2.6%;border:1px solid #d6ad57;border-radius:999px;background:#30230d;color:#f5d98e;font-size:clamp(7px,1.45vw,10px);font-weight:900;z-index:8}\n.auto:disabled{opacity:.42}
+.connect{left:78%;top:7.2%;width:18%;height:3.5%;border:1px solid #d6ad57;border-radius:999px;background:#16120a;color:#f5d98e;font-size:clamp(7px,1.55vw,11px);font-weight:900;z-index:8}
+.auto{left:78%;top:10.9%;width:18%;height:2.6%;border:1px solid #d6ad57;border-radius:999px;background:#30230d;color:#f5d98e;font-size:clamp(7px,1.45vw,10px);font-weight:900;z-index:8}
+.auto:disabled{opacity:.42}
 .instrument{left:67%;top:13.2%;width:29%;height:3.2%;background:#080a0d;color:#f5d98e;font-size:clamp(9px,2vw,15px)}
 .marketSymbol{left:67%;top:16.5%;width:29%;height:2.5%;background:#080a0d;color:#f5d98e;font-size:clamp(8px,1.8vw,13px)}
 .riskPanel{position:absolute;z-index:6;left:53.5%;top:18.5%;width:43%;height:19.2%;padding:3.2% 5% 3%;display:flex;flex-direction:column;justify-content:space-between;gap:2%;background:#080a0d;border:1px solid #bd9449;border-radius:10px}
@@ -55,7 +57,8 @@ body{min-height:100dvh;display:flex;align-items:center;justify-content:center;ba
 <main class="stage" id="stage" aria-label="BOT B Option A dashboard">
 <img class="art" src="bot-b-original.jpg" alt="">
 <div class="topPatch" style="left:65%;top:6.5%;width:33%;height:13.2%" aria-hidden="true"></div>
-<button class="connect" id="connectButton" type="button">CONNECT EVERYTHING</button>\n<button class="auto" id="autoButton" type="button" disabled>START AUTOMATIC</button>
+<button class="connect" id="connectButton" type="button">CONNECT EVERYTHING</button>
+<button class="auto" id="autoButton" type="button" disabled>START AUTOMATIC</button>
 <div class="cover instrument" id="instrumentText">FOREX - EUR/USD</div>
 <div class="cover marketSymbol" id="marketSymbol">MARKET DATA SYMBOL: EUR/USD</div>
 
