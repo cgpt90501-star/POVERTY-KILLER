@@ -48,7 +48,10 @@ class Mt5VisionCaptureService : Service() {
     private val sampleRunnable = object : Runnable {
         override fun run() {
             if (projection == null) return
-            capturePending.set(true)
+            if (!capturePending.compareAndSet(false, true)) {
+                handler?.postDelayed(this, SAMPLE_INTERVAL_MS)
+                return
+            }
             handler?.postDelayed({
                 if (capturePending.compareAndSet(true, false)) {
                     PovertyKillerRuntime.host?.onVisionUnavailable(
@@ -103,8 +106,13 @@ class Mt5VisionCaptureService : Service() {
             val metrics = DisplayMetrics()
             @Suppress("DEPRECATION")
             (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-            width = metrics.widthPixels.coerceAtLeast(1)
-            height = metrics.heightPixels.coerceAtLeast(1)
+            val scale = minOf(
+                1.0,
+                MAX_CAPTURE_WIDTH.toDouble() / metrics.widthPixels.coerceAtLeast(1),
+                MAX_CAPTURE_HEIGHT.toDouble() / metrics.heightPixels.coerceAtLeast(1)
+            )
+            width = (metrics.widthPixels * scale).toInt().coerceAtLeast(1)
+            height = (metrics.heightPixels * scale).toInt().coerceAtLeast(1)
             density = metrics.densityDpi
             reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
             reader?.setOnImageAvailableListener({ source -> consumeRequestedFrame(source) }, handler)
@@ -115,8 +123,9 @@ class Mt5VisionCaptureService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 reader?.surface, null, handler
             )
+            PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen capture active; waiting for verified EUR/USD M15 chart analysis.")
             PovertyKillerRuntime.host?.onVisionUnavailable(
-                "Capture active. Waiting for a fresh visible MT5 EUR/USD chart."
+                "Capture active. Waiting for a fresh visible MT5 EUR/USD M15 chart."
             )
             handler?.postDelayed(sampleRunnable, INITIAL_SAMPLE_DELAY_MS)
         } catch (error: Exception) {
@@ -220,6 +229,7 @@ class Mt5VisionCaptureService : Service() {
         projection = null
         activeProjection?.unregisterCallback(projectionCallback)
         activeProjection?.stop()
+        PovertyKillerRuntimeStatus.setCaptureActive(false, "AI MT5 screen reading stopped.")
         PovertyKillerRuntime.host?.onVisionUnavailable("AI MT5 screen reading stopped.")
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
             @Suppress("DEPRECATION")
@@ -243,10 +253,12 @@ class Mt5VisionCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "projection_result_data"
         private const val CHANNEL_ID = "pk_ai_vision"
         private const val NOTIFICATION_ID = 4101
-        private const val SAMPLE_INTERVAL_MS = 150_000L
+        private const val SAMPLE_INTERVAL_MS = 30_000L
+        private const val MAX_CAPTURE_WIDTH = 1280
+        private const val MAX_CAPTURE_HEIGHT = 720
         private const val INITIAL_SAMPLE_DELAY_MS = 2_000L
         private const val FRAME_TIMEOUT_MS = 12_000L
         private const val MAX_FRAME_BYTES = 5 * 1024 * 1024
-        private const val JPEG_QUALITY = 82
+        private const val JPEG_QUALITY = 78
     }
 }
