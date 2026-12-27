@@ -310,7 +310,7 @@ class MainActivity : ComponentActivity() {
         private var activeActivity: MainActivity? = null
 
         @JvmStatic
-        fun dispatchRuntimeStatus() {
+        fun dispatchFromRuntime() {
             val activity = activeActivity ?: return
             activity.runOnUiThread {
                 if (!activity.isFinishing) activity.dispatchRuntimeStatus()
