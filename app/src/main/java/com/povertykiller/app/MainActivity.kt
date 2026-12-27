@@ -7,9 +7,38 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.graphics.Color
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private lateinit var dashboard: WebView
+
+    /**
+     * Native connector entry point for validated dashboard events.
+     * This is a transport seam only; it does not connect to a broker or execute orders.
+     */
+    fun publishDashboardEvent(eventName: String, detailJson: String): Boolean {
+        val allowedEvents = setOf(
+            "pk:connection-status", "pk:disconnect", "pk:connection-error",
+            "pk:market-update", "pk:engine-status", "pk:ai-analysis-update",
+            "pk:manual-order-result"
+        )
+        if (eventName !in allowedEvents || !::dashboard.isInitialized) return false
+        val safeDetail = try {
+            JSONObject(detailJson).toString()
+        } catch (_: Exception) {
+            return false
+        }
+        val safeName = JSONObject.quote(eventName)
+        runOnUiThread {
+            if (::dashboard.isInitialized) {
+                dashboard.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent($safeName,{detail:$safeDetail}));",
+                    null
+                )
+            }
+        }
+        return true
+    }
 
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
