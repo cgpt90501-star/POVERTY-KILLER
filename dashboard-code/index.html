@@ -80,11 +80,15 @@ function setLot(value){
 }
 $('lotMinus').addEventListener('click',()=>setLot(lot-LIMITS.lotStep));
 $('lotPlus').addEventListener('click',()=>setLot(lot+LIMITS.lotStep));
+function clearDisplayedReadings(){
+ ['price','spread','session','timeframe','trend','maWhite','maYellow','rsiValue','rsiState','buyStrength','sellStrength'].forEach(id=>{
+  const el=$(id);el.textContent=(id==='rsiState'?'WAITING':id==='buyStrength'||id==='sellStrength'?'—%':'—');
+  delete el.dataset.live;
+ });
+}
 function clearMarket(){
  latestQuote=null;lastMarketAt=0;
- ['price','spread','session','timeframe','trend','maWhite','maYellow'].forEach(id=>{$(id).textContent='—';$(id).dataset.live='false'});
- $('rsiValue').textContent='—';$('rsiState').textContent='WAITING';
- $('buyStrength').textContent='—%';$('sellStrength').textContent='—%';
+ clearDisplayedReadings();
 }
 function resetDisconnected(reason){
  demoVerified=false;clearMarket();setConnection('DISCONNECTED','DISCONNECTED');
@@ -140,6 +144,8 @@ function onMarket(event){
   notice('Invalid EUR/USD broker quote rejected.','warning');return;
  }
  const digits=Number.isInteger(d.digits)&&d.digits>=3&&d.digits<=8?d.digits:5;
+ // Each accepted snapshot replaces the prior snapshot completely; omitted indicators never linger as stale values.
+ clearDisplayedReadings();
  latestQuote={bid:Number(d.bid),ask:Number(d.ask)};lastMarketAt=observed;
  mark('price',((latestQuote.bid+latestQuote.ask)/2).toFixed(digits));
  if(number(d.spreadPips,0,1000))mark('spread',Number(d.spreadPips).toFixed(1)+' pips');
