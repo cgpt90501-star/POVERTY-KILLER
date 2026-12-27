@@ -124,4 +124,4 @@ The frontend is a presentation and interaction layer. Server-side risk checks, D
 
 ## Instrument correction
 
-The dashboard and manual request path are EUR/USD only (`EURUSD`). The supplied reference artwork is used for its visual layout; its printed XAUUSD label is not the trading instrument. A trusted service must publish only EUR/USD DEMO quotes and M15-derived indicators. Live trading remains unavailable until that service and broker confirmation path are implemented.
+The dashboard and manual request path are EUR/USD only (`EURUSD`). The supplied reference artwork is used for its visual layout; its printed symbol label is not the trading instrument. A trusted service must publish only EUR/USD DEMO quotes and M15-derived indicators. Live trading remains unavailable until that service and broker confirmation path are implemented.
