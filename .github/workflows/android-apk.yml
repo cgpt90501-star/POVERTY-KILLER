@@ -1,7 +1,7 @@
 name: Poverty Killer Android APK
 on:
   push:
-    branches: ["main", "app-icon-name-android-apk-2026-12-27"]
+    branches: ["main", "app-icon-name-android-apk-2026-12-27", "dashboard-live-polish-2026-12-27"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
