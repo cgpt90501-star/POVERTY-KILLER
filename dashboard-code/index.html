@@ -52,8 +52,13 @@
 .lotValue{left:68%;top:84.5%;width:13%;height:4.5%}
 .lotPlus{left:81%;top:84.6%;width:7%;height:4.2%}
 .stage.live .ai{box-shadow:0 0 18px 5px #e9b94b99}
-.stage.live .topBuy,.stage.live .buyOrder{box-shadow:0 0 18px 5px #22e87999}
-.stage.live .topSell,.stage.live .sellOrder{box-shadow:0 0 18px 5px #ff4b4b99}
+ .liveTopBuy,.liveTopSell{position:absolute;z-index:1;pointer-events:none;border-radius:18px;opacity:0;transition:opacity .2s ease}
+.liveTopBuy{left:8.5%;top:24.8%;width:22%;height:15%;box-shadow:inset 0 0 18px #22e87999,0 0 18px 5px #22e87999}
+.liveTopSell{left:70%;top:24.8%;width:22%;height:15%;box-shadow:inset 0 0 18px #ff4b4b99,0 0 18px 5px #ff4b4b99}
+.stage.live .liveTopBuy,.stage.live .liveTopSell{opacity:1}
+.stage.live .buyOrder{box-shadow:0 0 18px 5px #22e87999}
+.stage.live .sellOrder{box-shadow:0 0 18px 5px #ff4b4b99}
+.stage.ai-running .ai{box-shadow:0 0 18px 5px #e9b94b99}
 .stage.live .buyStrength{color:#baffd1;text-shadow:0 0 8px #22e879}
 .stage.live .sellStrength{color:#ffd0d0;text-shadow:0 0 8px #ff4b4b}
 
@@ -67,7 +72,7 @@
 <input class="input sl" id="slInput" type="number" step="0.00001" inputmode="decimal" placeholder="—" aria-label="Stop loss">
 <input class="input tp" id="tpInput" type="number" step="0.00001" inputmode="decimal" placeholder="—" aria-label="Take profit">
 <button class="hot set" id="setRisk" aria-label="Set stop loss and take profit"></button>
-<button class="hot topBuy" id="topBuy" aria-label="BUY signal"></button><button class="hot topSell" id="topSell" aria-label="SELL signal"></button>
+<div class="liveTopBuy" aria-hidden="true"></div><div class="liveTopSell" aria-hidden="true"></div>
 <div class="cover rsi" id="rsiValue">—</div><div class="cover rsiState" id="rsiState">WAITING</div>
 <button class="hot ai" id="aiButton" aria-label="Start or stop AI analysis"></button>
 <div class="cover aiState waiting" id="aiCaption" aria-live="polite">NOT CONNECTED</div>
@@ -105,6 +110,7 @@ function setConnection(state,label){
 }
 function setAIState(state,label){
  aiRunning=state==='RUNNING';
+ $('stage').classList.toggle('ai-running',aiRunning);
  const el=$('aiCaption');el.className='cover aiState '+(state==='RUNNING'?'running':state==='ERROR'?'error':'waiting');
  el.textContent=label||('AI '+state.replace('_',' '));
  $('aiButton').setAttribute('aria-pressed',String(aiRunning));
@@ -182,6 +188,7 @@ function onMarket(event){
  // Each accepted snapshot replaces the prior snapshot completely; omitted indicators never linger as stale values.
  clearDisplayedReadings();
  latestQuote={bid:Number(d.bid),ask:Number(d.ask)};lastMarketAt=observed;
+ setConnection('DEMO CONNECTED','CONNECTED');$('stage').classList.add('live');
  mark('price',((latestQuote.bid+latestQuote.ask)/2).toFixed(digits));
  if(number(d.spreadPips,0,1000))mark('spread',Number(d.spreadPips).toFixed(1)+' pips');
  if(number(d.rsi,0,100)){
@@ -203,7 +210,7 @@ window.addEventListener('pk:market-update',onMarket);
 window.addEventListener('pk:connection-status',event=>{
  const d=event.detail||{};
  demoVerified=d.connected===true&&d.environment==='DEMO'&&d.accountVerified===true&&String(d.symbol||'').replace('/','').toUpperCase()==='EURUSD';
- if(demoVerified){setConnection('DEMO CONNECTED','CONNECTED');$('stage')?.classList.add('live');notice('DEMO account verified. Waiting for fresh EUR/USD data.')}
+ if(demoVerified){setConnection('DISCONNECTED','WAITING FOR DATA');$('stage')?.classList.remove('live');notice('DEMO identity verified. Waiting for the first fresh EUR/USD quote.')}
  else{ $('stage')?.classList.remove('live');resetDisconnected('Not Connected. DEMO verification failed or the connected instrument is not EUR/USD. Trading remains blocked.')}
 });
 window.addEventListener('pk:disconnect',()=>{$('stage')?.classList.remove('live');resetDisconnected('Disconnected. Live values cleared and orders blocked.')});
@@ -235,7 +242,7 @@ window.addEventListener('pk:manual-order-result',event=>{
 });
 setInterval(()=>{
  if(lastMarketAt&&Date.now()-lastMarketAt>LIMITS.quoteAgeMs){
-  clearMarket();notice('Market data is stale. Live readings cleared; manual orders blocked.','warning');
+  demoVerified=false;clearMarket();$('stage').classList.remove('live');setConnection('DISCONNECTED','DISCONNECTED');setAIState('STOPPED','NOT CONNECTED');notice('Market data stopped for more than 5 seconds. Live readings cleared; orders blocked.','warning');
  }
 },5000);
 setConnection('DISCONNECTED','DISCONNECTED');
