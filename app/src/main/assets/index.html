@@ -63,11 +63,28 @@
 .stage.live .sellStrength{color:#ffd0d0;text-shadow:0 0 8px #ff4b4b}
 
 
-/* DASHBOARD-ONLY STAGE: readable inputs and separated controls */
+/* BOT B correction: EUR/USD dashboard, right-column risk controls */
 .stage{width:min(100vw,calc((100dvh - 24px)*720/1300));max-height:calc(100dvh - 24px);margin:auto;box-shadow:0 0 0 3px #087bff,0 0 0 6px #c99b43}
 body{min-height:100dvh;align-items:center;background:linear-gradient(180deg,#087bff 0%,#07101c 18%,#07101c 82%,#087bff 100%)}
 .status{left:81%;top:7.3%;width:15%;height:3.2%;font-size:clamp(9px,2vw,15px);color:#f5d98e;background:#16120a;border:1px solid #d6ad57;pointer-events:auto}
 .symbol{left:70%;top:14.4%;width:26%;height:2.8%;font-size:clamp(9px,2vw,15px);color:#f5d98e}
+.riskLabel{position:absolute;z-index:6;left:56%;width:37%;height:2.4%;display:flex;align-items:center;justify-content:flex-start;padding-left:2%;font-size:clamp(10px,2.6vw,18px);font-weight:800;letter-spacing:.04em;color:#f3dba5;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none}
+.slLabel{top:19.1%}.tpLabel{top:25.1%}
+.input{left:56%;width:37%;height:3.7%;z-index:7;background:#090b10;border:1px solid #bd9449;border-radius:7px;padding:0 6px;color:#fff;text-align:center}
+.sl{top:21.7%}.tp{top:27.7%}
+.set{left:56%;top:32.1%;width:37%;height:4.2%;z-index:7}
+.riskMask{position:absolute;z-index:5;left:54.5%;top:18.5%;width:40%;height:18.5%;background:rgba(5,7,10,.94);border:1px solid #9a783d;border-radius:9px;pointer-events:none}
+.aiState{left:39%;top:51.4%;width:22%;height:2.3%;background:#090b10;border-radius:4px;color:#c9b98f;z-index:6}
+.status{left:79%;top:7.3%;width:17%;height:3.2%;background:#16120a;border:1px solid #d6ad57;color:#f5d98e;z-index:6}
+.buyStrength,.sellStrength{height:4.4%;font-size:clamp(17px,4.5vw,37px);z-index:6}
+.strengthMask{position:absolute;z-index:5;top:62.1%;width:19%;height:3.1%;background:#080a0d;pointer-events:none}
+.strengthMask.left{left:7.5%}.strengthMask.right{right:7.5%}
+.lotMinus{left:59%;top:79.7%;width:8%;height:4.2%;z-index:7}
+.lotValue{left:67.5%;top:79.6%;width:15%;height:4.5%;background:#090b10;border:1px solid #bd9449;border-radius:7px;font-size:clamp(15px,4vw,30px);color:#fff;z-index:7}
+.lotPlus{left:83%;top:79.7%;width:8%;height:4.2%;z-index:7}
+.lotGlyph{position:absolute;z-index:6;top:79.7%;height:4.2%;display:flex;align-items:center;justify-content:center;color:#f6d88e;font-size:clamp(18px,4vw,30px);font-weight:900;pointer-events:none}
+.lotGlyph.minus{left:59%;width:8%}.lotGlyph.plus{left:83%;width:8%}
+.ai{display:none}
 .input{background:#090b10;border:1px solid #bd9449;border-radius:7px;height:3.8%;width:29%;padding:0 5px;color:#fff;text-align:center;z-index:5}
 .sl{left:35%;top:21.1%}.tp{left:35%;top:25.3%}
 .input::placeholder{color:#f2e7ce;opacity:1}
@@ -89,25 +106,25 @@ body{min-height:100dvh;align-items:center;background:linear-gradient(180deg,#087
 <main class="stage" id="stage" aria-label="Original BOT B Option A dashboard">
 <img class="art" src="bot-b-original.jpg" alt="Original BOT B Option A dashboard artwork">
 <button class="cover status disconnected" id="connectButton" aria-label="Connect">CONNECT</button>
-<div class="cover symbol" id="instrumentText">XAUUSD GOLD</div>
-<input class="input sl" id="slInput" type="number" step="0.00001" inputmode="decimal" placeholder="—" aria-label="Stop loss">
-<input class="input tp" id="tpInput" type="number" step="0.00001" inputmode="decimal" placeholder="—" aria-label="Take profit">
+<div class="cover symbol" id="instrumentText">FOREX - EUR/USD</div>
+<div class="riskMask" aria-hidden="true"></div><div class="riskLabel slLabel">STOP LOSS</div><input class="input sl" id="slInput" type="number" step="0.00001" inputmode="decimal" placeholder="—" aria-label="Stop loss">
+<div class="riskLabel tpLabel">TAKE PROFIT</div><input class="input tp" id="tpInput" type="number" step="0.00001" inputmode="decimal" placeholder="—" aria-label="Take profit">
 <button class="hot set" id="setRisk" aria-label="Set stop loss and take profit"></button>
 <div class="liveTopBuy" aria-hidden="true"></div><div class="liveTopSell" aria-hidden="true"></div>
 <div class="cover rsi" id="rsiValue">—</div><div class="cover rsiState" id="rsiState">WAITING</div>
 
 <div class="cover aiState waiting" id="aiCaption" aria-live="polite">NOT CONNECTED</div>
 <div class="cover ma1" id="maWhite">—</div><div class="cover ma2" id="maYellow">—</div>
-<div class="cover buyStrength" id="buyStrength">—%</div><div class="cover sellStrength" id="sellStrength">—%</div>
+<div class="cover buyStrength" id="buyStrength">—%</div><div class="cover sellStrength" id="sellStrength">—%</div><div class="strengthMask left" aria-hidden="true"></div><div class="strengthMask right" aria-hidden="true"></div>
 <div class="cover price" id="price">—</div><div class="cover spread" id="spread">—</div>
 <div class="cover session" id="session">—</div><div class="cover timeframe" id="timeframe">M15</div><div class="cover trend" id="trend">—</div>
 <button class="hot buyOrder" id="buyOrder" aria-label="Manual buy order"></button>
 <button class="hot sellOrder" id="sellOrder" aria-label="Manual sell order"></button>
-<button class="hot lotMinus" id="lotMinus" aria-label="Decrease lot size"></button>
+<button class="hot lotMinus" id="lotMinus" aria-label="Decrease lot size"></button><span class="lotGlyph minus" aria-hidden="true">−</span>
 <div class="cover lotValue" id="lotValue">0.01</div>
-<button class="hot lotPlus" id="lotPlus" aria-label="Increase lot size"></button>
+<button class="hot lotPlus" id="lotPlus" aria-label="Increase lot size"></button><span class="lotGlyph plus" aria-hidden="true">+</span>
 <div class="notice" id="notice" role="status" aria-live="polite"></div>
-<div class="visuallyHidden" id="symbol">EUR/USD</div>
+
 <div class="visuallyHidden" id="analysisState">WAITING FOR VERIFIED DATA</div>
 </main>
 <script>
@@ -125,7 +142,7 @@ $('setRisk').addEventListener('click',()=>{
  saved={lot:lot.toFixed(2),sl:$('slInput').value.trim(),tp:$('tpInput').value.trim()};
  show('SAVED  Lot: '+saved.lot+'  |  SL: '+(saved.sl||'--')+'  |  TP: '+(saved.tp||'--'));
 });
-$('instrumentText').textContent='XAUUSD GOLD';
+$('instrumentText').textContent='FOREX - EUR/USD';
 $('timeframe').textContent='M15';
 $('aiCaption').textContent='NOT CONNECTED';
 $('buyStrength').textContent='--%';
