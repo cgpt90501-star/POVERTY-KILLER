@@ -1,4 +1,4 @@
-"""Regression checks for the original-artwork dashboard and live data contract."""
+"""Regression checks for the dashboard-only BOT B stage."""
 from pathlib import Path
 
 
@@ -8,44 +8,47 @@ def test_android_and_web_dashboards_stay_identical():
     assert android == web
 
 
-def test_original_artwork_is_still_the_visual_base():
+def test_original_artwork_and_requested_instrument_are_preserved():
     html = Path("dashboard-code/index.html").read_text(encoding="utf-8")
     assert '<img class="art" src="bot-b-original.jpg"' in html
     assert 'id="instrumentText"' in html
-    assert 'FOREX · EUR/USD' in html
+    assert 'XAUUSD GOLD' in html
+    assert 'FOREX · EUR/USD' not in html
 
 
-def test_live_values_require_verified_demo_and_fresh_quote():
+def test_dashboard_starts_blank_and_ai_is_not_connected():
     html = Path("dashboard-code/index.html").read_text(encoding="utf-8")
-    assert "d.environment==='DEMO'" in html
-    assert "d.accountVerified===true" in html
-    assert "d.observedAt||''" in html
-    assert "LIMITS.quoteAgeMs" in html
-    assert "pk:connection-error" in html
-    assert "pk:engine-status" in html
-    assert "pk:manual-order-result" in html
-
-
-def test_no_fake_startup_market_readings_or_false_ai_running_state():
-    html = Path("dashboard-code/index.html").read_text(encoding="utf-8")
-    assert 'id="price">—</div>' in html
-    assert 'id="rsiValue">—</div>' in html
+    for field in ("price", "spread", "rsiValue", "maWhite", "maYellow", "session", "trend"):
+        assert f'id="{field}">—</div>' in html or f"$('{field}').textContent='--'" in html
     assert 'id="aiCaption" aria-live="polite">NOT CONNECTED</div>' in html
-    assert "setAIState('STOPPED','NOT CONNECTED')" in html
+    assert 'id="timeframe">M15</div>' in html
+    assert 'id="buyStrength">—%</div>' in html
+    assert 'id="sellStrength">—%</div>' in html
+    assert 'id="aiButton"' not in html
+    assert "pk:market-update" not in html
+    assert "pk:connection-status" not in html
 
 
-def test_each_fresh_snapshot_clears_omitted_indicators():
+def test_connect_and_order_buttons_are_dashboard_only():
     html = Path("dashboard-code/index.html").read_text(encoding="utf-8")
-    assert "function clearDisplayedReadings()" in html
-    assert "// Each accepted snapshot replaces the prior snapshot completely" in html
-    assert "delete el.dataset.live" in html
+    assert 'id="connectButton"' in html
+    assert "Connection not built yet - dashboard stage." in html
+    assert "Not Connected" in html
+    assert "$('buyOrder').addEventListener('click'" in html
+    assert "$('sellOrder').addEventListener('click'" in html
 
 
-def test_eurusd_and_five_second_stale_timeout():
+def test_stop_loss_take_profit_and_set_confirmation_are_local():
     html = Path("dashboard-code/index.html").read_text(encoding="utf-8")
-    assert "EUR/USD" in html
-    assert "EURUSD" in html
-    assert "quoteAgeMs:5000" in html
-    assert "Not Connected. No order was sent." in html
-    assert 'id="lotValue">—</div>' in html
-    assert "let lot=null" in html
+    assert 'id="slInput"' in html and 'id="tpInput"' in html
+    assert "e.target.select()" in html
+    assert "SAVED  Lot:" in html
+    assert "saved={lot:lot.toFixed(2),sl:$('slInput').value.trim(),tp:$('tpInput').value.trim()}" in html
+
+
+def test_lot_starts_at_001_and_plus_minus_replace_value():
+    html = Path("dashboard-code/index.html").read_text(encoding="utf-8")
+    assert 'id="lotValue">0.01</div>' in html
+    assert "let lot=0.01" in html
+    assert "Math.round((lot+0.01)*100)/100" in html
+    assert "Math.round((lot-0.01)*100)/100" in html
