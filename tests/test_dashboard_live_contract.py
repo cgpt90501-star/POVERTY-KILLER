@@ -39,3 +39,16 @@ def test_each_fresh_snapshot_clears_omitted_indicators():
     assert "function clearDisplayedReadings()" in html
     assert "// Each accepted snapshot replaces the prior snapshot completely" in html
     assert "delete el.dataset.live" in html
+
+
+def test_unconnected_dashboard_masks_all_artwork_sample_values_and_disables_controls():
+    html = Path("dashboard-code/index.html").read_text(encoding="utf-8")
+    for element in ("slInput", "tpInput", "setRisk", "aiButton", "buyOrder", "sellOrder", "lotMinus", "lotPlus"):
+        tag = next(line for line in html.splitlines() if f'id="{element}"' in line)
+        assert "disabled" in tag
+    assert 'id="lotValue"></div>' in html
+    assert 'id="slInput" type="number"' in html and 'placeholder="" disabled' in html
+    assert 'id="tpInput" type="number"' in html and 'placeholder="" disabled' in html
+    assert ".rsi,.rsiState,.ma1,.ma2,.buyStrength,.sellStrength,.price,.spread,.session,.timeframe,.trend,.lotValue{background:rgba(4,7,10,.98)" in html
+    assert ".input{background:rgba(4,7,10,.98)" in html
+    assert "No trading or AI controls are enabled until their real native services are implemented and verified." in html
