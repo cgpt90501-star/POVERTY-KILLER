@@ -25,7 +25,7 @@ class PovertyKillerApplication : Application() {
                 }
 
                 override fun onRobotStatus(running: Boolean, detail: String) {
-                    MainActivity.dispatchRuntimeStatus()
+                    MainActivity.dispatchFromRuntime()
                 }
             }
         )
