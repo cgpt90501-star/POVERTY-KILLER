@@ -21,7 +21,7 @@ class PovertyKillerApplication : Application() {
             robot = null,
             events = object : RuntimeFeatureEvents {
                 override fun onAiStatus(ready: Boolean, detail: String) {
-                    MainActivity.dispatchRuntimeStatus()
+                    MainActivity.dispatchFromRuntime()
                 }
 
                 override fun onRobotStatus(running: Boolean, detail: String) {
