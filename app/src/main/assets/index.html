@@ -7,19 +7,35 @@
 <title>BOT B · OPTION A · POVERTY KILLER</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#030405;color:#fff;font-family:Arial,Roboto,sans-serif}body{display:flex;justify-content:center;align-items:flex-start}.stage{position:relative;width:min(100vw,915px);aspect-ratio:915/1600;overflow:hidden;background:#030405;isolation:isolate}.art{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:fill;z-index:0}.hot{position:absolute;z-index:2;border:0;background:transparent;color:transparent;padding:0;margin:0;min-width:0;min-height:0;outline:none;-webkit-tap-highlight-color:transparent}.hot:focus-visible{outline:1px solid #ffe29a;border-radius:8px}.cover{position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;pointer-events:none;font-weight:800;text-shadow:0 1px 3px #000}.status{left:86.7%;top:3.1%;width:9.4%;height:3.2%;font-size:clamp(7px,1.5vw,13px);color:#d8ffe5;background:#071b12;border:1px solid #b68e45;border-radius:999px;letter-spacing:.04em}.symbol{left:75%;top:10.4%;width:21%;height:2.2%;font-size:clamp(7px,1.4vw,12px);color:#e7d1a0;background:#08090b}.input{position:absolute;z-index:4;border:0;outline:0;background:transparent;color:#f8f3e7;text-align:center;font-weight:700;font-size:clamp(12px,3.4vw,25px);padding:0;min-width:0;width:18%;height:4.4%;font-variant-numeric:tabular-nums}.input::placeholder{color:#c8c4bb;opacity:.8}.sl{left:31.7%;top:18.45%}.tp{left:52.2%;top:18.45%}.set{left:32.6%;top:24.6%;width:35%;height:4.2%;border-radius:12px}.rsi{left:6.8%;top:39.8%;width:20%;height:5.4%;font-size:clamp(22px,6vw,52px);font-weight:800;color:#d4ffe4;text-align:center;z-index:4}.rsiState{left:10.5%;top:51.1%;width:16%;height:2.7%;font-size:clamp(7px,1.6vw,13px);color:#a8ffd0}.ai{left:39%;top:38.3%;width:22%;height:18.3%;border-radius:50%}.ma1{left:78%;top:36.4%;width:17%;height:4.1%;font-size:clamp(9px,2.1vw,18px);color:#fff4d6}.ma2{left:78%;top:46.1%;width:17%;height:4.1%;font-size:clamp(9px,2.1vw,18px);color:#ffd56f}.buyStrength{left:8%;top:66.5%;width:17%;height:4.4%;font-size:clamp(17px,4.5vw,37px);font-weight:900;color:#d4ffe4}.sellStrength{left:78%;top:66.5%;width:17%;height:4.4%;font-size:clamp(17px,4.5vw,37px);font-weight:900;color:#ffe0df}.price{left:31%;top:81.1%;width:17%;height:2.8%;font-size:clamp(9px,2.1vw,17px);color:#fff}.spread{left:36%;top:85.4%;width:12%;height:2.8%;font-size:clamp(9px,2vw,16px);color:#fff}.session{left:23%;top:88.1%;width:25%;height:2.8%;font-size:clamp(8px,1.8vw,15px);color:#f5e6c0}.timeframe{left:39%;top:91.2%;width:9%;height:2.8%;font-size:clamp(9px,2vw,16px);color:#fff}.trend{left:34%;top:94.4%;width:14%;height:2.8%;font-size:clamp(9px,2vw,16px);color:#70f0a8}.buyOrder{left:54%;top:74.4%;width:17.2%;height:18%;border-radius:50%}.sellOrder{left:75%;top:74.4%;width:17.5%;height:18%;border-radius:50%}.lotMinus{left:61.8%;top:91.2%;width:6%;height:4.5%;border-radius:50%}.lotValue{left:68%;top:91.1%;width:13%;height:4.5%;font-size:clamp(17px,4.5vw,38px);color:#fff}.lotPlus{left:80.5%;top:91.2%;width:6%;height:4.5%;border-radius:50%}.notice{position:absolute;z-index:8;left:5%;right:5%;bottom:1.1%;padding:8px 10px;border-radius:9px;background:#17120b;border:1px solid #d5aa54;color:#f4dfac;text-align:center;font-size:clamp(9px,2vw,13px);display:none}.notice.show{display:block}.aiState{left:40%;top:56.2%;width:20%;height:2%;font-size:clamp(8px,1.7vw,14px);color:#f4d67e;text-align:center}.visuallyHidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* Live-state polish: effects are applied to transparent overlays, never the artwork. */
+.status{transition:color .25s ease,background .25s ease,box-shadow .25s ease}
+.status.connecting{color:#ffe7a6;background:#211807;box-shadow:0 0 8px #d9a44188;animation:pk-breathe 1.8s ease-in-out infinite}
+.status.connected{color:#caffdf;background:#062316;box-shadow:0 0 12px #36e58a99, inset 0 0 7px #36e58a44}
+.status.disconnected{color:#ffe1d8;background:#260c0b;box-shadow:0 0 8px #ff665588}
+.status.error{color:#fff;background:#4a0909;box-shadow:0 0 12px #ff3737aa;animation:pk-alert 1s ease-in-out infinite}
+.aiState{transition:color .2s ease,text-shadow .2s ease}
+.aiState.running{color:#fff0a8;text-shadow:0 0 5px #ffd36a,0 0 12px #e8a52a;animation:pk-breathe 1.35s ease-in-out infinite}
+.aiState.error{color:#ffaaa0;text-shadow:0 0 8px #ff5145}
+.aiState.waiting{color:#c9b98f}
+.cover[data-live="true"]{text-shadow:0 0 5px currentColor,0 1px 3px #000}
+@keyframes pk-breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
+@keyframes pk-alert{0%,100%{opacity:1}50%{opacity:.72}}
+@media(prefers-reduced-motion:reduce){.status,.aiState{animation:none!important;transition:none!important}}
+
 </style>
 </head>
 <body>
 <main class="stage" aria-label="Original BOT B Option A dashboard">
 <img class="art" src="bot-b-original.jpg" alt="Original BOT B Option A dashboard artwork">
-<div class="cover status" id="connectionText">DEMO ONLY</div>
-<div class="cover symbol">FOREX · EUR/USD</div>
+<div class="cover status connecting" id="connectionText" aria-live="polite">CONNECTING</div>
+<div class="cover symbol" id="instrumentText">FOREX · EUR/USD</div>
 <input class="input sl" id="slInput" type="number" step="0.00001" inputmode="decimal" placeholder="—" aria-label="Stop loss">
 <input class="input tp" id="tpInput" type="number" step="0.00001" inputmode="decimal" placeholder="—" aria-label="Take profit">
 <button class="hot set" id="setRisk" aria-label="Set stop loss and take profit"></button>
 <div class="cover rsi" id="rsiValue">—</div><div class="cover rsiState" id="rsiState">WAITING</div>
 <button class="hot ai" id="aiButton" aria-label="Start or stop AI analysis"></button>
-<div class="cover aiState" id="aiCaption">AI ANALYZING</div>
+<div class="cover aiState waiting" id="aiCaption" aria-live="polite">AI WAITING</div>
 <div class="cover ma1" id="maWhite">—</div><div class="cover ma2" id="maYellow">—</div>
 <div class="cover buyStrength" id="buyStrength">—%</div><div class="cover sellStrength" id="sellStrength">—%</div>
 <div class="cover price" id="price">—</div><div class="cover spread" id="spread">—</div>
@@ -36,70 +52,154 @@
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
-let lot=.01,aiOn=false,risk={sl:null,tp:null},latestQuote=null,demoVerified=false;
-function notice(message){const n=$('notice');n.textContent=message;n.classList.add('show');clearTimeout(notice.timer);notice.timer=setTimeout(()=>n.classList.remove('show'),4200)}
+const LIMITS={lotMin:.01,lotMax:10,lotStep:.01,quoteAgeMs:30000};
+let lot=.01,aiRequested=false,aiRunning=false,risk={sl:null,tp:null};
+let latestQuote=null,demoVerified=false,lastMarketAt=0,connection='CONNECTING',engineStates={ai:'STOPPED',robot:'STOPPED'};
+const validNumber=v=>v!==null&&v!==undefined&&v!==''&&typeof v!=='boolean'&&Number.isFinite(Number(v));
+const number=(v,min,max)=>validNumber(v)&&Number(v)>=min&&Number(v)<=max;
+function notice(message,kind='info'){
+ const n=$('notice');n.textContent=message;n.dataset.kind=kind;n.classList.add('show');
+ clearTimeout(notice.timer);notice.timer=setTimeout(()=>n.classList.remove('show'),5000);
+}
 function emit(name,detail){window.dispatchEvent(new CustomEvent(name,{detail}))}
-function setLot(value){lot=Math.max(.01,Math.min(10,Math.round(value*100)/100));$('lotValue').textContent=lot.toFixed(2);emit('pk:lot-change',{lot})}
-$('lotMinus').addEventListener('click',()=>setLot(lot-.01));
-$('lotPlus').addEventListener('click',()=>setLot(lot+.01));
+function setConnection(state,label){
+ connection=state;
+ const el=$('connectionText');
+ el.className='cover status '+(state==='DEMO CONNECTED'?'connected':state==='ERROR'?'error':state==='DISCONNECTED'?'disconnected':'connecting');
+ el.textContent=label||state;
+}
+function setAIState(state,label){
+ aiRunning=state==='RUNNING';
+ const el=$('aiCaption');el.className='cover aiState '+(state==='RUNNING'?'running':state==='ERROR'?'error':'waiting');
+ el.textContent=label||('AI '+state.replace('_',' '));
+ $('aiButton').setAttribute('aria-pressed',String(aiRunning));
+}
+function setLot(value){
+ lot=Math.max(LIMITS.lotMin,Math.min(LIMITS.lotMax,Math.round(value*100)/100));
+ $('lotValue').textContent=lot.toFixed(2);emit('pk:lot-change',{lot});
+}
+$('lotMinus').addEventListener('click',()=>setLot(lot-LIMITS.lotStep));
+$('lotPlus').addEventListener('click',()=>setLot(lot+LIMITS.lotStep));
+function clearMarket(){
+ latestQuote=null;lastMarketAt=0;
+ ['price','spread','session','timeframe','trend','maWhite','maYellow'].forEach(id=>{$(id).textContent='—';$(id).dataset.live='false'});
+ $('rsiValue').textContent='—';$('rsiState').textContent='WAITING';
+ $('buyStrength').textContent='—%';$('sellStrength').textContent='—%';
+}
+function resetDisconnected(reason){
+ demoVerified=false;clearMarket();setConnection('DISCONNECTED','DISCONNECTED');
+ setAIState('STOPPED','AI OFFLINE');
+ if(reason)notice(reason,'warning');
+}
 $('setRisk').addEventListener('click',()=>{
  const sl=$('slInput').value.trim(),tp=$('tpInput').value.trim();
- if(!sl||!tp||!Number.isFinite(+sl)||!Number.isFinite(+tp)||+sl<=0||+tp<=0||+sl===+tp){notice('Enter different, valid Stop Loss and Take Profit prices.');return}
- if(latestQuote){const mid=(latestQuote.bid+latestQuote.ask)/2;if((+sl<mid&&+tp<mid)||(+sl>mid&&+tp>mid)){notice('Check SL and TP direction against the verified EUR/USD price.');return}}
- risk={sl:+sl,tp:+tp};emit('pk:risk-settings',{stopLoss:risk.sl,takeProfit:risk.tp,lot});notice('Risk levels saved locally. Broker approval is still required.');
+ if(!sl||!tp||!validNumber(sl)||!validNumber(tp)||Number(sl)<=0||Number(tp)<=0||Number(sl)===Number(tp)){
+  notice('Enter two different, valid Stop Loss and Take Profit prices.','warning');return;
+ }
+ if(latestQuote){
+  const mid=(latestQuote.bid+latestQuote.ask)/2;
+  if((Number(sl)<mid&&Number(tp)<mid)||(Number(sl)>mid&&Number(tp)>mid)){
+   notice('Check SL and TP direction against the verified EUR/USD price.','warning');return;
+  }
+ }
+ risk={sl:Number(sl),tp:Number(tp)};
+ emit('pk:risk-settings',{stopLoss:risk.sl,takeProfit:risk.tp,lot});
+ notice('Risk settings prepared. They are not broker-confirmed until the trusted service acknowledges them.');
 });
 $('buyOrder').addEventListener('click',()=>requestOrder('BUY'));
 $('sellOrder').addEventListener('click',()=>requestOrder('SELL'));
 function requestOrder(side){
- if(!risk.sl||!risk.tp){notice('ORDER BLOCKED: Set Stop Loss and Take Profit first.');return}
- if(!demoVerified||!latestQuote){notice('ORDER BLOCKED: Verified DEMO account and EUR/USD quote are not connected. No order was sent.');return}
+ if(!risk.sl||!risk.tp){notice('ORDER BLOCKED: Set Stop Loss and Take Profit first.','warning');return}
+ if(!demoVerified||!latestQuote||Date.now()-lastMarketAt>LIMITS.quoteAgeMs){
+  notice('ORDER BLOCKED: A verified DEMO account and fresh EUR/USD quote are required. No order was sent.','warning');return;
+ }
  const entry=side==='BUY'?latestQuote.ask:latestQuote.bid;
- if(side==='BUY'&&(risk.sl>=entry||risk.tp<=entry)){notice('BUY blocked: SL must be below entry and TP above entry.');return}
- if(side==='SELL'&&(risk.sl<=entry||risk.tp>=entry)){notice('SELL blocked: SL must be above entry and TP below entry.');return}
- emit('pk:manual-order-request',{requestId:(crypto.randomUUID?crypto.randomUUID():'manual-'+Date.now()),side,lot,stopLoss:risk.sl,takeProfit:risk.tp,symbol:'EURUSD',referencePrice:entry});
- notice(side+' request prepared. Waiting for trusted execution service; no broker confirmation has been received.');
+ if(side==='BUY'&&(risk.sl>=entry||risk.tp<=entry)){notice('BUY blocked: SL must be below entry and TP above entry.','warning');return}
+ if(side==='SELL'&&(risk.sl<=entry||risk.tp>=entry)){notice('SELL blocked: SL must be above entry and TP below entry.','warning');return}
+ const requestId=(crypto.randomUUID?crypto.randomUUID():'manual-'+Date.now()+'-'+Math.random().toString(16).slice(2));
+ emit('pk:manual-order-request',{requestId,side,lot,stopLoss:risk.sl,takeProfit:risk.tp,symbol:'EURUSD',referencePrice:entry});
+ notice(side+' request sent to the app bridge. Waiting for independent broker confirmation; no execution is assumed.');
 }
 $('aiButton').addEventListener('click',()=>{
- aiOn=!aiOn;$('aiButton').setAttribute('aria-pressed',String(aiOn));
- $('aiCaption').textContent=aiOn?'AI START REQUESTED':'AI ANALYZING';
- emit('pk:engine-toggle',{engine:'ai',enabled:aiOn});
- notice('AI '+(aiOn?'start':'stop')+' requested. The AI service must confirm its state before analysis can be shown.');
+ aiRequested=!aiRequested;
+ emit('pk:engine-toggle',{engine:'ai',enabled:aiRequested});
+ setAIState('STARTING',aiRequested?'AI STARTING':'AI STOPPING');
+ notice('AI '+(aiRequested?'start':'stop')+' requested. The confirmed engine status will update this indicator.');
 });
-const valid=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));
-function clearValues(){
- latestQuote=null;
- ['price','spread','session','timeframe','trend','maWhite','maYellow'].forEach(id=>$(id).textContent='—');
- $('rsiValue').textContent='—';$('rsiState').textContent='WAITING';
- $('buyStrength').textContent='—%';$('sellStrength').textContent='—%';
-}
-window.addEventListener('pk:market-update',event=>{
+const mark=(id,value)=>{$(id).textContent=value;$(id).dataset.live='true'};
+function onMarket(event){
  const d=event.detail||{};
- if(d.bid!==undefined||d.ask!==undefined){
-  if(!valid(d.bid)||!valid(d.ask)||Number(d.bid)<=0||Number(d.ask)<=0||Number(d.bid)>Number(d.ask)){notice('Invalid broker quote rejected.');return}
-  latestQuote={bid:Number(d.bid),ask:Number(d.ask)};
-  const digits=Number.isInteger(d.digits)&&d.digits>=0&&d.digits<=8?d.digits:5;
-  $('price').textContent=(latestQuote.bid+latestQuote.ask)/2?((latestQuote.bid+latestQuote.ask)/2).toFixed(digits):'—';
+ if(!demoVerified){notice('Market update ignored: DEMO account is not verified.','warning');return}
+ const symbol=String(d.symbol||'').replace('/','').toUpperCase();
+ if(symbol!=='EURUSD'){notice('Market update rejected: only verified EUR/USD data is allowed.','warning');return}
+ const observed=Date.parse(d.observedAt||'');
+ if(!Number.isFinite(observed)||observed>Date.now()+5000||Date.now()-observed>LIMITS.quoteAgeMs){
+  notice('Market update rejected: timestamp is missing, future-dated or stale.','warning');return;
  }
- if(typeof d.symbol==='string'&&d.symbol.replace('/','').toUpperCase()==='EURUSD')$('symbol').textContent='EUR/USD';
- if(valid(d.spreadPips)&&Number(d.spreadPips)>=0)$('spread').textContent=Number(d.spreadPips).toFixed(1)+' pips';
- if(valid(d.rsi)&&Number(d.rsi)>=0&&Number(d.rsi)<=100){const r=Number(d.rsi);$('rsiValue').textContent=r.toFixed(2);$('rsiState').textContent=r>=70?'▼ Overbought':r<=30?'▲ Oversold':'▲ Bullish / Neutral'}
- const digits=Number.isInteger(d.digits)&&d.digits>=0&&d.digits<=8?d.digits:5;
- if(valid(d.maWhite))$('maWhite').textContent=Number(d.maWhite).toFixed(digits);
- if(valid(d.maYellow))$('maYellow').textContent=Number(d.maYellow).toFixed(digits);
- if(valid(d.buyStrength)&&valid(d.sellStrength)&&Number(d.buyStrength)>=0&&Number(d.sellStrength)>=0&&Number(d.buyStrength)<=100&&Number(d.sellStrength)<=100&&Number(d.buyStrength)+Number(d.sellStrength)>0){
-  const sum=Number(d.buyStrength)+Number(d.sellStrength);$('buyStrength').textContent=(100*Number(d.buyStrength)/sum).toFixed(0)+'%';$('sellStrength').textContent=(100*Number(d.sellStrength)/sum).toFixed(0)+'%';
+ if(!number(d.bid,0.000001,100000)||!number(d.ask,0.000001,100000)||Number(d.bid)>Number(d.ask)){
+  notice('Invalid EUR/USD broker quote rejected.','warning');return;
  }
- if(typeof d.session==='string')$('session').textContent=d.session;
- if(typeof d.timeframe==='string')$('timeframe').textContent=d.timeframe;
- if(typeof d.trend==='string')$('trend').textContent=d.trend;
-});
+ const digits=Number.isInteger(d.digits)&&d.digits>=3&&d.digits<=8?d.digits:5;
+ latestQuote={bid:Number(d.bid),ask:Number(d.ask)};lastMarketAt=observed;
+ mark('price',((latestQuote.bid+latestQuote.ask)/2).toFixed(digits));
+ if(number(d.spreadPips,0,1000))mark('spread',Number(d.spreadPips).toFixed(1)+' pips');
+ if(number(d.rsi,0,100)){
+  const r=Number(d.rsi);mark('rsiValue',r.toFixed(2));
+  mark('rsiState',r>=70?'▼ OVERBOUGHT':r<=30?'▲ OVERSOLD':'● NEUTRAL');
+ }
+ if(number(d.maWhite,0.000001,100000))mark('maWhite',Number(d.maWhite).toFixed(digits));
+ if(number(d.maYellow,0.000001,100000))mark('maYellow',Number(d.maYellow).toFixed(digits));
+ if(number(d.buyStrength,0,100)&&number(d.sellStrength,0,100)&&Number(d.buyStrength)+Number(d.sellStrength)>0){
+  const sum=Number(d.buyStrength)+Number(d.sellStrength);
+  mark('buyStrength',(100*Number(d.buyStrength)/sum).toFixed(0)+'%');
+  mark('sellStrength',(100*Number(d.sellStrength)/sum).toFixed(0)+'%');
+ }
+ if(typeof d.session==='string'&&d.session.length<=32)mark('session',d.session);
+ if(typeof d.timeframe==='string'&&d.timeframe.length<=12)mark('timeframe',d.timeframe);
+ if(typeof d.trend==='string'&&d.trend.length<=24)mark('trend',d.trend.toUpperCase());
+}
+window.addEventListener('pk:market-update',onMarket);
 window.addEventListener('pk:connection-status',event=>{
- const d=event.detail||{};demoVerified=d.connected===true&&d.environment==='DEMO'&&d.accountVerified===true;
- $('connectionText').textContent=demoVerified?'DEMO CONNECTED':'DEMO ONLY';
- if(!demoVerified){clearValues();notice('DEMO connection not verified. Orders remain blocked.')}
- else notice('DEMO identity verified. Waiting for validated EUR/USD market data.');
+ const d=event.detail||{};
+ demoVerified=d.connected===true&&d.environment==='DEMO'&&d.accountVerified===true&&String(d.symbol||'').replace('/','').toUpperCase()==='EURUSD';
+ if(demoVerified){setConnection('DEMO CONNECTED','DEMO CONNECTED');notice('DEMO account verified. Waiting for fresh EUR/USD data.')}
+ else{resetDisconnected('DEMO verification failed or the connected instrument is not EUR/USD. Trading remains blocked.')}
 });
-window.addEventListener('pk:disconnect',()=>{demoVerified=false;clearValues();notice('Disconnected. Orders are blocked.')});
+window.addEventListener('pk:disconnect',()=>resetDisconnected('Disconnected. Live values cleared and orders blocked.'));
+window.addEventListener('pk:connection-error',event=>{
+ demoVerified=false;clearMarket();setConnection('ERROR','CONNECTION ERROR');
+ notice(String((event.detail||{}).message||'Connection error. Trading paused.').slice(0,180),'error');
+});
+window.addEventListener('pk:engine-status',event=>{
+ const d=event.detail||{},engine=d.engine,state=String(d.state||'').toUpperCase();
+ if(!['ai','robot'].includes(engine)||!['STARTING','RUNNING','STOPPED','ERROR'].includes(state))return;
+ engineStates[engine]=state;
+ if(engine==='ai')setAIState(state,d.label||'AI '+state);
+});
+window.addEventListener('pk:ai-analysis-update',event=>{
+ const d=event.detail||{};
+ if(!demoVerified||!['BUY','SELL','WAIT'].includes(String(d.decision||'').toUpperCase()))return;
+ const when=Date.parse(d.analysedAt||'');
+ if(!Number.isFinite(when)||when>Date.now()+5000||Date.now()-when>5*60*1000)return;
+ const label='AI '+String(d.decision).toUpperCase();
+ setAIState('RUNNING',label);
+ if(typeof d.summary==='string'&&d.summary.length)notice(label+': '+d.summary.slice(0,220));
+});
+window.addEventListener('pk:manual-order-result',event=>{
+ const d=event.detail||{};
+ if(typeof d.requestId!=='string'||typeof d.status!=='string')return;
+ if(d.status==='CONFIRMED')notice('Broker confirmed order '+String(d.orderId||'')+'.');
+ else if(d.status==='REJECTED')notice('Broker rejected order: '+String(d.reason||'No reason supplied.'),'warning');
+ else notice('Order request status: '+d.status+'. No execution is assumed.');
+});
+setInterval(()=>{
+ if(lastMarketAt&&Date.now()-lastMarketAt>LIMITS.quoteAgeMs){
+  clearMarket();notice('Market data is stale. Live readings cleared; manual orders blocked.','warning');
+ }
+},5000);
+setConnection('CONNECTING','CONNECTING');
+setAIState('STOPPED','AI WAITING');
+$('instrumentText').textContent='FOREX · EUR/USD';
 })();
 </script>
 </body></html>
