@@ -35,8 +35,8 @@ def test_eurusd_only_and_m15_default():
 
 def test_risk_controls_are_grouped_and_blank_initially():
     html = dashboard()
-    assert html.count('id="slInput"') == 2
-    assert html.count('id="tpInput"') == 2
+    assert html.count('id="slInput"') == 1
+    assert html.count('id="tpInput"') == 1
     assert html.count('id="setRisk"') == 1
     assert 'placeholder="SL  --"' in html
     assert 'placeholder="TP  --"' in html
