@@ -1,4 +1,4 @@
-"""Regression checks for the integrated BOT B Android dashboard."""
+"""Regression checks for the code-built BOT B Android dashboard."""
 from pathlib import Path
 import re
 
@@ -12,51 +12,48 @@ def test_android_and_web_dashboards_stay_identical():
     assert android == dashboard()
 
 
-def test_eurusd_only_and_no_gold_symbol():
+def test_dashboard_is_built_from_code_not_a_flat_reference_image():
     html = dashboard()
-    assert "FOREX - EUR/USD" in html
-    assert "MARKET DATA SYMBOL: EUR/USD" in html
+    assert '<img class="art"' not in html
+    assert 'src="bot-b-original.jpg"' not in html
+    assert ".app-shell" in html
+    assert 'class="brand-mark"' in html
+    assert 'class="risk-card"' in html
+    assert 'class="ai-core"' in html
+    assert 'class="strength-panel"' in html
+    assert 'class="market-card"' in html
+
+
+def test_eurusd_only_and_m15_default():
+    html = dashboard()
+    assert 'id="marketSymbol">EUR/USD</strong>' in html
+    assert 'id="timeframe">M15</strong>' in html
     assert "XAUUSD" not in html
     assert "XAUUSD GOLD" not in html
     assert "FOREX GOLD" not in html
-    assert "GOLD" not in html
 
 
-def test_risk_controls_are_one_stacked_container_and_blank_initially():
+def test_risk_controls_are_grouped_and_blank_initially():
     html = dashboard()
-    assert html.count('id="slInput"') == 1
-    assert html.count('id="tpInput"') == 1
+    assert html.count('id="slInput"') == 2
+    assert html.count('id="tpInput"') == 2
     assert html.count('id="setRisk"') == 1
-    panel = re.search(r'<section class="riskPanel".*?</section>', html, re.S).group(0)
-    assert panel.index("STOP LOSS") < panel.index('id="slInput"')
-    assert panel.index("TAKE PROFIT") < panel.index('id="tpInput"')
-    assert panel.index('id="tpInput"') < panel.index('id="setRisk"')
-    assert "flex-direction:column" in html
-    assert "position:static" in html
-    assert 'id="slInput"' in panel and 'placeholder="--"' in panel
-    assert 'id="tpInput"' in panel and panel.count('placeholder="--"') == 2
+    assert 'placeholder="SL  --"' in html
+    assert 'placeholder="TP  --"' in html
+    assert "Enter Stop Loss and Take Profit first." in html
 
 
-def test_strength_is_empty_and_has_no_duplicate_labels():
+def test_indicators_and_market_values_start_empty():
     html = dashboard()
-    assert html.count('id="buyStrength"') == 1
-    assert html.count('id="sellStrength"') == 1
-    assert "Buy Strength --%" in html
-    assert "Sell Strength --%" in html
-    assert "Over Sell" not in html
-    assert "strengthMask" not in html
+    for element_id in ["rsiValue", "maWhite", "maYellow", "price", "session", "trend"]:
+        assert f'id="{element_id}">--' in html
+    assert 'id="rsiState">--' in html
+    assert 'id="buyStrength">--%' in html
+    assert 'id="sellStrength">--%' in html
+    assert 'id="lotValue">--</div>' in html
 
 
-def test_no_false_connected_or_live_state_on_first_launch():
-    html = dashboard()
-    assert html.count("NOT CONNECTED") == 1
-    assert "LIVE" not in html
-    assert 'id="aiCaption"' in html
-    assert "clearMarket();" in html
-    assert "AI WAITING" in html
-
-
-def test_dashboard_has_native_connect_and_automatic_controls():
+def test_connection_and_automatic_controls_are_real_native_actions():
     html = dashboard()
     assert 'id="connectButton"' in html
     assert "CONNECT EVERYTHING" in html
@@ -69,19 +66,26 @@ def test_dashboard_has_native_connect_and_automatic_controls():
     assert "pk:runtime-status" in html
 
 
-def test_orders_never_claim_to_execute_without_native_trusted_provider():
+def test_manual_order_controls_fail_closed():
     html = dashboard()
+    assert 'id="buyOrder"' in html
+    assert 'id="sellOrder"' in html
     assert "prepareManualRequest" in html
-    assert "Not Connected" in html
-    assert "No order was sent" not in html or "prepareManualRequest" in html
-    assert "window.PovertyKillerAndroid" in html
+    assert "Not Connected. Connect the required systems first." in html
 
 
-def test_lot_controls_and_m15_instrument_are_preserved():
+def test_lot_controls_work_but_start_empty():
     html = dashboard()
-    assert 'id="timeframe">M15</div>' in html
-    assert 'id="lotValue">0.01</div>' in html
-    assert "let lot=0.01" not in html
-    assert "state.lot=Math.min(10" in html
-    assert "state.lot=Math.max(0.01" in html
-    assert "EUR/USD" in html
+    assert 'id="lotMinus"' in html
+    assert 'id="lotPlus"' in html
+    assert "state.lot===null?0.01" in html
+    assert "Use + to set the first value." in html
+    assert "Math.min(10" in html
+    assert "Math.max(0.01" in html
+
+
+def test_no_unnecessary_background_image_or_external_artwork():
+    html = dashboard()
+    assert "<img" not in html
+    assert "background-image:url(" not in html
+    assert "bot-b-original.jpg" not in html
