@@ -392,7 +392,7 @@ class OverlayControlService : Service() {
         val events = GeminiRobotActivityLog.snapshot()
         val state = PovertyKillerRuntimeStatus.snapshot()
         val header = "SESSION  ${if (state.captureActive) "ACTIVE" else "STOPPED"}   AI  ${if (state.analysisAccepted) "READY" else "WAIT"}   ROBOT  ${if (state.robotRunning) "RUNNING" else "STOPPED"}\n"
-        val body = if (events.isEmpty()) "\nWaiting for the first screen observation.\n\nWhen a frame is captured, this panel will show the hand-off to Gemini, Gemini's analysis, Robot's instruction and the visible action result." else events.joinToString("\n\n") { event ->
+        val body = if (events.isEmpty()) "\nWaiting for the first screen observation.\n\nWhen a frame is captured, this panel will show the hand-off to Gemini, Gemini's analysis, Robot's instruction and the visible action result." else events.asReversed().joinToString("\n\n") { event ->
             val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(event.atEpochMs))
             "[$time] ${event.direction} · ${event.stage}\n${event.detail}"
         }
