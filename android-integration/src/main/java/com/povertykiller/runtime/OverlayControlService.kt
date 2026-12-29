@@ -227,9 +227,19 @@ class OverlayControlService : Service() {
         }
         voiceButton = menuButton("VOICE TALK", 0xFF252017.toInt(), 0xFFF4D694.toInt()) {
             popup?.dismiss()
-            if (VoiceConversationActivity.isActive) VoiceConversationActivity.stopActive()
-            else startActivity(Intent(this@OverlayControlService, VoiceConversationActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            if (VoiceConversationService.isRunning()) {
+                stopService(Intent(this@OverlayControlService, VoiceConversationService::class.java)
+                    .setAction(VoiceConversationService.ACTION_STOP))
+            } else {
+                try {
+                    val voiceIntent = Intent(this@OverlayControlService, VoiceConversationService::class.java)
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(voiceIntent)
+                    else startService(voiceIntent)
+                } catch (_: Exception) {
+                    updateNotification("Voice could not start. Open POVERTY KILLER once and allow microphone permission.")
+                }
+            }
+            updateMenuState()
         }
         root.addView(title)
         root.addView(subtitle)
@@ -268,7 +278,7 @@ class OverlayControlService : Service() {
     private fun updateMenuState() {
         val active = PovertyKillerRuntimeStatus.snapshot().captureActive
         sessionButton?.text = if (active) "STOP SESSION" else "START SESSION"
-        voiceButton?.text = if (VoiceConversationActivity.isActive) "STOP VOICE" else "VOICE TALK"
+        voiceButton?.text = if (VoiceConversationService.isRunning()) "STOP VOICE" else "VOICE TALK"
         statusText?.text = if (active) "●  SCREEN SESSION ACTIVE" else "●  SESSION STOPPED"
     }
 
@@ -286,9 +296,8 @@ class OverlayControlService : Service() {
         }
 
     private fun openAppForStart() {
-        startActivity(Intent(this, com.povertykiller.app.MainActivity::class.java).apply {
-            action = com.povertykiller.app.MainActivity.ACTION_START_FROM_OVERLAY
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        startActivity(Intent(this, ProjectionPermissionActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         })
     }
 
