@@ -23,7 +23,9 @@ data class VisionFrameResult(
     val actionEndY: Double = 0.0,
     val actionText: String = "",
     val actionReason: String = "",
-    val visibleOrderState: String = "UNKNOWN"
+    val visibleOrderState: String = "UNKNOWN",
+    val mt5ScreenVerified: Boolean = false,
+    val nextOptions: String = ""
 )
 
 fun interface VisionFrameProcessor {
@@ -100,6 +102,7 @@ class ConnectedPovertyKillerRuntimeHost(
                     (robotRunner as? VisionResultConsumer)?.onVisionResult(result)
                     PovertyKillerRuntimeStatus.setVisionResult(
                         verified = result.chartIdentityVerified,
+                        screenVerified = result.mt5ScreenVerified,
                         symbol = result.symbol,
                         timeframe = result.timeframe,
                         accepted = result.analysisAccepted,
@@ -109,13 +112,11 @@ class ConnectedPovertyKillerRuntimeHost(
                         rationale = result.rationale,
                         requestedTimeframe = result.requestedTimeframe
                     )
-                    val ready = result.chartIdentityVerified &&
-                        result.analysisAccepted &&
-                        result.symbol.trim().uppercase().replace("/", "").removeSuffix("M") == "EURUSD" &&
-                        result.timeframe.trim().uppercase() in SUPPORTED_TIMEFRAMES
+                    val ready = result.mt5ScreenVerified && result.analysisAccepted &&
+                        result.accountMode == "DEMO"
                     events.onAiStatus(
                         ready,
-                        if (ready) "Gemini ${result.decision} (${(result.confidence * 100).toInt()}%): ${result.rationale}" else result.message
+                        if (ready) "Gemini DEMO screen agent: ${result.message}" else result.message
                     )
                 } catch (error: Exception) {
                     val message = "AI frame processing failed (${error.javaClass.simpleName}); AI must WAIT."

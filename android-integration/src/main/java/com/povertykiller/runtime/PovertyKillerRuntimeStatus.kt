@@ -92,6 +92,7 @@ object PovertyKillerRuntimeStatus {
     @Synchronized
     fun setVisionResult(
         verified: Boolean,
+        screenVerified: Boolean = false,
         symbol: String,
         timeframe: String,
         accepted: Boolean,
@@ -109,14 +110,14 @@ object PovertyKillerRuntimeStatus {
             normalizedTimeframe in SUPPORTED_MT5_TIMEFRAMES
         current = current.copy(
             chartIdentityVerified = identityMatches,
-            analysisAccepted = accepted && identityMatches,
+            analysisAccepted = accepted && screenVerified,
             symbol = if (identityMatches) "EURUSD" else "",
             timeframe = if (identityMatches) normalizedTimeframe else "",
-            aiMessage = if (accepted && identityMatches) message else "AI WAIT — $message",
+            aiMessage = if (accepted && screenVerified) message else "AI WAIT — $message",
             aiDecision = if (accepted && identityMatches && decision in setOf("BUY", "SELL", "WAIT")) decision else "WAIT",
             aiConfidence = if (accepted && identityMatches && confidence.isFinite()) confidence.coerceIn(0.0, 1.0) else 0.0,
-            aiRationale = if (accepted && identityMatches) rationale.take(220) else message.take(220),
-            requestedTimeframe = if (accepted && identityMatches && requestedTimeframe in SUPPORTED_MT5_TIMEFRAMES) requestedTimeframe else "",
+            aiRationale = if (accepted && screenVerified) rationale.take(220) else message.take(220),
+            requestedTimeframe = if (accepted && screenVerified && requestedTimeframe in SUPPORTED_MT5_TIMEFRAMES) requestedTimeframe else "",
             lastVisionAtEpochMs = if (accepted && identityMatches) System.currentTimeMillis() else 0L
         )
     }

@@ -17,12 +17,14 @@ def test_application_wires_gemini_vision_and_screen_robot():
     assert "robot = null" not in app
 
 
-def test_robot_can_start_waiting_for_mt5_but_actions_need_verified_fresh_chart():
+def test_robot_can_start_waiting_for_mt5_and_accepts_non_chart_mt5_screens():
     status = source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
     assert "androidBridgeReady && visionProcessorConfigured" in status
     assert "captureActive && robotRunnerConfigured" in status
     assert "chartIdentityVerified && symbol == \"EURUSD\"" in status
     assert 'symbol == "EURUSD"' in status
+    assert "screenVerified" in status
+    assert "analysisAccepted = accepted && screenVerified" in status
     assert "SUPPORTED_MT5_TIMEFRAMES" in status
     assert "normalizedInstrument" in status
     assert "EURUSD" in status
@@ -147,6 +149,9 @@ def test_gemini_visual_plan_reaches_accessibility_robot_hands():
     assert "GeminiScreenRobotRunner(this)" in app
     assert "VisionResultConsumer" in host and "onVisionResult(result)" in host
     assert "next_action" in brain and "account_mode" in brain
+    assert "mt5_screen_visible" in brain and "next_options" in brain
+    assert "result.mt5ScreenVerified" in runner
+    assert "!result.chartIdentityVerified" not in runner
     assert "RobotInstructionRouter" in runner and "RobotActionType.SWIPE" in runner
     assert "setFocusedText" in hands and "dispatchTap" in hands and "dispatchSwipe" in hands
 

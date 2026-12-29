@@ -33,10 +33,10 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             return
         }
         val now = System.currentTimeMillis()
-        if (!result.analysisAccepted || !result.chartIdentityVerified ||
+        if (!result.analysisAccepted || !result.mt5ScreenVerified ||
             result.capturedAtEpochMs <= 0L || now - result.capturedAtEpochMs !in 0L..45_000L
         ) {
-            PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running but paused: Gemini observation is missing, invalid or stale.")
+            PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running but paused: Gemini has not verified a fresh MT5 screen observation.")
             return
         }
         if (result.capturedAtEpochMs == lastConsumedFrameAt) return
@@ -55,7 +55,8 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             "SWIPE" -> RobotActionType.SWIPE
             "TYPE_TEXT" -> RobotActionType.TYPE_TEXT
             else -> {
-                PovertyKillerRuntimeStatus.setRobotRunning(true, "Gemini chose WAIT. Robot hands are idle; eyes remain active.")
+                val options = result.nextOptions.takeIf { it.isNotBlank() }?.let { " Suggested next steps: $it" }.orEmpty()
+                PovertyKillerRuntimeStatus.setRobotRunning(true, "Gemini chose WAIT. Robot hands are idle; eyes remain active.$options")
                 return
             }
         }

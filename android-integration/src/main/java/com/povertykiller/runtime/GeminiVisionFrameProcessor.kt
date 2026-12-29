@@ -62,10 +62,20 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
               volume, stop-loss and take-profit fields are understood. If unclear, WAIT or inspect.
             - After an apparent order-submit tap, wait for a later screenshot and inspect the visible
               result. A tap is not proof of an order; report only what MT5 visibly confirms.
-            - Only analyse EUR/USD (EURUSD, EURUSDm or EUR/USD). Otherwise chart_visible=false and WAIT.
-            - Read only visible information. Never invent prices, candles, indicators or history.
+            - Identify whether this is a visible MetaTrader 5 screen even when it is NOT a chart.
+              Set mt5_screen_visible=true only when the MT5 app UI is clearly recognisable.
+            - You may inspect chart, timeframe selector, account overview, Trade/Positions list,
+              order details, and an order's context menu (Close/Modify). Read only what is visible.
+            - On non-chart screens, do not invent a chart symbol or timeframe. Use empty strings.
+            - Only make EUR/USD trading decisions from a clearly visible EUR/USD chart. On account,
+              order-menu or navigation screens set decision=WAIT and explain the inspection task.
+            - Read only visible information. Never invent balance, equity, margin, prices, candles,
+              indicators or history.
             - If covered, stale, unreadable or ambiguous, choose WAIT and explain why.
             - You may request any supported visible timeframe: M1,M5,M15,M30,H1,H4,D1,W1,MN1.
+            - When useful, offer short optional next steps in next_options: inspect account balance/equity/margin,
+              inspect open orders, change timeframe, or inspect an order Close/Modify menu. Suggestions
+              are not actions; choose WAIT until acting is safe.
             - Do not assume a fixed strategy, indicator combination, session or trade frequency.
             - Be willing to WAIT. Confidence must reflect evidence, not optimism.
             - Previous notes are memory; the current screenshot is current market truth.
@@ -77,8 +87,10 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
             CAPTURED AT EPOCH MS: $capturedAtEpochMs
 
             Return exactly one JSON object with:
-            chart_visible (boolean), symbol (string), timeframe (supported timeframe or empty),
-            decision (BUY,SELL,WAIT), confidence (number 0..1), rationale (short string),
+            mt5_screen_visible (boolean), chart_visible (boolean), symbol (string),
+            timeframe (supported timeframe or empty), decision (BUY,SELL,WAIT),
+            confidence (number 0..1), rationale (short string), next_options (short conversational
+            suggestions relevant to this screen, e.g. inspect balance/margin or switch timeframe),
             market_context (short string), plan (short next-investigation plan),
             next_observation (CONTINUE,REQUEST_TIMEFRAME,WAIT_FOR_CHANGE,NEED_CLEARER_SCREEN),
             requested_timeframe (supported timeframe or empty), watch_for (short string),
@@ -90,8 +102,10 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
             No markdown fences and no extra fields.
         """.trimIndent()
         val parsed = JSONObject(extractText(request(prompt, jpeg)))
+        val mt5ScreenVisible = parsed.optBoolean("mt5_screen_visible", false)
         val visible = parsed.optBoolean("chart_visible", false)
         val symbol = parsed.optString("symbol", "")
+        val nextOptions = parsed.optString("next_options", "").take(220)
         val timeframe = parsed.optString("timeframe", "").uppercase()
         val decision = parsed.optString("decision", "WAIT").uppercase()
         val confidence = parsed.optDouble("confidence", Double.NaN)
@@ -113,7 +127,7 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
         val orderState = parsed.optString("visible_order_state", "UNKNOWN").uppercase()
         val normalizedSymbol = symbol.trim().uppercase().replace("/", "").removeSuffix("M")
         val identityOk = visible && normalizedSymbol == "EURUSD"
-        val timeframeOk = timeframe in SUPPORTED_TIMEFRAMES
+        val timeframeOk = timeframe.isBlank() || timeframe in SUPPORTED_TIMEFRAMES
         val decisionOk = decision in setOf("BUY", "SELL", "WAIT")
         val confidenceOk = confidence.isFinite() && confidence in 0.0..1.0
         val nextOk = nextObservation in setOf("CONTINUE", "REQUEST_TIMEFRAME", "WAIT_FOR_CHANGE", "NEED_CLEARER_SCREEN")
@@ -124,11 +138,12 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
             (robotAction != "SWIPE" || (actionEndX.isFinite() && actionEndY.isFinite() && actionEndX in 0.0..1.0 && actionEndY in 0.0..1.0)) &&
             (robotAction != "TYPE_TEXT" || actionText.isNotBlank())
         val orderStateOk = orderState in setOf("OPEN", "PENDING", "CLOSED", "REJECTED", "NONE", "UNKNOWN")
-        val accepted = identityOk && timeframeOk && decisionOk && confidenceOk && nextOk && requestTimeframeOk &&
+        val accepted = mt5ScreenVisible && timeframeOk && decisionOk && confidenceOk && nextOk && requestTimeframeOk &&
             accountModeOk && actionOk && orderStateOk
         val message = if (accepted) {
             buildString {
-                append("Gemini $decision · ").append((confidence * 100).toInt()).append("% · ").append(timeframe)
+                append(if (identityOk) "Gemini $decision · ${(confidence * 100).toInt()}% · $timeframe" else "Gemini screen inspection · WAIT")
+                if (nextOptions.isNotBlank()) append(" · Options: ").append(nextOptions)
                 if (rationale.isNotBlank()) append(" · ").append(rationale)
                 if (context.isNotBlank()) append(" · Context: ").append(context)
                 if (plan.isNotBlank()) append(" · Next plan: ").append(plan)
@@ -143,7 +158,7 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
                 append(" · Visible order state: ").append(orderState)
             }
         } else {
-            "Gemini could not verify a clear EUR/USD chart or valid reasoning response. AI must WAIT."
+            "Gemini could not verify a clear MT5 screen or valid reasoning response. AI must WAIT."
         }
         if (accepted) {
             sessionHistory.addLast("Frame $frameNumber: $timeframe $decision (${(confidence * 100).toInt()}%). $rationale Next: $plan".take(340))
@@ -151,6 +166,8 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
         }
         return VisionFrameResult(
             chartIdentityVerified = identityOk && timeframeOk,
+            mt5ScreenVerified = accepted,
+            nextOptions = if (accepted) nextOptions else "",
             symbol = symbol,
             timeframe = timeframe,
             analysisAccepted = accepted,
