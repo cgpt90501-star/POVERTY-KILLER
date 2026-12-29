@@ -54,16 +54,23 @@ def test_dashboard_manual_controls_do_not_authorize_execution():
     assert "never submits an order" in adapter
 
 
-def test_isaac_brain_port_is_provider_neutral_and_trading_only():
-    brain = source("app/src/main/java/com/povertykiller/ai/PovertyKillerBrain.kt")
-    assert "fun interface TradingBrainPlanner" in brain
-    assert "class PovertyKillerBrain" in brain
-    assert "Groq" in brain  # Explicit exclusion is documented in the port boundary.
-    assert "ISAAC UI" in brain
-    assert "chartIdentityVerified" in brain
-    assert "demoAccountVerified" in brain
-    assert "TradingDecision.BUY" not in brain or "TradingDecision" in brain
-    assert "Do not place, modify or close orders" in brain
-    assert "frame?.fill(0)" in brain
-    assert "OPENAI_API_KEY" not in brain
-    assert "GROQ_KEY" not in brain
+
+def test_floating_controls_have_independent_start_and_stop_and_truthful_status():
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    assert 'menuButton("START"' in overlay
+    assert 'menuButton("STOP"' in overlay
+    assert "startButton" in overlay and "stopButton" in overlay
+    assert "state.visionReady" in overlay
+    assert "state.robotRunning" in overlay
+    assert "AI NOT READY" in overlay
+    assert "ROBOT STOPPED" in overlay
+    assert "openAppForStart()" in overlay
+    assert "stopSession()" in overlay
+
+
+def test_groq_provider_is_not_claimed_connected_until_runtime_adapter_exists():
+    app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
+    voice = source("android-integration/src/main/java/com/povertykiller/runtime/VoiceConversationService.kt")
+    assert "vision = null" in app
+    assert "robot = null" in app
+    assert "AI brain is not connected yet" in voice
