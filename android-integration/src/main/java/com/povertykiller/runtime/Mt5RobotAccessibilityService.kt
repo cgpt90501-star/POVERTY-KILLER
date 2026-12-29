@@ -64,8 +64,8 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
         if (values.any { !it.isFinite() }) return false
         val width = resources.displayMetrics.widthPixels.toFloat()
         val height = resources.displayMetrics.heightPixels.toFloat()
-        if (values[0] !in 0f until width || values[2] !in 0f until width ||
-            values[1] !in 0f until height || values[3] !in 0f until height
+        if (values[0] < 0f || values[0] >= width || values[2] < 0f || values[2] >= width ||
+            values[1] < 0f || values[1] >= height || values[3] < 0f || values[3] >= height
         ) return false
 
         val path = Path().apply {
