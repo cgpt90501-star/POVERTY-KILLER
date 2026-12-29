@@ -1,6 +1,7 @@
 package com.povertykiller.runtime
 
 import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -10,7 +11,7 @@ import android.os.Bundle
  * Minimal transparent consent host. It requests Android's required screen-share
  * approval without opening the main dashboard over the MT5 chart.
  */
-class ProjectionPermissionActivity : Activity() {
+class ProjectionPermissionActivity : ComponentActivity() {
     private var launched = false
     private val launcher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
