@@ -226,7 +226,7 @@ class Mt5VisionCaptureService : Service() {
             .setContentTitle("POVERTY KILLER  •  MT5 SESSION")
             .setContentText("Screen capture is active · AI status is shown in the app.")
             .setStyle(Notification.BigTextStyle().bigText(
-                "Your MT5 screen-reading session is active. Gemini analyses fresh observations; Robot execution remains unavailable until DEMO execution is verified."
+                "Your MT5 screen-reading session is active. Gemini analyses fresh MT5 observations; Robot actions require a verified MT5 foreground screen and connected Accessibility service."
             ))
             .setContentIntent(openApp)
             .setCategory(Notification.CATEGORY_SERVICE)
