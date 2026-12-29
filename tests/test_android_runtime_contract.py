@@ -26,6 +26,7 @@ def test_robot_can_start_waiting_for_mt5_and_accepts_non_chart_mt5_screens():
     assert "screenVerified" in status
     assert "analysisAccepted = accepted && screenVerified" in status
     assert "SUPPORTED_MT5_TIMEFRAMES" in status
+    assert all(period in status for period in ("M2", "M3", "M4", "M6", "M10", "M12", "M20", "H2", "H3", "H6", "H8", "H12"))
     assert "normalizedInstrument" in status
     assert "EURUSD" in status
     assert "robotRunnerConfigured" in status
@@ -171,3 +172,23 @@ def test_vision_loss_clears_pending_robot_action():
     assert "onVisionUnavailable(reason: String)" in host
     assert "onVisionUnavailable(reason)" in host
     assert "latest = null" in runner
+
+
+
+def test_gemini_chooses_any_standard_mt5_timeframe_without_an_m15_lock():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    status = source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
+    capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
+    periods = ("M1", "M2", "M3", "M4", "M5", "M6", "M10", "M12", "M15", "M20", "M30",
+               "H1", "H2", "H3", "H4", "H6", "H8", "H12", "D1", "W1", "MN1")
+    assert all(period in brain for period in periods)
+    assert all(period in status for period in periods)
+    assert "Never assume M15 or any other fixed timeframe" in brain
+    assert "choose its chart/timeframe" in capture
+
+
+def test_gemini_timeout_is_not_failed_after_only_35_seconds():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "READ_TIMEOUT_MS = 90_000" in brain
+    assert "SocketTimeoutException" in brain
+    assert "no Robot action was authorised" in brain
