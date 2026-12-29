@@ -226,3 +226,17 @@ def test_activity_monitor_pauses_capture_to_prevent_self_observation():
     assert "activityMonitorVisible = false" in overlay
     assert "isActivityMonitorVisible()" in capture
     assert "Screen reading pauses while this panel is open" in overlay
+
+
+
+def test_swipe_right_opens_separate_gemini_guidance_chat_without_robot_authority():
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
+    assert "if (dx < 0) showActivityMonitor() else showGuidanceChat()" in overlay
+    assert "MESSAGE GEMINI" in overlay
+    assert "SEND TO GEMINI" in overlay
+    assert "guidanceExecutor.execute" in overlay
+    assert "not a Robot instruction" in overlay
+    assert "Never create, return, or" in chat
+    assert "never alter" not in chat.lower()
+    assert "RobotInstruction(" not in chat

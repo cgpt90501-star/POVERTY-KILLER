@@ -20,12 +20,14 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.math.max
 import kotlin.math.min
+import java.util.concurrent.Executors
 
 /**
  * AssistiveTouch-style floating control.
@@ -39,6 +41,12 @@ class OverlayControlService : Service() {
     private var popup: PopupWindow? = null
     private var monitorPopup: PopupWindow? = null
     private var monitorText: TextView? = null
+    private var guidancePopup: PopupWindow? = null
+    private var guidanceTranscript: TextView? = null
+    private var guidanceInput: EditText? = null
+    private var guidanceSend: TextView? = null
+    private val guidanceExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "PK-Gemini-Guidance").apply { isDaemon = true } }
+    private val guidanceClient by lazy { GeminiGuidanceChatClient(GeminiApiKeyStore(applicationContext)) }
     private var startButton: TextView? = null
     private var stopButton: TextView? = null
     private var voiceButton: TextView? = null
@@ -193,8 +201,9 @@ class OverlayControlService : Service() {
                     if (moved) {
                         val dx = event.rawX - downRawX
                         val dy = event.rawY - downRawY
-                        if (dx < -dp(70) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) showActivityMonitor()
-                        else getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        if (kotlin.math.abs(dx) > dp(70) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
+                            if (dx < 0) showActivityMonitor() else showGuidanceChat()
+                        } else getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putInt("overlay_x", params.x).putInt("overlay_y", params.y).apply()
                     } else toggleMenu()
                     return true
@@ -283,7 +292,12 @@ class OverlayControlService : Service() {
             popup?.dismiss()
             showActivityMonitor()
         }
-        root.addView(activityButton, LinearLayout.LayoutParams(-1, dp(39)))
+        root.addView(activityButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
+        val guidanceButton = menuButton("MESSAGE GEMINI", 0xFF20251C.toInt(), 0xFFFFE7B5.toInt()) {
+            popup?.dismiss()
+            showGuidanceChat()
+        }
+        root.addView(guidanceButton, LinearLayout.LayoutParams(-1, dp(39)))
         val window = PopupWindow(root, dp(226), WindowManager.LayoutParams.WRAP_CONTENT, false).apply {
             setBackgroundDrawable(rounded(0xFF17130C.toInt(), GOLD, 19))
             isOutsideTouchable = true
@@ -389,6 +403,105 @@ class OverlayControlService : Service() {
         handler.post(monitorRefresh)
     }
 
+    private fun showGuidanceChat() {
+        if (guidancePopup?.isShowing == true) return
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(10))
+            background = rounded(0xFF10151B.toInt(), GOLD, 18)
+            elevation = dp(18).toFloat()
+        }
+        val heading = TextView(this).apply {
+            text = "MESSAGE GEMINI"
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(0xFFFFE7B5.toInt())
+        }
+        val hint = TextView(this).apply {
+            text = "REMINDERS · INFORMATION · SUGGESTIONS — replies here only; not Robot commands"
+            textSize = 9f
+            setTextColor(0xFFB9C4CF.toInt())
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        guidanceTranscript = TextView(this).apply {
+            text = "GEMINI: Send me information or a reminder about what I should consider. I will reply briefly.\n\nThis conversation does not directly control MT5 or Robot."
+            textSize = 11f
+            setTextColor(0xFFE0E7EF.toInt())
+            setPadding(dp(9), dp(9), dp(9), dp(9))
+            background = rounded(0xFF090D12.toInt(), 0xFF46515D.toInt(), 10)
+        }
+        val scroll = ScrollView(this).apply { addView(guidanceTranscript, ScrollView.LayoutParams(-1, -2)) }
+        guidanceInput = EditText(this).apply {
+            hint = "Type a reminder or suggestion for Gemini..."
+            textSize = 13f
+            setTextColor(0xFFFFF4D9.toInt())
+            setHintTextColor(0xFF9B927F.toInt())
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            minLines = 2
+            maxLines = 4
+            setBackground(rounded(0xFF1A1B1C.toInt(), 0xFF9A7942.toInt(), 10))
+            isSingleLine = false
+        }
+        guidanceSend = menuButton("SEND TO GEMINI", 0xFF493515.toInt(), 0xFFFFE7B5.toInt()) {
+            val message = guidanceInput?.text?.toString()?.trim().orEmpty()
+            if (message.isNotBlank() && guidanceSend?.isEnabled == true) {
+                appendGuidanceLine("YOU: $message")
+                guidanceInput?.setText("")
+                guidanceInput?.isEnabled = false
+                guidanceSend?.isEnabled = false
+                guidanceSend?.text = "GEMINI IS THINKING..."
+                GeminiRobotActivityLog.record("OUT", "USER → GEMINI CHAT", "A separate guidance message was sent. It is not a Robot instruction.")
+                guidanceExecutor.execute {
+                    val answer = try { guidanceClient.send(message) }
+                    catch (error: Exception) { "I couldn't reply right now: ${error.message ?: error.javaClass.simpleName}" }
+                    handler.post {
+                        if (guidancePopup?.isShowing == true) {
+                            appendGuidanceLine("GEMINI: $answer")
+                            guidanceInput?.isEnabled = true
+                            guidanceSend?.isEnabled = true
+                            guidanceSend?.text = "SEND TO GEMINI"
+                        }
+                        GeminiRobotActivityLog.record("IN", "GEMINI CHAT REPLY", "Gemini returned a separate informational reply; no Robot action was created.")
+                    }
+                }
+            }
+        }
+        val close = menuButton("CLOSE", 0xFF29231A.toInt(), 0xFFFFE7B5.toInt()) { guidancePopup?.dismiss() }
+        root.addView(heading)
+        root.addView(hint)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(8) })
+        root.addView(guidanceInput, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(7) })
+        root.addView(guidanceSend, LinearLayout.LayoutParams(-1, dp(40)).apply { bottomMargin = dp(6) })
+        root.addView(close, LinearLayout.LayoutParams(-1, dp(36)))
+        val metrics = resources.displayMetrics
+        val width = min(dp(350), metrics.widthPixels - dp(16)).coerceAtLeast(dp(220))
+        val height = (metrics.heightPixels - dp(90)).coerceAtLeast(dp(320))
+        val window = PopupWindow(root, width, height, false).apply {
+            isFocusable = true
+            isTouchable = true
+            isOutsideTouchable = false
+            setBackgroundDrawable(rounded(0xFF10151B.toInt(), GOLD, 18))
+            setClippingEnabled(true)
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            if (Build.VERSION.SDK_INT >= 23) setWindowLayoutType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            setOnDismissListener {
+                guidancePopup = null
+                guidanceTranscript = null
+                guidanceInput = null
+                guidanceSend = null
+            }
+        }
+        guidancePopup = window
+        window.showAtLocation(bubble, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42))
+        guidanceInput?.requestFocus()
+    }
+
+    private fun appendGuidanceLine(line: String) {
+        val view = guidanceTranscript ?: return
+        view.text = view.text.toString() + "\n\n" + line
+        (view.parent as? ScrollView)?.post { (view.parent as? ScrollView)?.fullScroll(View.FOCUS_DOWN) }
+    }
+
     private fun refreshMonitorText() {
         val view = monitorText ?: return
         val events = GeminiRobotActivityLog.snapshot()
@@ -436,6 +549,8 @@ class OverlayControlService : Service() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         try { monitorPopup?.dismiss() } catch (_: Exception) { }
+        try { guidancePopup?.dismiss() } catch (_: Exception) { }
+        guidanceExecutor.shutdownNow()
         try { popup?.dismiss() } catch (_: Exception) { }
         try { bubble?.let { wm?.removeView(it) } } catch (_: Exception) { }
         popup = null
