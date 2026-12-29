@@ -123,7 +123,7 @@ def test_robot_execution_is_not_gated_by_account_identity():
     assert "DemoAccountProof" not in router
     assert "Independent DEMO account verification is required." not in router
     assert "DEMO/Practice account is not visibly verified" not in runner
-    assert "account identity is informational" in runner
+    assert "Account identity is informational" in runner
     assert "never block analysis or Robot operation because of account type" in brain
     assert "MT5 outcome still requires independent confirmation." in router
 
