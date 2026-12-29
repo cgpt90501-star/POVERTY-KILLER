@@ -288,5 +288,5 @@ def test_gemini_controls_next_capture_timing_and_robot_actions_are_response_driv
     assert "nextCaptureDelayMs = nextCaptureDelayMs" in brain
     assert "robotRunner?.runCycle()" in host
     assert "Mt5VisionCaptureService.requestNextCapture(result.nextCaptureDelayMs)" in host
-    assert "after that it follows the next-observation delay selected by Gemini" in capture
+    assert "then follows the next-observation delay selected by Gemini" in capture
     assert "SAMPLE_INTERVAL_MS" not in capture
