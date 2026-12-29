@@ -373,7 +373,7 @@ class OverlayControlService : Service() {
             setPadding(dp(8), dp(8), dp(8), dp(8))
             background = rounded(0xFF090D12.toInt(), 0xFF46515D.toInt(), 10)
         }
-        val scroll = ScrollView(this).apply { addView(monitorText, ScrollView.LayoutParams(-1, -2)) }
+        val scroll = ScrollView(this).apply { addView(monitorText, android.view.ViewGroup.LayoutParams(-1, -2)) }
         val close = menuButton("CLOSE MONITOR", 0xFF29231A.toInt(), 0xFFFFE7B5.toInt()) { monitorPopup?.dismiss() }
         root.addView(heading)
         root.addView(hint)
@@ -430,7 +430,7 @@ class OverlayControlService : Service() {
             setPadding(dp(9), dp(9), dp(9), dp(9))
             background = rounded(0xFF090D12.toInt(), 0xFF46515D.toInt(), 10)
         }
-        val scroll = ScrollView(this).apply { addView(guidanceTranscript, ScrollView.LayoutParams(-1, -2)) }
+        val scroll = ScrollView(this).apply { addView(guidanceTranscript, android.view.ViewGroup.LayoutParams(-1, -2)) }
         guidanceInput = EditText(this).apply {
             hint = "Type a reminder or suggestion for Gemini..."
             textSize = 13f

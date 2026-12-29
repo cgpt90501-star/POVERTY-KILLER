@@ -199,7 +199,8 @@ def test_floating_control_exposes_gemini_robot_activity_monitor():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     assert "GEMINI + ROBOT ACTIVITY" in overlay
     assert "showActivityMonitor()" in overlay
-    assert "dx < -dp(70)" in overlay
+    assert "if (dx < 0) showActivityMonitor() else showGuidanceChat()" in overlay
+    assert "dx < 0" in overlay
     assert "GEMINI  ↔  ROBOT ACTIVITY" in overlay
     assert "refreshMonitorText()" in overlay
 
