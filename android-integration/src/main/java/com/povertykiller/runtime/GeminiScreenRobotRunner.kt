@@ -6,19 +6,13 @@ import java.util.UUID
 /**
  * Connects Gemini's latest visual plan to Android's visible-screen hands.
  * No broker API or external MT5 integration is used. Every action is limited
- * to the visible MT5 app and requires Gemini plus accessibility text to
- * identify a DEMO/Practice account.
+ * to the visible MT5 app. Account identity is informational and never blocks
+ * the trading loop.
  */
 class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResultConsumer {
     @Volatile private var latest: VisionFrameResult? = null
     @Volatile private var lastConsumedFrameAt = 0L
-    private val router = RobotInstructionRouter(
-        context.applicationContext,
-        DemoAccountProof {
-            val visible = Mt5RobotAccessibilityService.readVisibleText(4000).lowercase()
-            latest?.accountMode == "DEMO" && ("demo" in visible || "practice" in visible)
-        }
-    )
+    private val router = RobotInstructionRouter(context.applicationContext)
 
     override fun onVisionResult(result: VisionFrameResult) {
         latest = result
@@ -47,11 +41,6 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
         lastConsumedFrameAt = result.capturedAtEpochMs
         if (Mt5RobotAccessibilityService.activePackage() != RobotInstructionRouter.MT5_PACKAGE) {
             PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running and waiting for MT5 to be in the foreground.")
-            return
-        }
-        val visible = Mt5RobotAccessibilityService.readVisibleText(4000).lowercase()
-        if (result.accountMode != "DEMO" || ("demo" !in visible && "practice" !in visible)) {
-            PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running but safety-paused: DEMO/Practice account is not visibly verified on MT5.")
             return
         }
         val action = when (result.robotAction) {
