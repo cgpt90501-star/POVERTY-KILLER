@@ -30,9 +30,14 @@ data class RuntimeStatusSnapshot(
             chartIdentityVerified && symbol == "EURUSD" && timeframe in SUPPORTED_MT5_TIMEFRAMES &&
             lastVisionAtEpochMs > 0L && System.currentTimeMillis() - lastVisionAtEpochMs <= MAX_VISION_AGE_MS
 
+    /**
+     * Allows the user to start the Robot while the screen observer is active.
+     * The Robot may wait safely for MT5 to be opened and a fresh EUR/USD chart
+     * to be verified; GeminiScreenRobotRunner enforces those action-time gates.
+     */
     val canStartAutomatic: Boolean
-        get() = androidBridgeReady && visionReady &&
-            robotRunnerConfigured && chartIdentityVerified
+        get() = androidBridgeReady && visionProcessorConfigured &&
+            captureActive && robotRunnerConfigured
 
     fun blockers(): List<String> = buildList {
         if (!androidBridgeReady) add("Android bridge is unavailable.")

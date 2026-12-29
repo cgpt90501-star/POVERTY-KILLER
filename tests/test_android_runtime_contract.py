@@ -17,9 +17,11 @@ def test_application_wires_gemini_vision_and_screen_robot():
     assert "robot = null" not in app
 
 
-def test_automatic_readiness_requires_verified_eurusd_supported_timeframe_and_both_providers():
+def test_robot_can_start_waiting_for_mt5_but_actions_need_verified_fresh_chart():
     status = source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
-    assert "visionProcessorConfigured && captureActive" in status
+    assert "androidBridgeReady && visionProcessorConfigured" in status
+    assert "captureActive && robotRunnerConfigured" in status
+    assert "chartIdentityVerified && symbol == \"EURUSD\"" in status
     assert 'symbol == "EURUSD"' in status
     assert "SUPPORTED_MT5_TIMEFRAMES" in status
     assert "normalizedInstrument" in status
