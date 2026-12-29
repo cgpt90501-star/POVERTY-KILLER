@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -145,6 +146,18 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun startSession(): String {
+            if (!com.povertykiller.runtime.Mt5RobotAccessibilityService.isEnabled(this@MainActivity)) {
+                return try {
+                    runOnUiThread {
+                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    }
+                    JSONObject().put("ok", true).put("permissionRequired", true)
+                        .put("message", "Enable Poverty Killer under Android Accessibility settings, return here, then tap START again.").toString()
+                } catch (error: Exception) {
+                    JSONObject().put("ok", false)
+                        .put("message", "Could not open Accessibility settings: ${error.javaClass.simpleName}").toString()
+                }
+            }
             if (PovertyKillerRuntimeStatus.snapshot().captureActive) {
                 return JSONObject().put("ok", true).put("active", true)
                     .put("message", "Screen observation is already active.").toString()
@@ -314,6 +327,11 @@ class MainActivity : ComponentActivity() {
                 .put("executionAuthorized", false)
                 .toString()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::dashboard.isInitialized) dispatchRuntimeStatus()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
