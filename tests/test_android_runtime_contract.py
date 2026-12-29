@@ -141,6 +141,17 @@ def test_gemini_rate_limits_trigger_bounded_backoff_instead_of_request_storm():
     assert "Gemini rate-limit pause" in processor
 
 
+def test_mt5_foreground_identity_uses_accessibility_and_reads_visible_account_figures():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "val foregroundPackage = Mt5RobotAccessibilityService.activePackage()" in brain
+    assert "val trustedMt5Foreground = foregroundPackage == RobotInstructionRouter.MT5_PACKAGE" in brain
+    assert "val mt5ScreenVisible = trustedMt5Foreground" in brain
+    assert "floating control or activity overlay is visible" in brain
+    assert "Read balance, equity, free margin" in brain
+    assert "A balance figure alone does not prove DEMO" in brain
+    assert "Android package=$foregroundPackage" in brain
+
+
 def test_gemini_visual_plan_reaches_accessibility_robot_hands():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
