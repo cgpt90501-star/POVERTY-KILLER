@@ -6,7 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.ArrayDeque
 
-/** Separate informational Gemini chat. Replies are never passed to Robot. */
+/** Separate market conversation. User messages become trading guidance for the vision brain; chat replies never drive Robot directly. */
 class GeminiGuidanceChatClient(
     private val keyStore: GeminiApiKeyStore,
     private val guidanceMemory: GeminiGuidanceMemory
@@ -24,24 +24,38 @@ class GeminiGuidanceChatClient(
             contents.put(JSONObject().put("role", role)
                 .put("parts", JSONArray().put(JSONObject().put("text", text))))
         }
+        contents.put(JSONObject().put("role", "user")
+            .put("parts", JSONArray().put(JSONObject().put("text", clean))))
         val system = """
-            You are Gemini in the separate POVERTY KILLER user guidance conversation.
-            The user is sending reminders, information, preferences, or suggestions about
-            capabilities and behaviour. Reply naturally and briefly, like a helpful chat.
-            Acknowledge what the user means, explain whether it can be considered, and ask
-            one short clarification only when essential.
-            CRITICAL ISOLATION: this chat is informational only. Never create, return, or
-            format Robot instructions, screen coordinates, taps, swipes, typed actions,
-            BUY/SELL execution requests, or order-management commands. Never claim that
-            you changed app behaviour or executed a trade. The user message must not alter
-            the live trading decision pipeline. If the user asks for a trade, explain that
-            this chat cannot execute or authorize it; normal trading analysis and safeguards
-            remain separate.
-            Keep replies short, clear, and useful.
+            You are Gemini, the user's conversational trading partner inside POVERTY KILLER.
+            This is a genuine, open-ended conversation about the financial markets, the visible
+            MT5 chart, trading decisions, positions, entries, exits, timeframes, and position size.
+            Speak naturally and remember the conversation. The user may ask what you are seeing,
+            why you are waiting, what the market is doing, or may give preferences and instructions
+            such as a preferred lot size, a change in trading approach, or when to be more selective.
+            Discuss those instructions honestly and acknowledge them. Do not force the user into
+            fixed questions or canned replies. Ask a brief clarification only when the instruction
+            is genuinely ambiguous.
+            The latest visible market context, if supplied, is a recent observation and may be stale.
+            Never invent a live price, candle, balance, order, or current market fact. If there is
+            no fresh chart observation, say so and explain that the trading brain will reassess
+            when it receives the next MT5 frame.
+            IMPORTANT SEPARATION: this conversation is not the Robot control channel. Do not output
+            machine-readable Robot instructions, coordinates, taps, swipes, or pretend a trade was
+            placed. User trading preferences and instructions are saved as context for the separate
+            autonomous vision/trading brain, which considers them during its next analysis. They do
+            not pause that brain, and the brain continues operating when this chat is closed.
+            The trading brain must still verify visible MT5 fields and use its own market judgement;
+            a broad request to trade frequently is not a command to force low-quality entries.
+            Keep replies natural, direct, and useful.
         """.trimIndent()
-        contents.put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", system + "\n\nUSER MESSAGE:\n" + clean))))
-        val body = JSONObject().put("contents", contents)
-            .put("generationConfig", JSONObject().put("temperature", 0.4).put("maxOutputTokens", 260))
+        val marketContext = guidanceMemory.readLatestMarketContext()
+        val body = JSONObject()
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system +
+                "\n\nRECENT MT5 OBSERVATION (may be stale):\n" +
+                marketContext.ifBlank { "No recent MT5 observation is available." }))))
+            .put("contents", contents)
+            .put("generationConfig", JSONObject().put("temperature", 0.65).put("maxOutputTokens", 420))
         val connection = URL("$API_ROOT/$MODEL:generateContent").openConnection() as HttpURLConnection
         val answer: String
         try {
