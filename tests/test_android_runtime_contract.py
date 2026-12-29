@@ -20,11 +20,12 @@ def test_application_does_not_claim_unavailable_providers_are_configured():
     assert "robot = null" in app
 
 
-def test_automatic_readiness_requires_verified_eurusd_m15_and_both_providers():
+def test_automatic_readiness_requires_verified_eurusd_supported_timeframe_and_both_providers():
     status = source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
     assert "visionProcessorConfigured && captureActive" in status
     assert 'symbol == "EURUSD"' in status
-    assert 'timeframe == "M15"' in status
+    assert "SUPPORTED_MT5_TIMEFRAMES" in status
+    assert "normalizedInstrument == \"EURUSD\"" in status
     assert "robotRunnerConfigured" in status
     assert "visionReady" in status
     assert "analysisAccepted" in status
@@ -76,3 +77,23 @@ def test_groq_provider_is_not_claimed_connected_until_runtime_adapter_exists():
     assert "vision = null" in app
     assert "robot = null" in app
     assert "AI brain is not connected yet" in voice
+
+
+
+def test_groq_vision_brain_supports_ai_selected_timeframes_and_indicators():
+    brain = source("engine/ai/groq_trading_brain.py")
+    assert 'DEFAULT_GROQ_VISION_MODEL = "qwen/qwen3.8-27b"' in brain
+    assert "GROQ_API_KEY" in brain
+    assert "requested_timeframes" in brain
+    assert "requested_indicators" in brain
+    assert "https://api.groq.com/openai/v1/chat/completions" in brain
+    assert "Never claim an order was placed" in brain
+
+
+def test_android_brain_accepts_supported_timeframes_and_parses_scan_requests():
+    brain = source("app/src/main/java/com/povertykiller/ai/PovertyKillerBrain.kt")
+    assert "SUPPORTED_TIMEFRAMES" in brain
+    assert "SUPPORTED_INDICATORS" in brain
+    assert 'parseStringList(json, "requested_timeframes"' in brain
+    assert 'parseStringList(json, "requested_indicators"' in brain
+    assert "request.timeframe.trim().uppercase(Locale.ROOT) !in SUPPORTED_TIMEFRAMES" in brain
