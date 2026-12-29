@@ -9,8 +9,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 
 /**
  * Register this helper in Activity.onCreate(), then call request() from the
- * AI Start button. Android presents the notification permission (Android 13+)
- * and the system screen-capture consent UI before the service can start.
+ * single Start button. Android presents its system screen-capture consent UI
+ * before the foreground capture service can start.
  */
 class Mt5VisionPermissionFlow(
     private val activity: ComponentActivity,
