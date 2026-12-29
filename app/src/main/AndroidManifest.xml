@@ -41,6 +41,12 @@
             android:excludeFromRecents="true"
             android:theme="@style/PkTransparentConsentTheme" />
 
+        <activity
+            android:name="com.povertykiller.runtime.VoicePermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/PkTransparentConsentTheme" />
+
         <service
             android:name="com.povertykiller.runtime.VoiceConversationService"
             android:exported="false"
