@@ -2,6 +2,7 @@ package com.povertykiller.runtime
 
 import android.Manifest
 import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -10,7 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 
 /** One-time microphone consent host; closes immediately and returns to MT5. */
-class VoicePermissionActivity : Activity() {
+class VoicePermissionActivity : ComponentActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             try {
