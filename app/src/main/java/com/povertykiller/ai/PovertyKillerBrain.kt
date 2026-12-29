@@ -71,7 +71,7 @@ class PovertyKillerBrain(
                 request.symbol.trim().uppercase(Locale.ROOT).replace("/", "").let { it != "EURUSD" && it != "EURUSDM" } ||
                 request.timeframe.trim().uppercase(Locale.ROOT) !in SUPPORTED_TIMEFRAMES
             ) {
-                return waitResult("Verified EUR/USD M15 chart is required.")
+                return waitResult("A verified EUR/USD chart on a supported timeframe is required.")
             }
             if (!request.demoAccountVerified) {
                 return waitResult("DEMO account verification is required.")
@@ -136,7 +136,17 @@ class PovertyKillerBrain(
         }
     }
 
-    private fun parseStringList(json: JSONObject, field: String, allowed: Set<String>): List<String> {\n        val array = json.optJSONArray(field) ?: return emptyList()\n        return buildList {\n            for (index in 0 until array.length()) {\n                val value = array.optString(index).uppercase(Locale.ROOT)\n                if (value in allowed && value !in this) add(value)\n            }\n        }\n    }\n\n    private fun waitResult(reason: String) = TradingBrainResult(
+    private fun parseStringList(json: JSONObject, field: String, allowed: Set<String>): List<String> {
+        val array = json.optJSONArray(field) ?: return emptyList()
+        return buildList {
+            for (index in 0 until array.length()) {
+                val value = array.optString(index).uppercase(Locale.ROOT)
+                if (value in allowed && value !in this) add(value)
+            }
+        }
+    }
+
+    private fun waitResult(reason: String) = TradingBrainResult(
         decision = TradingDecision.WAIT,
         confidence = 0.0,
         rationale = reason,
@@ -153,20 +163,24 @@ class PovertyKillerBrain(
     companion object {
         private const val MAX_FRAME_AGE_MS = 120_000L
         private const val MAX_INSTRUCTION_CHARS = 2_000
-        private const val MAX_TEXT_CHARS = 1_000\n        val SUPPORTED_TIMEFRAMES = setOf("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")\n        val SUPPORTED_INDICATORS = setOf("EMA", "SMA", "RSI", "MACD", "ATR", "BOLLINGER_BANDS", "STOCHASTIC", "ICHIMOKU", "VWAP", "SUPPORT_RESISTANCE")\n
+        private const val MAX_TEXT_CHARS = 1_000
+        val SUPPORTED_TIMEFRAMES = setOf("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")
+        val SUPPORTED_INDICATORS = setOf("EMA", "SMA", "RSI", "MACD", "ATR", "BOLLINGER_BANDS", "STOCHASTIC", "ICHIMOKU", "VWAP", "SUPPORT_RESISTANCE")
+
         private val SYSTEM_PROMPT = """
             You are the single trading decision-making brain for POVERTY KILLER.
             Analyse the supplied in-memory MetaTrader 5 EUR/USD chart on its current timeframe. You may request further supported timeframes and indicators to inspect; do not assume M15 is always the best timeframe.
-            the user's voice instruction and the supplied position context.
+            Also consider the user's voice instruction and supplied position context.
             The chart is the visual market source. Do not invent candles, prices,
             indicators, account facts, news or broker facts that are not visible
             or supplied. If the chart is unclear, incomplete, stale or ambiguous,
             choose WAIT. Do not force a trade.
 
-            Consider the agreed multi-timeframe approach when the information is
-            actually available: H4 confirmation, H1 trend and structure, and M15
-            entry evidence. Use EMA 50/200, RSI 14, ATR 14, support/resistance,
-            and price-action confirmation only when they can be reliably read.
+            Select the timeframes that best fit the market structure and trading opportunity.
+            You may request any supported timeframe and indicators such as EMA, SMA, RSI,
+            MACD, ATR, Bollinger Bands, Stochastic, Ichimoku, VWAP and support/resistance.
+            Request additional chart views when evidence is incomplete; never assume a
+            requested view has already been inspected.
             Protect capital. Never use martingale. A proposed lot is advisory only.
             Do not place, modify or close orders. Do not issue Robot commands.
             Every BUY or SELL proposal must include entry_price, stop_loss and
@@ -181,7 +195,10 @@ class PovertyKillerBrain(
               "entry_price": null,
               "stop_loss": null,
               "take_profit": null,
-                "suggested_lot": null,\n              "requested_timeframes": ["H4", "H1", "M15"],\n              "requested_indicators": ["EMA", "RSI", "ATR", "SUPPORT_RESISTANCE"]\n            }
+                "suggested_lot": null,
+              "requested_timeframes": ["H4", "H1", "M15"],
+              "requested_indicators": ["EMA", "RSI", "ATR", "SUPPORT_RESISTANCE"]
+            }
             """.trimIndent()
     }
 }
