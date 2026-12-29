@@ -113,7 +113,17 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
             sessionHistory.addLast("Frame $frameNumber: $timeframe $decision (${(confidence * 100).toInt()}%). $rationale Next: $plan".take(340))
             while (sessionHistory.size > MAX_MEMORY_NOTES) sessionHistory.removeFirst()
         }
-        return VisionFrameResult(identityOk && timeframeOk, symbol, timeframe, accepted, message)
+        return VisionFrameResult(
+            chartIdentityVerified = identityOk && timeframeOk,
+            symbol = symbol,
+            timeframe = timeframe,
+            analysisAccepted = accepted,
+            message = message,
+            decision = if (accepted) decision else "WAIT",
+            confidence = if (accepted) confidence else 0.0,
+            rationale = if (accepted) rationale else "Chart identity or AI response was not validated.",
+            requestedTimeframe = if (accepted && nextObservation == "REQUEST_TIMEFRAME") requestedTimeframe else ""
+        )
     }
 
     @Synchronized

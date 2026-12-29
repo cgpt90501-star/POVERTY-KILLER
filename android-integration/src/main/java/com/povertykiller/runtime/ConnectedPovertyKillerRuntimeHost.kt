@@ -9,7 +9,11 @@ data class VisionFrameResult(
     val symbol: String,
     val timeframe: String,
     val analysisAccepted: Boolean,
-    val message: String
+    val message: String,
+    val decision: String = "WAIT",
+    val confidence: Double = 0.0,
+    val rationale: String = "",
+    val requestedTimeframe: String = ""
 )
 
 fun interface VisionFrameProcessor {
@@ -81,13 +85,20 @@ class ConnectedPovertyKillerRuntimeHost(
                         symbol = result.symbol,
                         timeframe = result.timeframe,
                         accepted = result.analysisAccepted,
-                        message = result.message
+                        message = result.message,
+                        decision = result.decision,
+                        confidence = result.confidence,
+                        rationale = result.rationale,
+                        requestedTimeframe = result.requestedTimeframe
                     )
                     val ready = result.chartIdentityVerified &&
                         result.analysisAccepted &&
                         result.symbol.trim().uppercase().replace("/", "").removeSuffix("M") == "EURUSD" &&
                         result.timeframe.trim().uppercase() in SUPPORTED_TIMEFRAMES
-                    events.onAiStatus(ready, result.message)
+                    events.onAiStatus(
+                        ready,
+                        if (ready) "Gemini ${result.decision} (${(result.confidence * 100).toInt()}%): ${result.rationale}" else result.message
+                    )
                 } catch (error: Exception) {
                     val message = "AI frame processing failed (${error.javaClass.simpleName}); AI must WAIT."
                     PovertyKillerRuntimeStatus.clearVision(message)

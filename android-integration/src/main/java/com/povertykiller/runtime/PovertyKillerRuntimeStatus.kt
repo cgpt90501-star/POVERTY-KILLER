@@ -18,6 +18,10 @@ data class RuntimeStatusSnapshot(
     val timeframe: String = "",
     val robotRunning: Boolean = false,
     val aiMessage: String = "AI vision processor is not configured.",
+    val aiDecision: String = "WAIT",
+    val aiConfidence: Double = 0.0,
+    val aiRationale: String = "",
+    val requestedTimeframe: String = "",
     val robotMessage: String = "Robot market-data runner is not configured.",
     val lastVisionAtEpochMs: Long = 0L
 ) {
@@ -54,6 +58,10 @@ object PovertyKillerRuntimeStatus {
             visionProcessorConfigured = visionConfigured,
             robotRunnerConfigured = robotConfigured,
             aiMessage = if (visionConfigured) "AI vision processor configured; waiting for verified chart." else "AI vision processor is not configured.",
+            aiDecision = "WAIT",
+            aiConfidence = 0.0,
+            aiRationale = "",
+            requestedTimeframe = "",
             robotMessage = if (robotConfigured) "Robot runner configured; waiting for validated market data." else "Robot market-data runner is not configured.",
             robotRunning = false
         )
@@ -68,6 +76,10 @@ object PovertyKillerRuntimeStatus {
             symbol = "",
             timeframe = "",
             aiMessage = message,
+            aiDecision = "WAIT",
+            aiConfidence = 0.0,
+            aiRationale = message.take(220),
+            requestedTimeframe = "",
             lastVisionAtEpochMs = 0L
         )
     }
@@ -78,7 +90,11 @@ object PovertyKillerRuntimeStatus {
         symbol: String,
         timeframe: String,
         accepted: Boolean,
-        message: String
+        message: String,
+        decision: String = "WAIT",
+        confidence: Double = 0.0,
+        rationale: String = "",
+        requestedTimeframe: String = ""
     ) {
         val normalizedSymbol = symbol.trim().uppercase().replace("/", "")
         val normalizedTimeframe = timeframe.trim().uppercase()
@@ -92,6 +108,10 @@ object PovertyKillerRuntimeStatus {
             symbol = if (identityMatches) "EURUSD" else "",
             timeframe = if (identityMatches) normalizedTimeframe else "",
             aiMessage = if (accepted && identityMatches) message else "AI WAIT — $message",
+            aiDecision = if (accepted && identityMatches && decision in setOf("BUY", "SELL", "WAIT")) decision else "WAIT",
+            aiConfidence = if (accepted && identityMatches && confidence.isFinite()) confidence.coerceIn(0.0, 1.0) else 0.0,
+            aiRationale = if (accepted && identityMatches) rationale.take(220) else message.take(220),
+            requestedTimeframe = if (accepted && identityMatches && requestedTimeframe in SUPPORTED_MT5_TIMEFRAMES) requestedTimeframe else "",
             lastVisionAtEpochMs = if (accepted && identityMatches) System.currentTimeMillis() else 0L
         )
     }

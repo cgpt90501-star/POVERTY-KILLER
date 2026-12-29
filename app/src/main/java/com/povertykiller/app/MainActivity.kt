@@ -144,6 +144,10 @@ class MainActivity : ComponentActivity() {
             .put("robotRunning", state.robotRunning)
             .put("canStartAutomatic", state.canStartAutomatic)
             .put("aiMessage", state.aiMessage)
+            .put("aiDecision", state.aiDecision)
+            .put("aiConfidence", state.aiConfidence)
+            .put("aiRationale", state.aiRationale)
+            .put("requestedTimeframe", state.requestedTimeframe)
             .put("robotMessage", state.robotMessage)
             .put("blockers", blockers)
     }
@@ -164,7 +168,10 @@ class MainActivity : ComponentActivity() {
             "pk:ai-analysis-update",
             JSONObject()
                 .put("verified", state.visionReady)
-                .put("decision", if (state.visionReady) "READY" else "WAIT")
+                .put("decision", if (state.visionReady) state.aiDecision else "WAIT")
+                .put("confidence", if (state.visionReady) state.aiConfidence else 0.0)
+                .put("rationale", state.aiRationale)
+                .put("requestedTimeframe", state.requestedTimeframe)
                 .put("message", state.aiMessage)
                 .toString()
         )
