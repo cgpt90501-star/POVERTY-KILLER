@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.widget.FrameLayout
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -20,6 +21,7 @@ import org.json.JSONObject
 class MainActivity : ComponentActivity() {
 
     private lateinit var dashboard: WebView
+    private lateinit var launchView: PremiumLaunchView
     private lateinit var visionPermissionFlow: com.povertykiller.runtime.Mt5VisionPermissionFlow
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,13 +53,29 @@ class MainActivity : ComponentActivity() {
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.setSupportMultipleWindows(false)
             addJavascriptInterface(DashboardBridge(), "PovertyKillerAndroid")
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    if (::launchView.isInitialized) launchView.dismiss()
+                }
+                override fun onReceivedError(view: WebView?, request: android.webkit.WebResourceRequest?, error: android.webkit.WebResourceError?) {
+                    super.onReceivedError(view, request, error)
+                    if (request?.isForMainFrame == true && ::launchView.isInitialized) {
+                        launchView.showLoadError { dashboard.reload() }
+                    }
+                }
+            }
             webChromeClient = WebChromeClient()
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
         }
 
-        setContentView(dashboard)
+        val appRoot = FrameLayout(this)
+        appRoot.setBackgroundColor(Color.rgb(7, 8, 10))
+        appRoot.addView(dashboard, FrameLayout.LayoutParams(-1, -1))
+        launchView = PremiumLaunchView(this)
+        appRoot.addView(launchView, FrameLayout.LayoutParams(-1, -1))
+        setContentView(appRoot)
 
         if (savedInstanceState == null || dashboard.restoreState(savedInstanceState) == null) {
             dashboard.loadUrl("file:///android_asset/index.html")
