@@ -112,12 +112,8 @@ class ConnectedPovertyKillerRuntimeHost(
                         rationale = result.rationale,
                         requestedTimeframe = result.requestedTimeframe
                     )
-                    val ready = result.mt5ScreenVerified && result.analysisAccepted &&
-                        result.accountMode == "DEMO"
-                    events.onAiStatus(
-                        ready,
-                        if (ready) "Gemini DEMO screen agent: ${result.message}" else result.message
-                    )
+                    val ready = result.mt5ScreenVerified && result.analysisAccepted
+                    events.onAiStatus(ready, result.message)
                 } catch (error: Exception) {
                     val message = "AI frame processing failed (${error.javaClass.simpleName}); AI must WAIT."
                     PovertyKillerRuntimeStatus.clearVision(message)
