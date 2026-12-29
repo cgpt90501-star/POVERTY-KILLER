@@ -123,7 +123,8 @@ class Mt5VisionCaptureService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 reader?.surface, null, handler
             ) ?: throw IllegalStateException("Virtual display could not be created")
-            PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen capture active; waiting for verified EUR/USD M15 chart analysis.")
+            PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen capture active; AI processor is not connected yet.")
+            com.povertykiller.app.MainActivity.dispatchFromRuntime()
             PovertyKillerRuntime.host?.onVisionUnavailable(
                 "Capture active. Waiting for a fresh visible MT5 EUR/USD M15 chart."
             )
@@ -170,6 +171,7 @@ class Mt5VisionCaptureService : Service() {
             if (host == null) {
                 bytes.fill(0)
                 PovertyKillerRuntimeStatus.clearVision("AI host is not connected; AI must WAIT.")
+                com.povertykiller.app.MainActivity.dispatchFromRuntime()
             } else {
                 host.onVisionFrame(bytes, System.currentTimeMillis())
             }
@@ -240,6 +242,7 @@ class Mt5VisionCaptureService : Service() {
             activeProjection?.stop()
         } catch (_: Exception) { }
         PovertyKillerRuntimeStatus.setCaptureActive(false, "AI MT5 screen reading stopped.")
+        com.povertykiller.app.MainActivity.dispatchFromRuntime()
         PovertyKillerRuntime.host?.onVisionUnavailable("AI MT5 screen reading stopped.")
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
             @Suppress("DEPRECATION")
