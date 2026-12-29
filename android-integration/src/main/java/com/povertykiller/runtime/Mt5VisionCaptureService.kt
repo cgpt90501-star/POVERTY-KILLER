@@ -165,6 +165,7 @@ class Mt5VisionCaptureService : Service() {
                 throw IllegalStateException("JPEG encoding failed")
             }
             val bytes = output.toByteArray()
+            GeminiRobotActivityLog.record("OUT", "SCREEN CAPTURE", "Fresh display frame encoded for Gemini · ${width}×${height} · ${bytes.size} bytes.")
             if (bytes.isEmpty() || bytes.size > MAX_FRAME_BYTES) {
                 throw IllegalStateException("Captured frame is empty or exceeds the size limit")
             }
@@ -179,6 +180,7 @@ class Mt5VisionCaptureService : Service() {
                 host.onVisionFrame(bytes, System.currentTimeMillis())
             }
         } catch (error: Exception) {
+            GeminiRobotActivityLog.record("IN", "FRAME PROCESSING ERROR", "${error.javaClass.simpleName}: ${(error.message ?: "no details").take(180)}")
             PovertyKillerRuntime.host?.onVisionUnavailable(
                 "Frame processing failed: ${error.javaClass.simpleName}; AI must WAIT."
             )

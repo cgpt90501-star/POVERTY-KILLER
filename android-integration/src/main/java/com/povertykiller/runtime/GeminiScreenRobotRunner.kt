@@ -20,10 +20,14 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
         }
     )
 
-    override fun onVisionResult(result: VisionFrameResult) { latest = result }
+    override fun onVisionResult(result: VisionFrameResult) {
+        latest = result
+        GeminiRobotActivityLog.record("IN", "ROBOT ← GEMINI", "Validated ${result.decision} analysis · ${result.timeframe.ifBlank { "screen inspection" }} · ${result.robotAction} · account=${result.accountMode}.")
+    }
 
     override fun onVisionUnavailable(reason: String) {
         latest = null
+        GeminiRobotActivityLog.record("IN", "VISION UNAVAILABLE", reason.take(220))
     }
 
     @Synchronized
@@ -56,6 +60,7 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             "TYPE_TEXT" -> RobotActionType.TYPE_TEXT
             else -> {
                 val options = result.nextOptions.takeIf { it.isNotBlank() }?.let { " Suggested next steps: $it" }.orEmpty()
+                GeminiRobotActivityLog.record("OUT", "ROBOT WAIT", "Gemini chose WAIT. No screen action sent.$options")
                 PovertyKillerRuntimeStatus.setRobotRunning(true, "Gemini chose WAIT. Robot hands are idle; eyes remain active.$options")
                 return
             }
@@ -72,7 +77,9 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             endY = result.actionEndY.toFloat(),
             text = result.actionText
         )
+        GeminiRobotActivityLog.record("OUT", "ROBOT ACTION", "Sending ${action.name} to visible MT5 · x=${result.actionX} y=${result.actionY} · ${result.actionReason.take(120)}")
         val outcome = router.execute(instruction)
+        GeminiRobotActivityLog.record(if (outcome.status == RobotInstructionStatus.EXECUTION_ACCEPTED) "IN" else "BLOCKED", "ROBOT RESULT", outcome.message.take(220))
         val message = if (outcome.status == RobotInstructionStatus.EXECUTION_ACCEPTED) {
             "Robot hands accepted Gemini's ${action.name} request. Waiting for a new screen observation to inspect the visible result."
         } else {

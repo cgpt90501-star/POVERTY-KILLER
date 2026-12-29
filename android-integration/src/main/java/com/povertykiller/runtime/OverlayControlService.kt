@@ -22,6 +22,7 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.math.max
 import kotlin.math.min
@@ -36,6 +37,8 @@ class OverlayControlService : Service() {
     private var bubble: TextView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
     private var popup: PopupWindow? = null
+    private var monitorPopup: PopupWindow? = null
+    private var monitorText: TextView? = null
     private var startButton: TextView? = null
     private var stopButton: TextView? = null
     private var voiceButton: TextView? = null
@@ -43,6 +46,12 @@ class OverlayControlService : Service() {
     private var aiIndicator: TextView? = null
     private var robotIndicator: TextView? = null
     private val handler = Handler(Looper.getMainLooper())
+    private val monitorRefresh = object : Runnable {
+        override fun run() {
+            refreshMonitorText()
+            if (monitorPopup?.isShowing == true) handler.postDelayed(this, 700)
+        }
+    }
     private val refresh = object : Runnable {
         override fun run() {
             updateMenuState()
@@ -182,7 +191,10 @@ class OverlayControlService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (moved) {
-                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        val dx = event.rawX - downRawX
+                        val dy = event.rawY - downRawY
+                        if (dx < -dp(70) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) showActivityMonitor()
+                        else getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putInt("overlay_x", params.x).putInt("overlay_y", params.y).apply()
                     } else toggleMenu()
                     return true
@@ -266,7 +278,12 @@ class OverlayControlService : Service() {
             addView(stopButton, LinearLayout.LayoutParams(0, dp(43), 1f).apply { leftMargin = dp(5) })
         }
         root.addView(sessionRow, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
-        root.addView(voiceButton, LinearLayout.LayoutParams(-1, dp(41)))
+        root.addView(voiceButton, LinearLayout.LayoutParams(-1, dp(41)).apply { bottomMargin = dp(6) })
+        val activityButton = menuButton("GEMINI + ROBOT ACTIVITY", 0xFF202A32.toInt(), 0xFFB9DDF5.toInt()) {
+            popup?.dismiss()
+            showActivityMonitor()
+        }
+        root.addView(activityButton, LinearLayout.LayoutParams(-1, dp(39)))
         val window = PopupWindow(root, dp(226), WindowManager.LayoutParams.WRAP_CONTENT, false).apply {
             setBackgroundDrawable(rounded(0xFF17130C.toInt(), GOLD, 19))
             isOutsideTouchable = true
@@ -308,10 +325,78 @@ class OverlayControlService : Service() {
         stopButton?.alpha = if (active || state.robotRunning) 1f else 0.45f
         voiceButton?.text = if (VoiceConversationService.isRunning()) "STOP VOICE" else "VOICE TALK"
         statusText?.text = if (active) "SCREEN SESSION ACTIVE" else "SESSION STOPPED"
-        aiIndicator?.text = if (state.visionReady) "●  AI OBSERVING — EUR/USD M15" else "●  AI NOT READY — " + state.aiMessage.take(46)
+        aiIndicator?.text = if (state.visionReady) "●  AI OBSERVING — EUR/USD ${state.timeframe}" else "●  AI NOT READY — " + state.aiMessage.take(46)
         aiIndicator?.setTextColor(if (state.visionReady) 0xFF70D69A.toInt() else 0xFFFF6666.toInt())
         robotIndicator?.text = if (state.robotRunning) "●  ROBOT RUNNING" else "●  ROBOT STOPPED"
         robotIndicator?.setTextColor(if (state.robotRunning) 0xFF70D69A.toInt() else 0xFFFF6666.toInt())
+    }
+
+    private fun showActivityMonitor() {
+        if (monitorPopup?.isShowing == true) return
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(10))
+            background = rounded(0xFF10151B.toInt(), GOLD, 18)
+            elevation = dp(18).toFloat()
+        }
+        val heading = TextView(this).apply {
+            text = "GEMINI  ↔  ROBOT ACTIVITY"
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(0xFFFFE7B5.toInt())
+        }
+        val hint = TextView(this).apply {
+            text = "LIVE EVENT TRACE · No screenshots or API keys are displayed"
+            textSize = 9f
+            setTextColor(0xFFB9C4CF.toInt())
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        monitorText = TextView(this).apply {
+            textSize = 10f
+            typeface = Typeface.MONOSPACE
+            setTextColor(0xFFE0E7EF.toInt())
+            setTextIsSelectable(true)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = rounded(0xFF090D12.toInt(), 0xFF46515D.toInt(), 10)
+        }
+        val scroll = ScrollView(this).apply { addView(monitorText, ScrollView.LayoutParams(-1, -2)) }
+        val close = menuButton("CLOSE MONITOR", 0xFF29231A.toInt(), 0xFFFFE7B5.toInt()) { monitorPopup?.dismiss() }
+        root.addView(heading)
+        root.addView(hint)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(8) })
+        root.addView(close, LinearLayout.LayoutParams(-1, dp(38)))
+        val metrics = resources.displayMetrics
+        val width = min(dp(350), metrics.widthPixels - dp(16)).coerceAtLeast(dp(220))
+        val height = (metrics.heightPixels - dp(100)).coerceAtLeast(dp(300))
+        val window = PopupWindow(root, width, height, false).apply {
+            isFocusable = false
+            isTouchable = true
+            isOutsideTouchable = true
+            setBackgroundDrawable(rounded(0xFF10151B.toInt(), GOLD, 18))
+            setClippingEnabled(true)
+            if (Build.VERSION.SDK_INT >= 23) setWindowLayoutType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            setOnDismissListener {
+                handler.removeCallbacks(monitorRefresh)
+                monitorPopup = null
+                monitorText = null
+            }
+        }
+        monitorPopup = window
+        refreshMonitorText()
+        window.showAtLocation(bubble, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42))
+        handler.post(monitorRefresh)
+    }
+
+    private fun refreshMonitorText() {
+        val view = monitorText ?: return
+        val events = GeminiRobotActivityLog.snapshot()
+        val state = PovertyKillerRuntimeStatus.snapshot()
+        val header = "SESSION  ${if (state.captureActive) "ACTIVE" else "STOPPED"}   AI  ${if (state.analysisAccepted) "READY" else "WAIT"}   ROBOT  ${if (state.robotRunning) "RUNNING" else "STOPPED"}\n"
+        val body = if (events.isEmpty()) "\nWaiting for the first screen observation.\n\nWhen a frame is captured, this panel will show the hand-off to Gemini, Gemini's analysis, Robot's instruction and the visible action result." else events.joinToString("\n\n") { event ->
+            val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(event.atEpochMs))
+            "[$time] ${event.direction} · ${event.stage}\n${event.detail}"
+        }
+        view.text = header + "\n" + body
     }
 
     private fun indicatorText() = TextView(this).apply {
@@ -348,6 +433,7 @@ class OverlayControlService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        try { monitorPopup?.dismiss() } catch (_: Exception) { }
         try { popup?.dismiss() } catch (_: Exception) { }
         try { bubble?.let { wm?.removeView(it) } } catch (_: Exception) { }
         popup = null

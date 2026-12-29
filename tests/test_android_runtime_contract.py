@@ -192,3 +192,27 @@ def test_gemini_timeout_is_not_failed_after_only_35_seconds():
     assert "READ_TIMEOUT_MS = 90_000" in brain
     assert "SocketTimeoutException" in brain
     assert "no Robot action was authorised" in brain
+
+
+
+def test_floating_control_exposes_gemini_robot_activity_monitor():
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    assert "GEMINI + ROBOT ACTIVITY" in overlay
+    assert "showActivityMonitor()" in overlay
+    assert "dx < -dp(70)" in overlay
+    assert "GEMINI  ↔  ROBOT ACTIVITY" in overlay
+    assert "refreshMonitorText()" in overlay
+
+
+def test_gemini_robot_activity_trace_records_real_pipeline_events_without_secrets():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
+    robot = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    log = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiRobotActivityLog.kt")
+    assert "FRAME → GEMINI" in brain
+    assert "GEMINI DECISION" in brain
+    assert "SCREEN CAPTURE" in capture
+    assert "ROBOT ← GEMINI" in robot
+    assert "ROBOT ACTION" in robot and "ROBOT RESULT" in robot
+    assert "MAX_EVENTS = 120" in log
+    assert "apiKey" not in log

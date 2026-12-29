@@ -39,6 +39,7 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
             throw IllegalArgumentException("The MT5 screen frame is stale. AI must WAIT.")
         }
         frameNumber += 1
+        GeminiRobotActivityLog.record("OUT", "FRAME → GEMINI", "Sending fresh MT5 screen frame #$frameNumber (${jpeg.size} bytes, captured ${capturedAtEpochMs}). Image stays in memory; no screenshot is saved by the monitor.")
         val prior = sessionHistory.joinToString("\n") { "- $it" }.ifBlank { "No previous observations in this session." }
         val prompt = """
             You are GEMINI, the independent trading brain of POVERTY KILLER.
@@ -104,7 +105,12 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
             action_reason (short string), visible_order_state (OPEN,PENDING,CLOSED,REJECTED,NONE,UNKNOWN).
             No markdown fences and no extra fields.
         """.trimIndent()
-        val parsed = JSONObject(extractText(request(prompt, jpeg)))
+        val parsed = try {
+            JSONObject(extractText(request(prompt, jpeg))).also { GeminiRobotActivityLog.record("IN", "GEMINI ANALYSIS", "Gemini returned a structured observation for frame #$frameNumber.") }
+        } catch (error: Exception) {
+            GeminiRobotActivityLog.record("IN", "GEMINI ERROR", (error.message ?: error.javaClass.simpleName).take(260))
+            throw error
+        }
         val mt5ScreenVisible = parsed.optBoolean("mt5_screen_visible", false)
         val visible = parsed.optBoolean("chart_visible", false)
         val symbol = parsed.optString("symbol", "")
@@ -143,6 +149,7 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
         val orderStateOk = orderState in setOf("OPEN", "PENDING", "CLOSED", "REJECTED", "NONE", "UNKNOWN")
         val accepted = mt5ScreenVisible && timeframeOk && decisionOk && confidenceOk && nextOk && requestTimeframeOk &&
             accountModeOk && actionOk && orderStateOk
+        GeminiRobotActivityLog.record("IN", "GEMINI DECISION", "screen=$mt5ScreenVisible · symbol=${symbol.ifBlank { "—" }} · timeframe=${timeframe.ifBlank { "—" }} · decision=$decision · confidence=${if (confidence.isFinite()) "${(confidence * 100).toInt()}%" else "unknown"} · account=$accountMode · action=$robotAction · accepted=$accepted · ${rationale.take(130)}")
         val message = if (accepted) {
             buildString {
                 append(if (identityOk) "Gemini $decision · ${(confidence * 100).toInt()}% · $timeframe" else "Gemini screen inspection · WAIT")
@@ -215,11 +222,13 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             connection.setRequestProperty("x-goog-api-key", apiKey)
+            GeminiRobotActivityLog.record("OUT", "GEMINI REQUEST", "HTTPS request started · model=$MODEL · image=${if (jpeg == null) "no" else "yes"} · prompt and image payload sent securely.")
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (status !in 200..299) {
+                GeminiRobotActivityLog.record("IN", "GEMINI HTTP ERROR", "HTTP $status · response body withheld from activity log to avoid exposing sensitive content.")
                 if (status == 429 || status == 503) {
                     nextRequestAllowedAtMs = System.currentTimeMillis() + rateLimitBackoffMs
                     rateLimitBackoffMs = (rateLimitBackoffMs * 2L).coerceAtMost(MAX_RATE_LIMIT_BACKOFF_MS)
@@ -233,6 +242,7 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
             rateLimitBackoffMs = 15_000L
             return JSONObject(responseText)
         } catch (error: SocketTimeoutException) {
+            GeminiRobotActivityLog.record("IN", "GEMINI TIMEOUT", "Timed out while sending or receiving analysis. No Robot action was authorised.")
             throw IllegalStateException("Gemini connection timed out while sending or receiving the screen analysis. Check the internet connection and try again; no Robot action was authorised.", error)
         } finally { connection.disconnect() }
     }
