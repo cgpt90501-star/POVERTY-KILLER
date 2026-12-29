@@ -53,17 +53,19 @@ def test_indicators_and_market_values_start_empty():
     assert 'id="lotValue">--</div>' in html
 
 
-def test_connection_and_automatic_controls_are_real_native_actions():
+def test_single_start_stop_control_is_a_real_native_action():
     html = dashboard()
-    assert 'id="connectButton"' in html
-    assert "CONNECT EVERYTHING" in html
-    assert 'id="autoButton"' in html
-    assert "START AUTOMATIC" in html
+    assert 'id="sessionButton"' in html
+    assert 'aria-label="Autonomous session control"' in html
+    assert "START" in html
+    assert "STOP" in html
+    assert 'id="connectButton"' not in html
+    assert 'id="autoButton"' not in html
     assert "getRuntimeStatus" in html
-    assert "connectEverything" in html
-    assert "startAutomatic" in html
-    assert "stopAutomatic" in html
+    assert "startSession" in html
+    assert "stopSession" in html
     assert "pk:runtime-status" in html
+    assert ".trade-row,.strength-panel,.bottom-grid{display:none!important}" in html
 
 
 def test_manual_order_controls_fail_closed():
