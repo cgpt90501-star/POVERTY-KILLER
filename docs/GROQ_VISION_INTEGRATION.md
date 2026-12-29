@@ -25,3 +25,18 @@ The Python provider is not yet exposed through a deployed authenticated HTTP ser
 - Supported indicator requests are allow-listed in the provider.
 - Unverified chart identity, unsupported timeframe, invalid response, or missing protective levels becomes WAIT.
 - Screenshots are sent in memory and are not written to disk by this provider.
+
+
+## AI decision versus deterministic safety
+
+- Groq is the only component allowed to choose BUY, SELL or WAIT.
+- `engine/ai/decision_risk_gate.py` is a separate safety validator. It does
+  not calculate indicators, generate signals, select direction, or rewrite
+  AI prices. It rejects proposals that fail DEMO identity, freshness,
+  EUR/USD, broker volume-step, daily-loss, daily-entry, open-position or
+  1% equity-risk checks.
+- A risk-gate acceptance is not an order submission. A trusted broker
+  preflight, DEMO account verification at execution time, idempotent order
+  submission, and actual broker confirmation are still required.
+- The previous deterministic Robot signal engine is not the authority for
+  Groq-mode direction. It must not override or replace a Groq decision.
