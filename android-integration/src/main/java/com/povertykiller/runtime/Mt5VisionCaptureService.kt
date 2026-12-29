@@ -152,7 +152,7 @@ class Mt5VisionCaptureService : Service() {
         var bitmap: Bitmap? = null
         var cropped: Bitmap? = null
         try {
-            val plane = image.planes[0]
+            val plane = capturedImage.planes[0]
             val pixelStride = plane.pixelStride
             val rowStride = plane.rowStride
             val rowPadding = rowStride - pixelStride * width
