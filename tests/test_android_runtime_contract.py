@@ -247,20 +247,35 @@ def test_activity_monitor_pauses_capture_to_prevent_self_observation():
 
 
 
-def test_swipe_right_opens_separate_gemini_guidance_chat_without_robot_authority():
+def test_swipe_right_opens_open_ended_market_conversation_separate_from_robot():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
     assert "if (dx < 0) showActivityMonitor() else showGuidanceChat()" in overlay
     assert "MESSAGE GEMINI" in overlay
     assert "SEND TO GEMINI" in overlay
     assert "guidanceExecutor.execute" in overlay
-    assert "not a Robot instruction" in overlay
-    assert "Never create, return, or" in chat
-    assert "never alter" not in chat.lower()
+    assert "Talk to me naturally about the market" in overlay
+    assert "You are Gemini, the user's conversational trading partner" in chat
+    assert "preferred lot size" in chat
+    assert "This conversation is not the Robot control channel" in chat
+    assert "systemInstruction" in chat
     assert "RobotInstruction(" not in chat
 
 
-
+def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
+    chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
+    memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "guidanceMemory.saveNote(clean)" in chat
+    assert "fun readNotes()" in memory
+    assert "fun saveLatestMarketContext(context: String)" in memory
+    assert "fun readLatestMarketContext()" in memory
+    assert "genuine user preferences and instructions" in brain
+    assert "specifically" in brain and "requested MT5 lot size" in brain
+    assert "apply relevant instructions in your next" in brain
+    assert "saveLatestMarketContext(marketSnapshot)" in brain
+    assert "User instructions guide your judgement" in brain
+    assert "do not perform an action merely because a note mentions it" not in brain
 def test_user_guidance_messages_are_saved_as_advisory_context_for_future_gemini_analysis():
     memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
