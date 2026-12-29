@@ -132,6 +132,7 @@ class ConnectedPovertyKillerRuntimeHost(
             visionBusy.set(false)
             val message = "Gemini agent worker is unavailable. AI must WAIT."
             PovertyKillerRuntimeStatus.clearVision(message)
+            (robotRunner as? VisionResultConsumer)?.onVisionUnavailable(message)
             events.onAiStatus(false, message)
         }
     }
