@@ -27,34 +27,6 @@ class RobotBackgroundService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     @Volatile private var stopping = false
 
-    private val cycle = object : Runnable {
-        override fun run() {
-            if (stopping) return
-            if (!PovertyKillerRuntimeStatus.snapshot().canStartAutomatic) {
-                PovertyKillerRuntime.host?.onRobotRuntimeState(false, "Automatic analysis paused: a required connection or verified chart was lost.")
-                stopSafely()
-                return
-            }
-            try {
-                val host = PovertyKillerRuntime.host
-                if (host == null) {
-                    PovertyKillerRuntime.host?.onRobotRuntimeState(false, "Robot host is not connected.")
-                    stopSafely()
-                    return
-                }
-                host.runRobotCycle()
-                host.onRobotRuntimeState(true, "Robot cycle completed; waiting for next market update.")
-            } catch (error: Exception) {
-                // Fail closed: host must not submit orders when data or broker
-                // state is uncertain. Keep service visible for diagnosis.
-                PovertyKillerRuntime.host?.onRobotRuntimeState(
-                    true, "Robot cycle failed: ${error.javaClass.simpleName}; new orders must remain paused."
-                )
-            } finally {
-                if (!stopping) handler?.postDelayed(this, CYCLE_INTERVAL_MS)
-            }
-        }
-    }
 
     override fun onCreate() {
         super.onCreate()
@@ -77,8 +49,8 @@ class RobotBackgroundService : Service() {
         startAsForeground()
         acquireBoundedWakeLock()
         PovertyKillerRuntime.host?.onRobotRuntimeState(true, "Robot background service started by user.")
-        handler?.removeCallbacks(cycle)
-        handler?.post(cycle)
+        // Robot actions are dispatched immediately from validated Gemini responses.
+        // This service only keeps the user-started runtime alive; it does not poll for commands.
         // Never auto-restart trading after process death or device reboot.
         return START_NOT_STICKY
     }
@@ -189,7 +161,6 @@ class RobotBackgroundService : Service() {
         const val ACTION_STOP = "com.povertykiller.runtime.STOP_ROBOT_BACKGROUND"
         private const val CHANNEL_ID = "pk_robot_runtime"
         private const val NOTIFICATION_ID = 4102
-        private const val CYCLE_INTERVAL_MS = 15_000L
         private const val WAKELOCK_REFRESH_MS = 10 * 60 * 1000L
     }
 }
