@@ -32,8 +32,8 @@ import java.io.ByteArrayOutputStream
  * then start this service with RESULT_OK and the returned result Intent.
  * A fresh consent token is required for each new projection session.
  *
- * This service never writes screenshots to disk. It samples one frame every
- * 15 seconds and passes JPEG bytes directly to the app's AI host adapter.
+ * This service never writes screenshots to disk. It captures a bootstrap frame,
+ * then follows the next-observation delay selected by Gemini after each response.
  */
 class Mt5VisionCaptureService : Service() {
     private var projection: MediaProjection? = null
@@ -49,7 +49,7 @@ class Mt5VisionCaptureService : Service() {
         override fun run() {
             if (projection == null) return
             if (OverlayControlService.isActivityMonitorVisible()) {
-                handler?.postDelayed(this, SAMPLE_INTERVAL_MS)
+                handler?.postDelayed(this, MONITOR_PAUSE_RECHECK_MS)
                 return
             }
             try {
@@ -58,15 +58,16 @@ class Mt5VisionCaptureService : Service() {
                     PovertyKillerRuntime.host?.onVisionUnavailable(
                         "Android screen capture is active, but ImageReader has no fresh frame. AI must WAIT."
                     )
+                    scheduleNextCapture(RETRY_CAPTURE_DELAY_MS)
                 } else {
                     consumeImage(image)
                 }
             } catch (error: Exception) {
+                GeminiRobotActivityLog.record("IN", "CAPTURE ERROR", error.javaClass.simpleName + ": " + (error.message ?: "no details").take(180))
                 PovertyKillerRuntime.host?.onVisionUnavailable(
-                    "Could not acquire the latest MT5 display frame (" + error.javaClass.simpleName + "). AI must WAIT."
+                    "Could not acquire the latest display frame (" + error.javaClass.simpleName + "). AI must WAIT."
                 )
-            } finally {
-                if (projection != null) handler?.postDelayed(this, SAMPLE_INTERVAL_MS)
+                scheduleNextCapture(RETRY_CAPTURE_DELAY_MS)
             }
         }
     }
@@ -82,6 +83,7 @@ class Mt5VisionCaptureService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
         createNotificationChannel()
         worker = HandlerThread("PK-MT5-Vision").also { it.start() }
         handler = Handler(worker!!.looper)
@@ -188,6 +190,7 @@ class Mt5VisionCaptureService : Service() {
             PovertyKillerRuntime.host?.onVisionUnavailable(
                 "Frame processing failed: ${error.javaClass.simpleName}; AI must WAIT."
             )
+            scheduleNextCapture(RETRY_CAPTURE_DELAY_MS)
         } finally {
             if (cropped != null && cropped !== bitmap) cropped?.recycle()
             bitmap?.recycle()
@@ -273,6 +276,7 @@ class Mt5VisionCaptureService : Service() {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         stopCapture()
         worker?.quitSafely()
         worker = null
@@ -282,13 +286,27 @@ class Mt5VisionCaptureService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private fun scheduleNextCapture(delayMs: Long) {
+        val target = handler ?: return
+        if (projection == null) return
+        target.removeCallbacks(sampleRunnable)
+        target.postDelayed(sampleRunnable, delayMs.coerceIn(1_000L, 120_000L))
+    }
+
     companion object {
+        @Volatile private var activeInstance: Mt5VisionCaptureService? = null
+
+        /** Called only after Gemini has selected its next observation delay. */
+        fun requestNextCapture(delayMs: Long) {
+            activeInstance?.scheduleNextCapture(delayMs)
+        }
         const val ACTION_STOP = "com.povertykiller.runtime.STOP_MT5_VISION"
         const val EXTRA_RESULT_CODE = "projection_result_code"
         const val EXTRA_RESULT_DATA = "projection_result_data"
         private const val CHANNEL_ID = "pk_ai_vision"
         private const val NOTIFICATION_ID = 4101
-        private const val SAMPLE_INTERVAL_MS = 15_000L
+        private const val RETRY_CAPTURE_DELAY_MS = 3_000L
+        private const val MONITOR_PAUSE_RECHECK_MS = 1_000L
         private const val MAX_CAPTURE_WIDTH = 1280
         private const val MAX_CAPTURE_HEIGHT = 720
         private const val INITIAL_SAMPLE_DELAY_MS = 2_000L
