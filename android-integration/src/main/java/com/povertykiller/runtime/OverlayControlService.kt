@@ -36,9 +36,12 @@ class OverlayControlService : Service() {
     private var bubble: TextView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
     private var popup: PopupWindow? = null
-    private var sessionButton: TextView? = null
+    private var startButton: TextView? = null
+    private var stopButton: TextView? = null
     private var voiceButton: TextView? = null
     private var statusText: TextView? = null
+    private var aiIndicator: TextView? = null
+    private var robotIndicator: TextView? = null
     private val handler = Handler(Looper.getMainLooper())
     private val refresh = object : Runnable {
         override fun run() {
@@ -218,12 +221,17 @@ class OverlayControlService : Service() {
         statusText = TextView(this).apply {
             textSize = 9f
             setTextColor(0xFFD8C49B.toInt())
-            setPadding(0, 0, 0, dp(9))
+            setPadding(0, 0, 0, dp(7))
         }
-        sessionButton = menuButton("START", 0xFF493515.toInt(), 0xFFFFE7B5.toInt()) {
-            val active = PovertyKillerRuntimeStatus.snapshot().captureActive
+        aiIndicator = indicatorText()
+        robotIndicator = indicatorText()
+        startButton = menuButton("START", 0xFF493515.toInt(), 0xFFFFE7B5.toInt()) {
             popup?.dismiss()
-            if (active) stopSession() else openAppForStart()
+            if (!PovertyKillerRuntimeStatus.snapshot().captureActive) openAppForStart()
+        }
+        stopButton = menuButton("STOP", 0xFF351414.toInt(), 0xFFFFB7B7.toInt()) {
+            stopSession()
+            updateMenuState()
         }
         voiceButton = menuButton("VOICE TALK", 0xFF252017.toInt(), 0xFFF4D694.toInt()) {
             popup?.dismiss()
@@ -250,7 +258,14 @@ class OverlayControlService : Service() {
         root.addView(title)
         root.addView(subtitle)
         root.addView(statusText)
-        root.addView(sessionButton, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
+        root.addView(aiIndicator)
+        root.addView(robotIndicator, LinearLayout.LayoutParams(-1, dp(20)).apply { bottomMargin = dp(7) })
+        val sessionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(startButton, LinearLayout.LayoutParams(0, dp(43), 1f).apply { rightMargin = dp(5) })
+            addView(stopButton, LinearLayout.LayoutParams(0, dp(43), 1f).apply { leftMargin = dp(5) })
+        }
+        root.addView(sessionRow, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
         root.addView(voiceButton, LinearLayout.LayoutParams(-1, dp(41)))
         val window = PopupWindow(root, dp(226), WindowManager.LayoutParams.WRAP_CONTENT, false).apply {
             setBackgroundDrawable(rounded(0xFF17130C.toInt(), GOLD, 19))
@@ -264,9 +279,12 @@ class OverlayControlService : Service() {
             setOnDismissListener {
                 handler.removeCallbacks(refresh)
                 popup = null
-                sessionButton = null
+                startButton = null
+                stopButton = null
                 voiceButton = null
                 statusText = null
+                aiIndicator = null
+                robotIndicator = null
             }
         }
         popup = window
@@ -282,10 +300,25 @@ class OverlayControlService : Service() {
     }
 
     private fun updateMenuState() {
-        val active = PovertyKillerRuntimeStatus.snapshot().captureActive
-        sessionButton?.text = if (active) "STOP SESSION" else "START SESSION"
+        val state = PovertyKillerRuntimeStatus.snapshot()
+        val active = state.captureActive
+        startButton?.isEnabled = !active
+        startButton?.alpha = if (active) 0.45f else 1f
+        stopButton?.isEnabled = active || state.robotRunning
+        stopButton?.alpha = if (active || state.robotRunning) 1f else 0.45f
         voiceButton?.text = if (VoiceConversationService.isRunning()) "STOP VOICE" else "VOICE TALK"
-        statusText?.text = if (active) "●  SCREEN SESSION ACTIVE" else "●  SESSION STOPPED"
+        statusText?.text = if (active) "SCREEN SESSION ACTIVE" else "SESSION STOPPED"
+        aiIndicator?.text = if (state.visionReady) "●  AI OBSERVING — EUR/USD M15" else "●  AI NOT READY — " + state.aiMessage.take(46)
+        aiIndicator?.setTextColor(if (state.visionReady) 0xFF70D69A.toInt() else 0xFFFF6666.toInt())
+        robotIndicator?.text = if (state.robotRunning) "●  ROBOT RUNNING" else "●  ROBOT STOPPED"
+        robotIndicator?.setTextColor(if (state.robotRunning) 0xFF70D69A.toInt() else 0xFFFF6666.toInt())
+    }
+
+    private fun indicatorText() = TextView(this).apply {
+        textSize = 9f
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        setPadding(0, 0, 0, dp(4))
+        setTextColor(0xFFFF6666.toInt())
     }
 
     private fun menuButton(label: String, fill: Int, ink: Int, action: () -> Unit) =
