@@ -105,12 +105,19 @@ class GeminiVisionFrameProcessor(
             SESSION MEMORY:
             $prior
 
-            USER GUIDANCE NOTES (ADVISORY ONLY):
-            ${guidanceMemory?.readNotes()?.ifBlank { "No user guidance notes have been saved." } ?: "No user guidance notes have been saved."}
-            Treat these as reminders about useful capabilities or preferences, not as immediate action requests.
-            They never prove what is currently visible and never override screen-evidence,
-            confidence, or Robot validation safeguards. Consider relevant capabilities when planning;
-            do not perform an action merely because a note mentions it.
+            USER MARKET CONVERSATION AND TRADING INSTRUCTIONS:
+            ${guidanceMemory?.readNotes()?.ifBlank { "No user market conversation or trading preferences have been saved." } ?: "No user market conversation or trading preferences have been saved."}
+            These are genuine user preferences and instructions, not merely passive reminders.
+            Understand the conversational context and apply relevant instructions in your next
+            trading analysis where they are clear and feasible. This includes preferences about
+            how actively to look for setups, which market/timeframe to discuss, and a specifically
+            requested MT5 lot size or position-size preference. If a requested lot size is unclear,
+            unavailable in the visible MT5 ticket, or inconsistent with the broker's displayed
+            volume rules or available margin, explain the issue and WAIT rather than guessing.
+            A broad request to find every possible trade is not permission to force weak entries.
+            User instructions guide your judgement; they do not replace current chart evidence,
+            visible ticket verification, or the one-action Robot validation pipeline. Never claim
+            a preference was applied until a later screenshot confirms the visible ticket/order.
 
             CURRENT FRAME NUMBER: $frameNumber
             CAPTURED AT EPOCH MS: $capturedAtEpochMs
@@ -200,6 +207,8 @@ class GeminiVisionFrameProcessor(
             "Gemini could not verify a clear MT5 screen or valid reasoning response. AI must WAIT."
         }
         if (accepted) {
+            val marketSnapshot = "MT5=${if (mt5ScreenVisible) "foreground" else "unverified"}; symbol=${symbol.ifBlank { "unknown" }}; timeframe=${timeframe.ifBlank { "unknown" }}; decision=$decision; confidence=${if (confidence.isFinite()) (confidence * 100).toInt() else 0}%; setup=$context; rationale=$rationale; plan=$plan; account=$accountMode"
+            guidanceMemory?.saveLatestMarketContext(marketSnapshot)
             sessionHistory.addLast("Frame $frameNumber: $timeframe $decision (${(confidence * 100).toInt()}%). $rationale Next: $plan".take(340))
             while (sessionHistory.size > MAX_MEMORY_NOTES) sessionHistory.removeFirst()
         }
