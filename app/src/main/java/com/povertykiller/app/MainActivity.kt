@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
                 .put("permissionGranted", granted)
                 .put("message", message)
             publishDashboardEvent("pk:connection-status", detail.toString())
-            dispatchRuntimeStatus()
+            if (!granted) dispatchRuntimeStatus()
         }
 
         dashboard = WebView(this).apply {
