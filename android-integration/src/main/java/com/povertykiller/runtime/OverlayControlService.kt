@@ -232,11 +232,17 @@ class OverlayControlService : Service() {
                     .setAction(VoiceConversationService.ACTION_STOP))
             } else {
                 try {
-                    val voiceIntent = Intent(this@OverlayControlService, VoiceConversationService::class.java)
-                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(voiceIntent)
-                    else startService(voiceIntent)
+                    if (Build.VERSION.SDK_INT >= 23 &&
+                        checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        startActivity(Intent(this@OverlayControlService, VoicePermissionActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } else {
+                        val voiceIntent = Intent(this@OverlayControlService, VoiceConversationService::class.java)
+                        if (Build.VERSION.SDK_INT >= 26) startForegroundService(voiceIntent)
+                        else startService(voiceIntent)
+                    }
                 } catch (_: Exception) {
-                    statusText?.text = "Open app once to grant microphone permission."
+                    statusText?.text = "Voice could not start. Check microphone permission."
                 }
             }
             updateMenuState()
