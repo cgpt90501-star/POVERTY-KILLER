@@ -10,7 +10,6 @@ import java.util.UUID
  * the trading loop.
  */
 class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResultConsumer {
-    private val appContext = context.applicationContext
     @Volatile private var latest: VisionFrameResult? = null
     @Volatile private var lastConsumedFrameAt = 0L
     private val router = RobotInstructionRouter(context.applicationContext)
@@ -55,23 +54,16 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
                 return
             }
         }
-        // Gemini returns normalized screenshot coordinates (0..1). Android
-        // Accessibility gestures require physical screen pixels; convert here.
-        val metrics = appContext.resources.displayMetrics
-        val maxX = (metrics.widthPixels - 1).coerceAtLeast(1).toFloat()
-        val maxY = (metrics.heightPixels - 1).coerceAtLeast(1).toFloat()
-        fun screenX(value: Double): Float = (value.coerceIn(0.0, 1.0) * maxX).toFloat()
-        fun screenY(value: Double): Float = (value.coerceIn(0.0, 1.0) * maxY).toFloat()
         val instruction = RobotInstruction(
             id = UUID.randomUUID().toString(),
             issuedAtEpochMs = now,
             expiresAtEpochMs = now + 4_000L,
             targetPackage = RobotInstructionRouter.MT5_PACKAGE,
             action = action,
-            x = screenX(result.actionX),
-            y = screenY(result.actionY),
-            endX = screenX(result.actionEndX),
-            endY = screenY(result.actionEndY),
+            x = result.actionX.toFloat(),
+            y = result.actionY.toFloat(),
+            endX = result.actionEndX.toFloat(),
+            endY = result.actionEndY.toFloat(),
             text = result.actionText
         )
         GeminiRobotActivityLog.record("OUT", "ROBOT ACTION", "Sending ${action.name} to visible MT5 · x=${result.actionX} y=${result.actionY} · ${result.actionReason.take(120)}")
