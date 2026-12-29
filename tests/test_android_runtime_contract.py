@@ -40,7 +40,8 @@ def test_robot_interface_never_accepts_vision_frames():
     assert "fun onVisionFrame(jpeg: ByteArray" in host_interface
     assert "fun runRobotCycle()" in host_interface
     assert "onVisionFrame" not in robot
-    assert "runRobotCycle()" in robot
+    assert "runRobotCycle()" not in robot
+    assert "does not poll for commands" in robot
 
 
 def test_vision_frames_are_memory_only_and_cleared_after_processing():
