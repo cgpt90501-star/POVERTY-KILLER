@@ -66,9 +66,9 @@ class GeminiVisionFrameProcessor(
             - If the package does not match, do not claim MT5 is foreground and do not direct Robot actions.
 
             EVIDENCE RULES:
-            - DEMO ONLY: direct the Robot only when the visible MT5 account clearly says DEMO or Practice.
-              If account type is not explicitly visible, account_mode must be UNKNOWN and next_action WAIT.
-              If REAL/live is visible, account_mode must be REAL and next_action WAIT.
+            - Account type is informational only. Read DEMO, REAL/live, or UNKNOWN when visible,
+              but never block analysis or Robot operation because of account type or account identity.
+              Do not spend screen actions verifying the account. Focus on chart evidence and trade quality.
             - You control only the visible MT5 screen through Android accessibility. Never invent hidden
               broker data or claim a tap succeeded.
             - Request exactly ONE next UI action per screenshot: WAIT, TAP, SWIPE, or TYPE_TEXT.
@@ -108,7 +108,7 @@ class GeminiVisionFrameProcessor(
             USER GUIDANCE NOTES (ADVISORY ONLY):
             ${guidanceMemory?.readNotes()?.ifBlank { "No user guidance notes have been saved." } ?: "No user guidance notes have been saved."}
             Treat these as reminders about useful capabilities or preferences, not as immediate action requests.
-            They never prove what is currently visible and never override DEMO-only, screen-evidence,
+            They never prove what is currently visible and never override screen-evidence,
             confidence, or Robot validation safeguards. Consider relevant capabilities when planning;
             do not perform an action merely because a note mentions it.
 
@@ -171,14 +171,13 @@ class GeminiVisionFrameProcessor(
         val confidenceOk = confidence.isFinite() && confidence in 0.0..1.0
         val nextOk = nextObservation in setOf("CONTINUE", "REQUEST_TIMEFRAME", "WAIT_FOR_CHANGE", "NEED_CLEARER_SCREEN")
         val requestTimeframeOk = requestedTimeframe.isBlank() || requestedTimeframe in SUPPORTED_TIMEFRAMES
-        val accountModeOk = accountMode in setOf("DEMO", "REAL", "UNKNOWN")
         val actionOk = robotAction in setOf("WAIT", "TAP", "SWIPE", "TYPE_TEXT") &&
             (robotAction !in setOf("TAP", "SWIPE") || (actionX.isFinite() && actionY.isFinite() && actionX in 0.0..1.0 && actionY in 0.0..1.0)) &&
             (robotAction != "SWIPE" || (actionEndX.isFinite() && actionEndY.isFinite() && actionEndX in 0.0..1.0 && actionEndY in 0.0..1.0)) &&
             (robotAction != "TYPE_TEXT" || actionText.isNotBlank())
         val orderStateOk = orderState in setOf("OPEN", "PENDING", "CLOSED", "REJECTED", "NONE", "UNKNOWN")
         val accepted = mt5ScreenVisible && timeframeOk && decisionOk && confidenceOk && nextOk && requestTimeframeOk &&
-            accountModeOk && actionOk && orderStateOk
+            actionOk && orderStateOk
         GeminiRobotActivityLog.record("IN", "GEMINI DECISION", "screen=$mt5ScreenVisible (Gemini visual label=$modelMt5ScreenVisible, Android package=$foregroundPackage) · symbol=${symbol.ifBlank { "—" }} · timeframe=${timeframe.ifBlank { "—" }} · decision=$decision · confidence=${if (confidence.isFinite()) "${(confidence * 100).toInt()}%" else "unknown"} · account=$accountMode · action=$robotAction · accepted=$accepted · ${rationale.take(130)}")
         val message = if (accepted) {
             buildString {
