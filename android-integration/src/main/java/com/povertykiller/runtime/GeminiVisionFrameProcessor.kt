@@ -12,10 +12,14 @@ import java.util.ArrayDeque
 class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : VisionFrameProcessor {
     private val sessionHistory = ArrayDeque<String>()
     private var frameNumber = 0
+    private var nextRequestAllowedAtMs = 0L
+    private var rateLimitBackoffMs = 15_000L
 
     @Synchronized fun resetSession() {
         sessionHistory.clear()
         frameNumber = 0
+        nextRequestAllowedAtMs = 0L
+        rateLimitBackoffMs = 15_000L
     }
 
     fun testConnection(): String {
@@ -112,7 +116,13 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
         return VisionFrameResult(identityOk && timeframeOk, symbol, timeframe, accepted, message)
     }
 
+    @Synchronized
     private fun request(prompt: String, jpeg: ByteArray?): JSONObject {
+        val now = System.currentTimeMillis()
+        if (now < nextRequestAllowedAtMs) {
+            val seconds = ((nextRequestAllowedAtMs - now + 999L) / 1000L).coerceAtLeast(1L)
+            throw IllegalStateException("Gemini rate-limit pause: retry in $seconds seconds. AI must WAIT.")
+        }
         val apiKey = keyStore.readApiKey()
             ?: throw IllegalStateException("Gemini API key is not saved on this device. Open Settings and add it.")
         val parts = JSONArray().put(JSONObject().put("text", prompt))
@@ -134,11 +144,17 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (status !in 200..299) {
+                if (status == 429 || status == 503) {
+                    nextRequestAllowedAtMs = System.currentTimeMillis() + rateLimitBackoffMs
+                    rateLimitBackoffMs = (rateLimitBackoffMs * 2L).coerceAtMost(MAX_RATE_LIMIT_BACKOFF_MS)
+                }
                 val detail = try { JSONObject(responseText).optJSONObject("error")?.optString("message") }
                     catch (_: Exception) { null }
                 throw IllegalStateException("Gemini API returned HTTP $status" +
                     if (!detail.isNullOrBlank()) ": " + detail.take(220) else ".")
             }
+            nextRequestAllowedAtMs = 0L
+            rateLimitBackoffMs = 15_000L
             return JSONObject(responseText)
         } finally { connection.disconnect() }
     }
@@ -162,6 +178,7 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
         private const val READ_TIMEOUT_MS = 35_000
         private const val MAX_FRAME_AGE_MS = 45_000L
         private const val MAX_MEMORY_NOTES = 8
+        private const val MAX_RATE_LIMIT_BACKOFF_MS = 120_000L
         private val SUPPORTED_TIMEFRAMES = setOf("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")
     }
 }

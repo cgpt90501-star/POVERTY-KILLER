@@ -121,3 +121,11 @@ def test_gemini_network_work_runs_off_the_capture_sampling_thread():
     assert "jpeg.fill(0)" in host
     assert "visionBusy.compareAndSet(false, true)" in host
     assert "SAMPLE_INTERVAL_MS = 15_000L" in capture
+
+
+def test_gemini_rate_limits_trigger_bounded_backoff_instead_of_request_storm():
+    processor = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "status == 429 || status == 503" in processor
+    assert "MAX_RATE_LIMIT_BACKOFF_MS = 120_000L" in processor
+    assert "nextRequestAllowedAtMs" in processor
+    assert "Gemini rate-limit pause" in processor
