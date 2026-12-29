@@ -48,6 +48,10 @@ class Mt5VisionCaptureService : Service() {
     private val sampleRunnable = object : Runnable {
         override fun run() {
             if (projection == null) return
+            if (OverlayControlService.isActivityMonitorVisible()) {
+                handler?.postDelayed(this, SAMPLE_INTERVAL_MS)
+                return
+            }
             try {
                 val image = reader?.acquireLatestImage()
                 if (image == null) {

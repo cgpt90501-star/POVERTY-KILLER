@@ -216,3 +216,13 @@ def test_gemini_robot_activity_trace_records_real_pipeline_events_without_secret
     assert "ROBOT ACTION" in robot and "ROBOT RESULT" in robot
     assert "MAX_EVENTS = 120" in log
     assert "apiKey" not in log
+
+
+
+def test_activity_monitor_pauses_capture_to_prevent_self_observation():
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
+    assert "activityMonitorVisible = true" in overlay
+    assert "activityMonitorVisible = false" in overlay
+    assert "isActivityMonitorVisible()" in capture
+    assert "Screen reading pauses while this panel is open" in overlay

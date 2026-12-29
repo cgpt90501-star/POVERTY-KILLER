@@ -346,7 +346,7 @@ class OverlayControlService : Service() {
             setTextColor(0xFFFFE7B5.toInt())
         }
         val hint = TextView(this).apply {
-            text = "LIVE EVENT TRACE · No screenshots or API keys are displayed"
+            text = "LIVE TRACE · Screen reading pauses while this panel is open"
             textSize = 9f
             setTextColor(0xFFB9C4CF.toInt())
             setPadding(0, dp(4), 0, dp(8))
@@ -377,11 +377,13 @@ class OverlayControlService : Service() {
             if (Build.VERSION.SDK_INT >= 23) setWindowLayoutType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
             setOnDismissListener {
                 handler.removeCallbacks(monitorRefresh)
+                activityMonitorVisible = false
                 monitorPopup = null
                 monitorText = null
             }
         }
         monitorPopup = window
+        activityMonitorVisible = true
         refreshMonitorText()
         window.showAtLocation(bubble, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42))
         handler.post(monitorRefresh)
@@ -451,5 +453,7 @@ class OverlayControlService : Service() {
         private const val PREFS = "poverty_killer_settings"
         private const val CHANNEL_ID = "pk_floating_control"
         private const val NOTIFICATION_ID = 4103
+        @Volatile private var activityMonitorVisible = false
+        @JvmStatic fun isActivityMonitorVisible(): Boolean = activityMonitorVisible
     }
 }
