@@ -152,7 +152,33 @@ class MainActivity : ComponentActivity() {
             .put("blockers", blockers)
     }
 
+    private fun maybeStartPendingRobot() {
+        val prefs = getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
+        if (!prefs.getBoolean("robot_start_pending", false)) return
+        if (!PovertyKillerRuntimeStatus.snapshot().canStartAutomatic) return
+        try {
+            val intent = Intent(this, RobotBackgroundService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent)
+            else startService(intent)
+            prefs.edit().putBoolean("robot_start_pending", false).apply()
+            publishDashboardEvent(
+                "pk:automatic-status",
+                JSONObject().put("running", true)
+                    .put("message", "Robot started. Waiting for Gemini to identify the visible MT5 DEMO chart.")
+                    .toString()
+            )
+        } catch (error: Exception) {
+            publishDashboardEvent(
+                "pk:automatic-status",
+                JSONObject().put("running", false)
+                    .put("message", "Robot could not start: ${error.javaClass.simpleName}")
+                    .toString()
+            )
+        }
+    }
+
     fun dispatchRuntimeStatus() {
+        maybeStartPendingRobot()
         if (!::dashboard.isInitialized) return
         val detail = runtimeJson().toString()
         publishDashboardEvent("pk:runtime-status", detail)
@@ -302,14 +328,17 @@ class MainActivity : ComponentActivity() {
                         .put("message", "Could not open Accessibility settings: ${error.javaClass.simpleName}").toString()
                 }
             }
+            getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
+                .edit().putBoolean("robot_start_pending", true).apply()
             if (PovertyKillerRuntimeStatus.snapshot().captureActive) {
+                runOnUiThread { maybeStartPendingRobot() }
                 return JSONObject().put("ok", true).put("active", true)
-                    .put("message", "Screen observation is already active.").toString()
+                    .put("message", "Screen observation is active; Robot start is being connected. Open MT5 after the Robot starts.").toString()
             }
             return try {
                 runOnUiThread { visionPermissionFlow.request() }
                 JSONObject().put("ok", true).put("pending", true)
-                    .put("message", "Android is requesting screen-capture permission.").toString()
+                    .put("message", "Approve screen capture. Robot will start automatically, then open MT5.").toString()
             } catch (error: Exception) {
                 JSONObject().put("ok", false)
                     .put("message", "Could not start observation: ${error.javaClass.simpleName}").toString()
@@ -318,6 +347,8 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun stopSession(): String {
+            getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
+                .edit().putBoolean("robot_start_pending", false).apply()
             return try {
                 runOnUiThread {
                     visionPermissionFlow.stop()
@@ -383,6 +414,8 @@ class MainActivity : ComponentActivity() {
                 } else {
                     startService(intent)
                 }
+                getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
+                    .edit().putBoolean("robot_start_pending", false).apply()
                 JSONObject()
                     .put("ok", true)
                     .put("running", false)
@@ -399,6 +432,8 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun stopAutomatic(): String {
+            getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
+                .edit().putBoolean("robot_start_pending", false).apply()
             return try {
                 stopService(
                     Intent(this@MainActivity, RobotBackgroundService::class.java).apply {

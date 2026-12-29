@@ -25,25 +25,25 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
     @Synchronized
     override fun runCycle() {
         val result = latest ?: run {
-            PovertyKillerRuntimeStatus.setRobotRunning(false, "Robot is waiting for Gemini's first visual decision.")
+            PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running and waiting for Gemini's first MT5 screen observation.")
             return
         }
         val now = System.currentTimeMillis()
         if (!result.analysisAccepted || !result.chartIdentityVerified ||
             result.capturedAtEpochMs <= 0L || now - result.capturedAtEpochMs !in 0L..45_000L
         ) {
-            PovertyKillerRuntimeStatus.setRobotRunning(false, "Robot paused: Gemini observation is missing, invalid or stale.")
+            PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running but paused: Gemini observation is missing, invalid or stale.")
             return
         }
         if (result.capturedAtEpochMs == lastConsumedFrameAt) return
         lastConsumedFrameAt = result.capturedAtEpochMs
         if (Mt5RobotAccessibilityService.activePackage() != RobotInstructionRouter.MT5_PACKAGE) {
-            PovertyKillerRuntimeStatus.setRobotRunning(false, "Robot is waiting for MT5 to be in the foreground.")
+            PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running and waiting for MT5 to be in the foreground.")
             return
         }
         val visible = Mt5RobotAccessibilityService.readVisibleText(4000).lowercase()
         if (result.accountMode != "DEMO" || ("demo" !in visible && "practice" !in visible)) {
-            PovertyKillerRuntimeStatus.setRobotRunning(false, "Safety pause: DEMO/Practice account is not visibly verified on MT5.")
+            PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running but safety-paused: DEMO/Practice account is not visibly verified on MT5.")
             return
         }
         val action = when (result.robotAction) {
@@ -73,6 +73,6 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
         } else {
             "Robot action blocked: ${outcome.message}"
         }
-        PovertyKillerRuntimeStatus.setRobotRunning(outcome.status == RobotInstructionStatus.EXECUTION_ACCEPTED, message)
+        PovertyKillerRuntimeStatus.setRobotRunning(true, message)
     }
 }
