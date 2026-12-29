@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from engine.ai.ai_trading_engine import AIResult
+from engine.ai.decision_contract import AIResult
 
 
 def to_dashboard_report(result: AIResult, *, analysed_at: datetime | None = None) -> dict[str, Any]:

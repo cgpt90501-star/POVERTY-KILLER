@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from engine.ai.ai_trading_engine import AIResult, AIDecision
+from engine.ai.decision_contract import AIResult, AIDecision
 from engine.manual.manual_order_engine import ManualBrokerContext, ManualSide
 from engine.runtime.ai_report_adapter import to_dashboard_report
 from engine.runtime.manual_request_adapter import ManualRequestAdapter
