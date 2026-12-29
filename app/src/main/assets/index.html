@@ -305,7 +305,7 @@ window.addEventListener('pk:automatic-status',event=>{
 });
 window.addEventListener('pk:ai-analysis-update',event=>{
  const d=event.detail||{};
- $('aiCaption').textContent=d.verified?'AI READY':'NOT CONNECTED';
+ $('aiCaption').textContent=d.verified?'AI READY':state.sessionActive?'CAPTURE ACTIVE · AI NOT CONNECTED':'NOT STARTED';
  if(d.message)show(d.message);
 });
 window.addEventListener('pk:connection-error',event=>{
