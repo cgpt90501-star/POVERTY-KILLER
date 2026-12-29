@@ -69,6 +69,19 @@ def test_groq_vision_uses_server_key_and_multimodal_qwen_payload():
     assert captured["headers"]["Authorization"] == "Bearer server-secret"
 
 
+
+def test_existing_isaac_groq_key_binding_is_accepted(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("GROQ_KEY", "shared-server-secret")
+    captured = {}
+    provider = GroqVisionProvider(
+        transport=fake_transport_for(model_response(), captured),
+    )
+    result = provider.analyse(jpeg(), captured_at=datetime.now(timezone.utc))
+    assert result.provider_ready is True
+    assert captured["headers"]["Authorization"] == "Bearer shared-server-secret"
+
+
 def test_missing_server_key_fails_closed():
     with pytest.raises(RuntimeError, match="GROQ_API_KEY"):
         GroqVisionProvider(api_key="")
