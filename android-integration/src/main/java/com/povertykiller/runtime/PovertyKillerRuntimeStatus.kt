@@ -17,11 +17,13 @@ data class RuntimeStatusSnapshot(
     val timeframe: String = "",
     val robotRunning: Boolean = false,
     val aiMessage: String = "AI vision processor is not configured.",
-    val robotMessage: String = "Robot market-data runner is not configured."
+    val robotMessage: String = "Robot market-data runner is not configured.",
+    val lastVisionAtEpochMs: Long = 0L
 ) {
     val visionReady: Boolean
         get() = visionProcessorConfigured && captureActive && analysisAccepted &&
-            chartIdentityVerified && symbol == "EURUSD" && timeframe in SUPPORTED_MT5_TIMEFRAMES
+            chartIdentityVerified && symbol == "EURUSD" && timeframe in SUPPORTED_MT5_TIMEFRAMES &&
+            lastVisionAtEpochMs > 0L && System.currentTimeMillis() - lastVisionAtEpochMs <= MAX_VISION_AGE_MS
 
     val canStartAutomatic: Boolean
         get() = androidBridgeReady && visionReady &&
@@ -32,6 +34,7 @@ data class RuntimeStatusSnapshot(
         if (!visionProcessorConfigured) add("AI MT5 vision processor is not configured.")
         if (!captureActive) add("MT5 screen capture is not active.")
         if (!chartIdentityVerified) add("EUR/USD chart and timeframe have not been verified by AI.")
+        if (chartIdentityVerified && lastVisionAtEpochMs > 0L && System.currentTimeMillis() - lastVisionAtEpochMs > MAX_VISION_AGE_MS) add("Gemini observation is stale; a fresh chart analysis is required.")
         if (chartIdentityVerified && symbol != "EURUSD") add("Only EUR/USD is permitted.")
         if (chartIdentityVerified && timeframe !in SUPPORTED_MT5_TIMEFRAMES) add("The selected MT5 timeframe is not supported.")
         if (!robotRunnerConfigured) add("Robot market-data runner is not configured.")
@@ -39,6 +42,7 @@ data class RuntimeStatusSnapshot(
 }
 
 object PovertyKillerRuntimeStatus {
+    private const val MAX_VISION_AGE_MS = 45_000L
     @Volatile
     private var current = RuntimeStatusSnapshot()
 
@@ -63,7 +67,8 @@ object PovertyKillerRuntimeStatus {
             analysisAccepted = false,
             symbol = "",
             timeframe = "",
-            aiMessage = message
+            aiMessage = message,
+            lastVisionAtEpochMs = 0L
         )
     }
 
@@ -86,7 +91,8 @@ object PovertyKillerRuntimeStatus {
             analysisAccepted = accepted && identityMatches,
             symbol = if (identityMatches) "EURUSD" else "",
             timeframe = if (identityMatches) normalizedTimeframe else "",
-            aiMessage = if (accepted && identityMatches) message else "AI WAIT — $message"
+            aiMessage = if (accepted && identityMatches) message else "AI WAIT — $message",
+            lastVisionAtEpochMs = if (accepted && identityMatches) System.currentTimeMillis() else 0L
         )
     }
 
@@ -97,7 +103,8 @@ object PovertyKillerRuntimeStatus {
             analysisAccepted = false,
             symbol = "",
             timeframe = "",
-            aiMessage = message
+            aiMessage = message,
+            lastVisionAtEpochMs = 0L
         )
     }
 

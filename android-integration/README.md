@@ -77,3 +77,19 @@ and execution integration exists. The Android app, manifest, Activity and
 Application are present in this repository. GitHub Actions builds and tests
 produce the current debug APK artifact. Do not represent this AI connection
 phase as a completed or safe autonomous trading system.
+
+
+## Gemini agent session
+
+The Android Gemini vision adapter now sends each fresh EUR/USD chart frame with a
+bounded, in-memory text history of recent AI observations. Gemini chooses its
+own analysis focus and can request another supported timeframe or explain what
+it wants observed next. The capture service samples every 15 seconds. AI
+readiness expires when no accepted fresh observation arrives within 45 seconds.
+This is a repeated observe-reason-plan cycle, not a permanently running model.
+
+The current Android application does not yet have an independently verified
+DEMO account/market-data provider or a broker execution adapter. Therefore the
+Robot runner remains deliberately unconfigured and automatic order execution
+is blocked. Accessibility gestures are not treated as proof of an MT5 trade.
+Gemini analysis must never be presented as a completed order.

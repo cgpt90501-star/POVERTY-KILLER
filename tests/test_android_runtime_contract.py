@@ -1,8 +1,4 @@
-"""Regression checks for the independent Android AI/Robot boundary.
-
-The AI provider is deliberately unconfigured during the reset. Robot and
-screen-capture components must not report successful AI analysis by themselves.
-"""
+"""Regression checks for Gemini agent memory, capture freshness and execution separation."""
 from pathlib import Path
 
 
@@ -85,3 +81,32 @@ def test_gemini_key_is_encrypted_and_never_embedded_in_source():
     assert "x-goog-api-key" in processor
     assert "gemini-3.1-flash-lite" in processor
     assert "apiKey=" not in processor
+
+
+def test_gemini_is_stateful_and_can_plan_its_next_observation():
+    processor = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "sessionHistory" in processor
+    assert "MAX_MEMORY_NOTES" in processor
+    assert "SESSION MEMORY" in processor
+    assert "REQUEST_TIMEFRAME" in processor
+    assert "requested_timeframe" in processor
+    assert "not a fixed-indicator signal generator" in processor
+    assert "Analysis only; no order was sent." in processor
+
+
+def test_capture_loop_is_repeated_and_gemini_readiness_expires_if_frames_stop():
+    capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
+    status = source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
+    assert "SAMPLE_INTERVAL_MS = 15_000L" in capture
+    assert "handler?.postDelayed(this, SAMPLE_INTERVAL_MS)" in capture
+    assert "lastVisionAtEpochMs" in status
+    assert "MAX_VISION_AGE_MS" in status
+    assert "System.currentTimeMillis() - lastVisionAtEpochMs" in status
+
+
+def test_robot_remains_blocked_without_independent_demo_execution_provider():
+    app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
+    router = source("android-integration/src/main/java/com/povertykiller/runtime/RobotInstructionRouter.kt")
+    assert "robot = null" in app
+    assert "Independent DEMO account verification is required." in router
+    assert "MT5 outcome still requires independent confirmation." in router

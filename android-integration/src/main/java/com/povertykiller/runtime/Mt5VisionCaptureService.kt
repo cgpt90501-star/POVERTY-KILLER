@@ -33,7 +33,7 @@ import java.io.ByteArrayOutputStream
  * A fresh consent token is required for each new projection session.
  *
  * This service never writes screenshots to disk. It samples one frame every
- * 30 seconds and passes JPEG bytes directly to the app's AI host adapter.
+ * 15 seconds and passes JPEG bytes directly to the app's AI host adapter.
  */
 class Mt5VisionCaptureService : Service() {
     private var projection: MediaProjection? = null
@@ -131,7 +131,7 @@ class Mt5VisionCaptureService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 reader?.surface, null, handler
             ) ?: throw IllegalStateException("Virtual display could not be created")
-            PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen capture active; AI processor is not connected yet.")
+            PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen capture active; waiting for Gemini first fresh analysis.")
             com.povertykiller.app.MainActivity.dispatchFromRuntime()
             PovertyKillerRuntime.host?.onVisionUnavailable(
                 "Capture active. Waiting for a fresh visible MT5 EUR/USD M15 chart."
@@ -220,7 +220,7 @@ class Mt5VisionCaptureService : Service() {
             .setContentTitle("POVERTY KILLER  •  MT5 SESSION")
             .setContentText("Screen capture is active · AI status is shown in the app.")
             .setStyle(Notification.BigTextStyle().bigText(
-                "Your MT5 screen-reading session is active in the background. The AI brain is not connected yet; autonomous trading is not active."
+                "Your MT5 screen-reading session is active. Gemini analyses fresh observations; Robot execution remains unavailable until DEMO execution is verified."
             ))
             .setContentIntent(openApp)
             .setCategory(Notification.CATEGORY_SERVICE)
@@ -282,7 +282,7 @@ class Mt5VisionCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "projection_result_data"
         private const val CHANNEL_ID = "pk_ai_vision"
         private const val NOTIFICATION_ID = 4101
-        private const val SAMPLE_INTERVAL_MS = 30_000L
+        private const val SAMPLE_INTERVAL_MS = 15_000L
         private const val MAX_CAPTURE_WIDTH = 1280
         private const val MAX_CAPTURE_HEIGHT = 720
         private const val INITIAL_SAMPLE_DELAY_MS = 2_000L
