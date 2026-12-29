@@ -24,7 +24,6 @@ import com.povertykiller.app.MainActivity
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * User-started MT5 display sampler.
@@ -42,7 +41,6 @@ class Mt5VisionCaptureService : Service() {
     private var reader: ImageReader? = null
     private var worker: HandlerThread? = null
     private var handler: Handler? = null
-    private val capturePending = AtomicBoolean(false)
     private var width = 0
     private var height = 0
     private var density = 0
@@ -50,18 +48,22 @@ class Mt5VisionCaptureService : Service() {
     private val sampleRunnable = object : Runnable {
         override fun run() {
             if (projection == null) return
-            if (!capturePending.compareAndSet(false, true)) {
-                handler?.postDelayed(this, SAMPLE_INTERVAL_MS)
-                return
-            }
-            handler?.postDelayed({
-                if (capturePending.compareAndSet(true, false)) {
+            try {
+                val image = reader?.acquireLatestImage()
+                if (image == null) {
                     PovertyKillerRuntime.host?.onVisionUnavailable(
-                        "No fresh display frame arrived; AI must WAIT."
+                        "Android screen capture is active, but ImageReader has no fresh frame. AI must WAIT."
                     )
+                } else {
+                    consumeImage(image)
                 }
-            }, FRAME_TIMEOUT_MS)
-            handler?.postDelayed(this, SAMPLE_INTERVAL_MS)
+            } catch (error: Exception) {
+                PovertyKillerRuntime.host?.onVisionUnavailable(
+                    "Could not acquire the latest MT5 display frame (" + error.javaClass.simpleName + "). AI must WAIT."
+                )
+            } finally {
+                if (projection != null) handler?.postDelayed(this, SAMPLE_INTERVAL_MS)
+            }
         }
     }
 
@@ -121,8 +123,7 @@ class Mt5VisionCaptureService : Service() {
             width = (metrics.widthPixels * scale).toInt().coerceAtLeast(1)
             height = (metrics.heightPixels * scale).toInt().coerceAtLeast(1)
             density = metrics.densityDpi
-            reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-            reader?.setOnImageAvailableListener({ source -> consumeRequestedFrame(source) }, handler)
+            reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
             projection?.registerCallback(projectionCallback, handler)
             virtualDisplay = projection?.createVirtualDisplay(
                 "POVERTY-KILLER-MT5-Vision",
@@ -146,16 +147,11 @@ class Mt5VisionCaptureService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun consumeRequestedFrame(source: ImageReader) {
-        if (!capturePending.compareAndSet(true, false)) return
-        var image: Image? = null
+    private fun consumeImage(capturedImage: Image) {
+        var image: Image? = capturedImage
         var bitmap: Bitmap? = null
         var cropped: Bitmap? = null
         try {
-            image = source.acquireLatestImage() ?: run {
-                PovertyKillerRuntime.host?.onVisionUnavailable("No display image available; AI must WAIT.")
-                return
-            }
             val plane = image.planes[0]
             val pixelStride = plane.pixelStride
             val rowStride = plane.rowStride
@@ -172,8 +168,8 @@ class Mt5VisionCaptureService : Service() {
             if (bytes.isEmpty() || bytes.size > MAX_FRAME_BYTES) {
                 throw IllegalStateException("Captured frame is empty or exceeds the size limit")
             }
-            // No file is created. The host must crop/validate EURUSD chart,
-            // upload to the protected AI backend, and clear its byte buffer.
+            // No file is created. The host sends the in-memory frame to Gemini
+            // and clears its byte buffer after synchronous analysis.
             val host = PovertyKillerRuntime.host
             if (host == null) {
                 bytes.fill(0)
@@ -248,7 +244,6 @@ class Mt5VisionCaptureService : Service() {
         // The floating control is an independent user preference; stopping
         // screen capture must not remove the user's AssistiveTouch bubble.
         handler?.removeCallbacksAndMessages(null)
-        capturePending.set(false)
         virtualDisplay?.release()
         virtualDisplay = null
         reader?.setOnImageAvailableListener(null, null)
