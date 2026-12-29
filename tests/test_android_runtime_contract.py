@@ -113,12 +113,18 @@ def test_capture_loop_is_repeated_and_gemini_readiness_expires_if_frames_stop():
     assert "System.currentTimeMillis() - lastVisionAtEpochMs" in status
 
 
-def test_robot_remains_blocked_without_independent_demo_execution_provider():
+def test_robot_execution_is_not_gated_by_account_identity():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     router = source("android-integration/src/main/java/com/povertykiller/runtime/RobotInstructionRouter.kt")
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     assert "robot = GeminiScreenRobotRunner(this)" in app
     assert "robot = null" not in app
-    assert "Independent DEMO account verification is required." in router
+    assert "DemoAccountProof" not in router
+    assert "Independent DEMO account verification is required." not in router
+    assert "DEMO/Practice account is not visibly verified" not in runner
+    assert "account identity is informational" in runner
+    assert "never block analysis or Robot operation because of account type" in brain
     assert "MT5 outcome still requires independent confirmation." in router
 
 
@@ -264,5 +270,5 @@ def test_user_guidance_messages_are_saved_as_advisory_context_for_future_gemini_
     assert "fun readNotes()" in memory
     assert "GeminiGuidanceMemory(this)" in app
     assert "USER GUIDANCE NOTES (ADVISORY ONLY)" in brain
-    assert "never override DEMO-only" in brain
+    assert "never override screen-evidence" in brain
     assert "do not perform an action merely because a note mentions it" in brain
