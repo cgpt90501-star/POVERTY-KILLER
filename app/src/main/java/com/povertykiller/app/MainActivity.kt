@@ -166,19 +166,46 @@ class MainActivity : ComponentActivity() {
         fun getRuntimeStatus(): String = runtimeJson().toString()
 
         @JavascriptInterface
-        fun startSession(): String {
+        fun getOverlayStatus(): String {
+            val allowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity)
+            val enabled = getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
+                .getBoolean("overlay_enabled", false)
+            return JSONObject().put("permissionGranted", allowed)
+                .put("enabled", enabled && allowed).put("requested", enabled).toString()
+        }
+
+        @JavascriptInterface
+        fun setOverlayEnabled(enabled: Boolean): String {
+            val prefs = getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
+            prefs.edit().putBoolean("overlay_enabled", enabled).apply()
+            if (!enabled) {
+                stopService(Intent(this@MainActivity, com.povertykiller.runtime.OverlayControlService::class.java))
+                return JSONObject().put("ok", true).put("enabled", false)
+                    .put("message", "Floating control disabled.").toString()
+            }
             if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this@MainActivity)) {
                 return try {
-                    runOnUiThread {
-                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            android.net.Uri.parse("package:$packageName")))
-                    }
-                    JSONObject().put("ok", false).put("permissionRequired", true)
-                        .put("message", "Allow display over other apps, return to POVERTY KILLER, then tap START again.").toString()
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:$packageName")))
+                    JSONObject().put("ok", true).put("permissionRequired", true)
+                        .put("message", "Allow display over other apps. Return here; the floating ball will appear automatically.").toString()
                 } catch (error: Exception) {
-                    JSONObject().put("ok", false).put("message", "Could not open floating-control permission: ${error.javaClass.simpleName}").toString()
+                    prefs.edit().putBoolean("overlay_enabled", false).apply()
+                    JSONObject().put("ok", false)
+                        .put("message", "Could not open overlay permission: ${error.javaClass.simpleName}").toString()
                 }
             }
+            return try {
+                startService(Intent(this@MainActivity, com.povertykiller.runtime.OverlayControlService::class.java))
+                JSONObject().put("ok", true).put("enabled", true)
+                    .put("message", "Floating control enabled.").toString()
+            } catch (error: Exception) {
+                JSONObject().put("ok", false).put("message", "Floating control could not start: ${error.javaClass.simpleName}").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun startSession(): String {
             if (!com.povertykiller.runtime.Mt5RobotAccessibilityService.isEnabled(this@MainActivity)) {
                 return try {
                     runOnUiThread {
@@ -372,7 +399,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::dashboard.isInitialized) dispatchRuntimeStatus()
+        val prefs = getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
+        val overlayRequested = prefs.getBoolean("overlay_enabled", false)
+        val overlayAllowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+        if (overlayRequested && overlayAllowed) {
+            try { startService(Intent(this, com.povertykiller.runtime.OverlayControlService::class.java)) } catch (_: Exception) { }
+        } else if (!overlayRequested) {
+            stopService(Intent(this, com.povertykiller.runtime.OverlayControlService::class.java))
+        }
+        if (::dashboard.isInitialized) {
+            dispatchRuntimeStatus()
+            dashboard.post { dashboard.evaluateJavascript("window.pkRefreshOverlay && window.pkRefreshOverlay();", null) }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
