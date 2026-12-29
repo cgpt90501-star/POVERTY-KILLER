@@ -36,7 +36,12 @@
 
         <service
             android:name="com.povertykiller.runtime.OverlayControlService"
-            android:exported="false" />
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled movable floating control for the MT5 companion app." />
+        </service>
 
         <service
             android:name="com.povertykiller.runtime.Mt5VisionCaptureService"
