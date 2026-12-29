@@ -25,7 +25,9 @@ data class VisionFrameResult(
     val actionReason: String = "",
     val visibleOrderState: String = "UNKNOWN",
     val mt5ScreenVerified: Boolean = false,
-    val nextOptions: String = ""
+    val nextOptions: String = "",
+    /** Gemini-selected delay before the next requested screen observation. */
+    val nextCaptureDelayMs: Long = 5_000L
 )
 
 fun interface VisionFrameProcessor {
@@ -100,6 +102,10 @@ class ConnectedPovertyKillerRuntimeHost(
                 try {
                     val result = processor.processFrame(jpeg, capturedAtEpochMs)
                     (robotRunner as? VisionResultConsumer)?.onVisionResult(result)
+                    // Gemini response is the control signal: execute its validated next
+                    // Robot instruction now, then let Gemini choose the next observation time.
+                    robotRunner?.runCycle()
+                    Mt5VisionCaptureService.requestNextCapture(result.nextCaptureDelayMs)
                     PovertyKillerRuntimeStatus.setVisionResult(
                         verified = result.chartIdentityVerified,
                         screenVerified = result.mt5ScreenVerified,
@@ -119,6 +125,7 @@ class ConnectedPovertyKillerRuntimeHost(
                     PovertyKillerRuntimeStatus.clearVision(message)
                     (robotRunner as? VisionResultConsumer)?.onVisionUnavailable(message)
                     events.onAiStatus(false, message)
+                    Mt5VisionCaptureService.requestNextCapture(3_000L)
                 } finally {
                     jpeg.fill(0)
                     visionBusy.set(false)
