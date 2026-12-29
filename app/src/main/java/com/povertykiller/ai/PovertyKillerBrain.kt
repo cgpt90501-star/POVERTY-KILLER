@@ -88,46 +88,48 @@ class PovertyKillerBrain(
         }
     }
 
-    private fun parseDecision(raw: String): TradingBrainResult? = try {
-        val start = raw.indexOf('{')
-        val end = raw.lastIndexOf('}')
-        if (start < 0 || end <= start) return null
-        val json = JSONObject(raw.substring(start, end + 1))
-        val decision = TradingDecision.valueOf(json.getString("decision").uppercase(Locale.ROOT))
-        val confidence = json.getDouble("confidence")
-        if (!confidence.isFinite() || confidence !in 0.0..1.0) return null
-        val rationale = json.getString("rationale").take(MAX_TEXT_CHARS)
-        val invalidation = json.getString("invalidation").take(MAX_TEXT_CHARS)
+    private fun parseDecision(raw: String): TradingBrainResult? {
+        return try {
+            val start = raw.indexOf('{')
+            val end = raw.lastIndexOf('}')
+            if (start < 0 || end <= start) return null
+            val json = JSONObject(raw.substring(start, end + 1))
+            val decision = TradingDecision.valueOf(json.getString("decision").uppercase(Locale.ROOT))
+            val confidence = json.getDouble("confidence")
+            if (!confidence.isFinite() || confidence !in 0.0..1.0) return null
+            val rationale = json.getString("rationale").take(MAX_TEXT_CHARS)
+            val invalidation = json.getString("invalidation").take(MAX_TEXT_CHARS)
 
-        fun optionalPositive(name: String): Double? {
-            if (json.isNull(name)) return null
-            val value = json.getDouble(name)
-            return value.takeIf { it.isFinite() && it > 0.0 }
+            fun optionalPositive(name: String): Double? {
+                if (json.isNull(name)) return null
+                val value = json.getDouble(name)
+                return value.takeIf { it.isFinite() && it > 0.0 }
+            }
+
+            val entry = optionalPositive("entry_price")
+            val stop = optionalPositive("stop_loss")
+            val target = optionalPositive("take_profit")
+            val lot = optionalPositive("suggested_lot")
+
+            // A directional answer without protective prices is reduced to WAIT.
+            if (decision != TradingDecision.WAIT && (entry == null || stop == null || target == null)) {
+                return waitResult("AI trade proposal is missing protective prices.")
+            }
+
+            TradingBrainResult(
+                decision = decision,
+                confidence = confidence,
+                rationale = rationale,
+                invalidation = invalidation,
+                entryPrice = entry,
+                stopLoss = stop,
+                takeProfit = target,
+                suggestedLot = lot,
+                providerReady = true
+            )
+        } catch (_: Exception) {
+            null
         }
-
-        val entry = optionalPositive("entry_price")
-        val stop = optionalPositive("stop_loss")
-        val target = optionalPositive("take_profit")
-        val lot = optionalPositive("suggested_lot")
-
-        // A directional answer without protective prices is reduced to WAIT.
-        if (decision != TradingDecision.WAIT && (entry == null || stop == null || target == null)) {
-            return waitResult("AI trade proposal is missing protective prices.")
-        }
-
-        TradingBrainResult(
-            decision = decision,
-            confidence = confidence,
-            rationale = rationale,
-            invalidation = invalidation,
-            entryPrice = entry,
-            stopLoss = stop,
-            takeProfit = target,
-            suggestedLot = lot,
-            providerReady = true
-        )
-    } catch (_: Exception) {
-        null
     }
 
     private fun waitResult(reason: String) = TradingBrainResult(
