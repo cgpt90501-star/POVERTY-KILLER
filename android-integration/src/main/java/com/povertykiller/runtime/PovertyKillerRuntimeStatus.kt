@@ -19,7 +19,7 @@ data class RuntimeStatusSnapshot(
 ) {
     val visionReady: Boolean
         get() = visionProcessorConfigured && captureActive && analysisAccepted &&
-            chartIdentityVerified && symbol == "EURUSD" && timeframe == "M15"
+            chartIdentityVerified && symbol == "EURUSD" && timeframe in SUPPORTED_TIMEFRAMES
 
     val canStartAutomatic: Boolean
         get() = androidBridgeReady && visionReady &&
@@ -29,14 +29,15 @@ data class RuntimeStatusSnapshot(
         if (!androidBridgeReady) add("Android bridge is unavailable.")
         if (!visionProcessorConfigured) add("AI MT5 vision processor is not configured.")
         if (!captureActive) add("MT5 screen capture is not active.")
-        if (!chartIdentityVerified) add("EUR/USD M15 chart has not been verified by AI.")
+        if (!chartIdentityVerified) add("EUR/USD chart and timeframe have not been verified by AI.")
         if (chartIdentityVerified && symbol != "EURUSD") add("Only EUR/USD is permitted.")
-        if (chartIdentityVerified && timeframe != "M15") add("Only M15 is permitted.")
+        if (chartIdentityVerified && timeframe !in SUPPORTED_TIMEFRAMES) add("The selected MT5 timeframe is not supported.")
         if (!robotRunnerConfigured) add("Robot market-data runner is not configured.")
     }
 }
 
 object PovertyKillerRuntimeStatus {
+    private val SUPPORTED_TIMEFRAMES = setOf("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")
     @Volatile
     private var current = RuntimeStatusSnapshot()
 
@@ -57,9 +58,10 @@ object PovertyKillerRuntimeStatus {
     fun setCaptureActive(active: Boolean, message: String) {
         current = current.copy(
             captureActive = active,
-            chartIdentityVerified = if (active) current.chartIdentityVerified else false,
-            symbol = if (active) current.symbol else "",
-            timeframe = if (active) current.timeframe else "",
+            chartIdentityVerified = false,
+            analysisAccepted = false,
+            symbol = "",
+            timeframe = "",
             aiMessage = message
         )
     }
@@ -74,13 +76,14 @@ object PovertyKillerRuntimeStatus {
     ) {
         val normalizedSymbol = symbol.trim().uppercase().replace("/", "")
         val normalizedTimeframe = timeframe.trim().uppercase()
+        val normalizedInstrument = normalizedSymbol.removeSuffix("M")
         val identityMatches = verified &&
-            normalizedSymbol == "EURUSD" &&
-            normalizedTimeframe == "M15"
+            normalizedInstrument == "EURUSD" &&
+            normalizedTimeframe in SUPPORTED_TIMEFRAMES
         current = current.copy(
             chartIdentityVerified = identityMatches,
             analysisAccepted = accepted && identityMatches,
-            symbol = if (identityMatches) normalizedSymbol else "",
+            symbol = if (identityMatches) "EURUSD" else "",
             timeframe = if (identityMatches) normalizedTimeframe else "",
             aiMessage = if (accepted && identityMatches) message else "AI WAIT — $message"
         )
