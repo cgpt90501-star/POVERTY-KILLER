@@ -27,6 +27,7 @@ def test_automatic_readiness_requires_verified_eurusd_m15_and_both_providers():
     assert 'timeframe == "M15"' in status
     assert "robotRunnerConfigured" in status
     assert "visionReady" in status
+    assert "analysisAccepted" in status
 
 
 def test_robot_interface_never_accepts_vision_frames():
@@ -61,6 +62,7 @@ def test_floating_controls_have_independent_start_and_stop_and_truthful_status()
     assert 'menuButton("STOP"' in overlay
     assert "startButton" in overlay and "stopButton" in overlay
     assert "state.visionReady" in overlay
+    assert "state.analysisAccepted" in source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
     assert "state.robotRunning" in overlay
     assert "AI NOT READY" in overlay
     assert "ROBOT STOPPED" in overlay
