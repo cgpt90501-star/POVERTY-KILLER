@@ -4,15 +4,10 @@ import android.content.Context
 import java.util.LinkedHashSet
 
 /**
- * Fail-closed bridge between a future AI instruction adapter and Android's
- * MT5 accessibility hands. This class does not make trading decisions.
- *
- * DEMO identity must be supplied by an independent Android-side verifier;
- * the AI instruction itself cannot assert that the account is DEMO.
+ * Validates Gemini's short-lived visible-screen instructions before forwarding
+ * them to Android Accessibility. Account identity is not an execution gate;
+ * the only app-identity gate is the active MetaTrader 5 window.
  */
-fun interface DemoAccountProof {
-    fun isVerifiedDemoAccount(): Boolean
-}
 
 enum class RobotActionType { WAIT, TAP, SWIPE, TYPE_TEXT }
 
@@ -47,7 +42,6 @@ data class RobotInstructionResult(
  */
 class RobotInstructionRouter(
     context: Context,
-    private val demoProof: DemoAccountProof,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     private val appContext = context.applicationContext
@@ -82,9 +76,6 @@ class RobotInstructionRouter(
         )
         if (Mt5RobotAccessibilityService.activePackage() != MT5_PACKAGE) {
             return reject(instruction, "MT5 is not the active target window.")
-        }
-        if (!demoProof.isVerifiedDemoAccount()) {
-            return reject(instruction, "Independent DEMO account verification is required.")
         }
         if (seenIds.contains(instruction.id)) {
             return RobotInstructionResult(
