@@ -96,8 +96,7 @@ class OverlayControlService : Service() {
         try { wm?.addView(root, params); panel = root } catch (_: Exception) { stopSelf() }
     }
 
-    private fun button(label: String, fill: Int, ink: Int, action: () -> Unit,
-                       params: LinearLayout.LayoutParams? = null): Button {
+    private fun button(label: String, fill: Int, ink: Int, action: () -> Unit): Button {
         val b = Button(this).apply {
             text = label; textSize = 10f; isAllCaps = false
             typeface = Typeface.create("sans-serif", Typeface.BOLD); setTextColor(ink)
@@ -105,7 +104,6 @@ class OverlayControlService : Service() {
             stateListAnimator = null; setPadding(dp(4), 0, dp(4), 0)
             setOnClickListener { action() }
         }
-        if (params != null) b.layoutParams = params
         return b
     }
 
