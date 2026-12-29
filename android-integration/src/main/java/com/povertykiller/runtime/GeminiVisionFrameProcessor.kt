@@ -44,6 +44,8 @@ class GeminiVisionFrameProcessor(
         frameNumber += 1
         GeminiRobotActivityLog.record("OUT", "FRAME → GEMINI", "Sending fresh MT5 screen frame #$frameNumber (${jpeg.size} bytes, captured ${capturedAtEpochMs}). Image stays in memory; no screenshot is saved by the monitor.")
         val prior = sessionHistory.joinToString("\n") { "- $it" }.ifBlank { "No previous observations in this session." }
+        val foregroundPackage = Mt5RobotAccessibilityService.activePackage()
+        val trustedMt5Foreground = foregroundPackage == RobotInstructionRouter.MT5_PACKAGE
         val prompt = """
             You are GEMINI, the independent trading brain of POVERTY KILLER.
             You operate the visible MetaTrader 5 Android application like a careful human trader:
@@ -52,6 +54,16 @@ class GeminiVisionFrameProcessor(
             You are not a fixed-indicator signal generator. Make your own reasoned assessment
             from visible evidence. Choose what matters and direct the Robot's next single UI action.
             Use prior session notes as context, not as current market facts.
+
+            TRUSTED ANDROID SCREEN CONTEXT:
+            - Android Accessibility currently reports foreground package: $foregroundPackage
+            - The approved MetaTrader 5 Android package is ${RobotInstructionRouter.MT5_PACKAGE}.
+            - This package identity comes from Android Accessibility, not visual guessing.
+            - If the foreground package matches the approved MT5 package, the MT5 application is
+              foreground even when a floating control or activity overlay is visible. Do not call
+              that screen ChatGPT, Downloads, or another app merely because an overlay contains text.
+            - Still inspect the image to decide whether the actual chart and its details are readable.
+            - If the package does not match, do not claim MT5 is foreground and do not direct Robot actions.
 
             EVIDENCE RULES:
             - DEMO ONLY: direct the Robot only when the visible MT5 account clearly says DEMO or Practice.
@@ -76,6 +88,9 @@ class GeminiVisionFrameProcessor(
               order-menu or navigation screens set decision=WAIT and explain the inspection task.
             - Read only visible information. Never invent balance, equity, margin, prices, candles,
               indicators or history.
+            - Read balance, equity, free margin and other account figures directly from the current
+              MT5 chart screen whenever they are visible there. Do not navigate away from the chart
+              just to re-read figures already visible. A balance figure alone does not prove DEMO.
             - If covered, stale, unreadable or ambiguous, choose WAIT and explain why.
             - Never assume M15 or any other fixed timeframe. You choose the timeframe from the visible chart and market context.
             - You may work with every standard MT5 timeframe: M1,M2,M3,M4,M5,M6,M10,M12,M15,M20,M30,H1,H2,H3,H4,H6,H8,H12,D1,W1,MN1.
@@ -121,7 +136,12 @@ class GeminiVisionFrameProcessor(
             GeminiRobotActivityLog.record("IN", "GEMINI ERROR", (error.message ?: error.javaClass.simpleName).take(260))
             throw error
         }
-        val mt5ScreenVisible = parsed.optBoolean("mt5_screen_visible", false)
+        // Android Accessibility is the authoritative app-identity signal. Gemini can
+        // misread text-heavy overlays as another app, so its visual label must not
+        // override a verified MT5 foreground package. Chart readability remains
+        // separately determined from the screenshot below.
+        val modelMt5ScreenVisible = parsed.optBoolean("mt5_screen_visible", false)
+        val mt5ScreenVisible = trustedMt5Foreground
         val visible = parsed.optBoolean("chart_visible", false)
         val symbol = parsed.optString("symbol", "")
         val nextOptions = parsed.optString("next_options", "").take(220)
@@ -159,7 +179,7 @@ class GeminiVisionFrameProcessor(
         val orderStateOk = orderState in setOf("OPEN", "PENDING", "CLOSED", "REJECTED", "NONE", "UNKNOWN")
         val accepted = mt5ScreenVisible && timeframeOk && decisionOk && confidenceOk && nextOk && requestTimeframeOk &&
             accountModeOk && actionOk && orderStateOk
-        GeminiRobotActivityLog.record("IN", "GEMINI DECISION", "screen=$mt5ScreenVisible · symbol=${symbol.ifBlank { "—" }} · timeframe=${timeframe.ifBlank { "—" }} · decision=$decision · confidence=${if (confidence.isFinite()) "${(confidence * 100).toInt()}%" else "unknown"} · account=$accountMode · action=$robotAction · accepted=$accepted · ${rationale.take(130)}")
+        GeminiRobotActivityLog.record("IN", "GEMINI DECISION", "screen=$mt5ScreenVisible (Gemini visual label=$modelMt5ScreenVisible, Android package=$foregroundPackage) · symbol=${symbol.ifBlank { "—" }} · timeframe=${timeframe.ifBlank { "—" }} · decision=$decision · confidence=${if (confidence.isFinite()) "${(confidence * 100).toInt()}%" else "unknown"} · account=$accountMode · action=$robotAction · accepted=$accepted · ${rationale.take(130)}")
         val message = if (accepted) {
             buildString {
                 append(if (identityOk) "Gemini $decision · ${(confidence * 100).toInt()}% · $timeframe" else "Gemini screen inspection · WAIT")
