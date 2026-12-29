@@ -432,7 +432,7 @@ class OverlayControlService : Service() {
         }
         val scroll = ScrollView(this).apply { addView(guidanceTranscript, android.view.ViewGroup.LayoutParams(-1, -2)) }
         guidanceInput = EditText(this).apply {
-            hint = "Type a reminder or suggestion for Gemini..."
+            this.hint = "Type a reminder or suggestion for Gemini..."
             textSize = 13f
             setTextColor(0xFFFFF4D9.toInt())
             setHintTextColor(0xFF9B927F.toInt())
