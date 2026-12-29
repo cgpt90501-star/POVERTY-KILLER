@@ -2,26 +2,49 @@ package com.povertykiller.runtime
 
 import android.app.Service
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.TextView
+import kotlin.math.max
+import kotlin.math.min
 
-/** Premium compact floating dock for use above MetaTrader 5. */
+/**
+ * AssistiveTouch-style floating control.
+ * Only the compact bubble remains on screen; the popup is touchable only in its
+ * own bounds and dismisses on outside taps so MT5 remains usable.
+ */
 class OverlayControlService : Service() {
     private var wm: WindowManager? = null
-    private var panel: View? = null
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun bg(fill: Int, stroke: Int = 0xFFE0B65F.toInt(), radius: Int = 13) =
+    private var bubble: TextView? = null
+    private var bubbleParams: WindowManager.LayoutParams? = null
+    private var popup: PopupWindow? = null
+    private var sessionButton: TextView? = null
+    private var voiceButton: TextView? = null
+    private var statusText: TextView? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private val refresh = object : Runnable {
+        override fun run() {
+            updateMenuState()
+            if (popup?.isShowing == true) handler.postDelayed(this, 900)
+        }
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun rounded(fill: Int, stroke: Int = GOLD, radius: Int = 16) =
         GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(fill, 0xFF090B0E.toInt())).apply {
             cornerRadius = dp(radius).toFloat()
             setStroke(dp(1), stroke)
@@ -29,103 +52,224 @@ class OverlayControlService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) { stopSelf(); return }
-        showDock()
-    }
-
-    private fun showDock() {
-        if (panel != null) return
-        wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(13), dp(12), dp(13), dp(12))
-            background = bg(0xFF241A0D.toInt(), 0xFFE6BE6C.toInt(), 19)
-            elevation = dp(12).toFloat()
-        }
-        val head = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), 0, dp(2), dp(8))
-        }
-        head.addView(TextView(this).apply {
-            text = "◆"; textSize = 22f; setTextColor(0xFFF4D48D.toInt())
-            setPadding(0, 0, dp(8), 0)
-        })
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(TextView(this).apply {
-            text = "POVERTY KILLER"; textSize = 13f; setTextColor(0xFFFFE7B5.toInt())
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD); letterSpacing = .06f
-        })
-        brand.addView(TextView(this).apply {
-            text = "MT5 CONTROL DOCK  •  DEMO"; textSize = 8f
-            setTextColor(0xFFB99A62.toInt()); letterSpacing = .07f
-        })
-        head.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        head.addView(TextView(this).apply { text = "⠿"; textSize = 21f; setTextColor(0xFFC7A66C.toInt()) })
-        root.addView(head)
-        root.addView(View(this).apply { setBackgroundColor(0x665F4828) }, LinearLayout.LayoutParams(-1, dp(1)))
-        root.addView(TextView(this).apply {
-            text = "●  READY  ·  AI BRAIN NOT CONNECTED"; textSize = 9f
-            setTextColor(0xFFE0C58D.toInt()); letterSpacing = .025f
-            setPadding(dp(3), dp(9), dp(3), dp(10))
-        })
-        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        controls.addView(button("START", 0xFF62491F.toInt(), 0xFFFFE3A7.toInt()) {
-            startActivity(Intent(this@OverlayControlService, com.povertykiller.app.MainActivity::class.java).apply {
-                action = com.povertykiller.app.MainActivity.ACTION_START_FROM_OVERLAY
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            })
-        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
-        controls.addView(button("STOP", 0xFF381A1A.toInt(), 0xFFFFC0B8.toInt()) {
-            stopService(Intent(this@OverlayControlService, Mt5VisionCaptureService::class.java))
-            stopService(Intent(this@OverlayControlService, RobotBackgroundService::class.java))
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
             stopSelf()
-        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(5) })
-        root.addView(controls)
-        root.addView(button("◉   VOICE TALK", 0xFF272117.toInt(), 0xFFF4D694.toInt()) {
-            startActivity(Intent(this@OverlayControlService, VoiceConversationActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(8) })
-        head.setOnTouchListener(DragTouch())
-        val overlayType = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            return
+        }
+        wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        showBubble()
+    }
+
+    private fun showBubble() {
+        if (bubble != null) return
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val metrics = resources.displayMetrics
+        val savedX = prefs.getInt("overlay_x", -1)
+        val savedY = prefs.getInt("overlay_y", dp(170))
+        val initialX = if (savedX >= 0) savedX else (metrics.widthPixels - dp(70)).coerceAtLeast(dp(8))
+        val chip = TextView(this).apply {
+            text = "PK"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFE7B5.toInt())
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                colors = intArrayOf(0xFF3A2A12.toInt(), 0xFF11100D.toInt())
+                setStroke(dp(2), GOLD)
+            }
+            elevation = dp(10).toFloat()
+            contentDescription = "Poverty Killer floating controls"
+        }
+        val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
-        val params = WindowManager.LayoutParams(dp(252), -2, overlayType,
+        val params = WindowManager.LayoutParams(
+            dp(58), dp(58), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(150)
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = initialX.coerceIn(0, (metrics.widthPixels - dp(58)).coerceAtLeast(0))
+            y = savedY.coerceIn(dp(24), (metrics.heightPixels - dp(70)).coerceAtLeast(dp(24)))
         }
-        try { wm?.addView(root, params); panel = root } catch (_: Exception) { stopSelf() }
+        chip.setOnTouchListener(BubbleTouch())
+        try {
+            wm?.addView(chip, params)
+            bubble = chip
+            bubbleParams = params
+        } catch (_: Exception) {
+            stopSelf()
+        }
     }
 
-    private fun button(label: String, fill: Int, ink: Int, action: () -> Unit): Button {
-        val b = Button(this).apply {
-            text = label; textSize = 10f; isAllCaps = false
-            typeface = Typeface.create("sans-serif", Typeface.BOLD); setTextColor(ink)
-            background = bg(fill, 0xFFB68A43.toInt(), 11)
-            stateListAnimator = null; setPadding(dp(4), 0, dp(4), 0)
-            setOnClickListener { action() }
-        }
-        return b
-    }
-
-    private inner class DragTouch : View.OnTouchListener {
-        private var sx = 0; private var sy = 0; private var tx = 0f; private var ty = 0f
-        override fun onTouch(v: View, e: MotionEvent): Boolean {
-            val p = panel?.layoutParams as? WindowManager.LayoutParams ?: return false
-            when (e.action) {
-                MotionEvent.ACTION_DOWN -> { sx=p.x; sy=p.y; tx=e.rawX; ty=e.rawY; return true }
-                MotionEvent.ACTION_MOVE -> {
-                    p.x=sx-(e.rawX-tx).toInt(); p.y=sy+(e.rawY-ty).toInt()
-                    wm?.updateViewLayout(panel,p); return true
+    private inner class BubbleTouch : View.OnTouchListener {
+        private var downRawX = 0f
+        private var downRawY = 0f
+        private var startX = 0
+        private var startY = 0
+        private var moved = false
+        private val slop by lazy { ViewConfiguration.get(this@OverlayControlService).scaledTouchSlop }
+        override fun onTouch(view: View, event: MotionEvent): Boolean {
+            val params = bubbleParams ?: return false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    startX = params.x
+                    startY = params.y
+                    moved = false
+                    return true
                 }
-                MotionEvent.ACTION_UP -> return true
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - downRawX).toInt()
+                    val dy = (event.rawY - downRawY).toInt()
+                    if (!moved && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) moved = true
+                    if (moved) {
+                        val maxX = (resources.displayMetrics.widthPixels - dp(58)).coerceAtLeast(0)
+                        val maxY = (resources.displayMetrics.heightPixels - dp(58)).coerceAtLeast(0)
+                        params.x = (startX + dx).coerceIn(0, maxX)
+                        params.y = (startY + dy).coerceIn(dp(24), maxY)
+                        try { wm?.updateViewLayout(bubble, params) } catch (_: Exception) { }
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (moved) {
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putInt("overlay_x", params.x).putInt("overlay_y", params.y).apply()
+                    } else toggleMenu()
+                    return true
+                }
+                MotionEvent.ACTION_CANCEL -> return true
             }
             return false
         }
     }
-    override fun onDestroy() {
-        try { panel?.let { wm?.removeView(it) } } catch (_: Exception) {}
-        panel=null; wm=null; super.onDestroy()
+
+    private fun toggleMenu() {
+        if (popup?.isShowing == true) {
+            popup?.dismiss()
+            return
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), dp(12), dp(13), dp(12))
+            background = rounded(0xFF17130C.toInt(), GOLD, 19)
+            elevation = dp(16).toFloat()
+        }
+        val title = TextView(this).apply {
+            text = "POVERTY KILLER"
+            textSize = 13f
+            letterSpacing = .07f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(0xFFFFE7B5.toInt())
+        }
+        val subtitle = TextView(this).apply {
+            text = "MT5 CONTROL  •  DEMO"
+            textSize = 8f
+            letterSpacing = .13f
+            setTextColor(0xFFC3A56A.toInt())
+            setPadding(0, dp(3), 0, dp(8))
+        }
+        statusText = TextView(this).apply {
+            textSize = 9f
+            setTextColor(0xFFD8C49B.toInt())
+            setPadding(0, 0, 0, dp(9))
+        }
+        sessionButton = menuButton("START", 0xFF493515.toInt(), 0xFFFFE7B5.toInt()) {
+            val active = PovertyKillerRuntimeStatus.snapshot().captureActive
+            popup?.dismiss()
+            if (active) stopSession() else openAppForStart()
+        }
+        voiceButton = menuButton("VOICE TALK", 0xFF252017.toInt(), 0xFFF4D694.toInt()) {
+            popup?.dismiss()
+            if (VoiceConversationActivity.isActive) VoiceConversationActivity.stopActive()
+            else startActivity(Intent(this@OverlayControlService, VoiceConversationActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        root.addView(title)
+        root.addView(subtitle)
+        root.addView(statusText)
+        root.addView(sessionButton, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
+        root.addView(voiceButton, LinearLayout.LayoutParams(-1, dp(41)))
+        val window = PopupWindow(root, dp(226), WindowManager.LayoutParams.WRAP_CONTENT, false).apply {
+            setBackgroundDrawable(rounded(0xFF17130C.toInt(), GOLD, 19))
+            isOutsideTouchable = true
+            isFocusable = false
+            isTouchable = true
+            setClippingEnabled(true)
+            if (Build.VERSION.SDK_INT >= 23) {
+                setWindowLayoutType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            }
+            setOnDismissListener {
+                handler.removeCallbacks(refresh)
+                popup = null
+                sessionButton = null
+                voiceButton = null
+                statusText = null
+            }
+        }
+        popup = window
+        updateMenuState()
+        val params = bubbleParams
+        val screen = resources.displayMetrics
+        val anchorX = params?.x ?: dp(12)
+        val anchorY = params?.y ?: dp(170)
+        val popupX = (anchorX - dp(168)).coerceIn(dp(6), (screen.widthPixels - dp(232)).coerceAtLeast(dp(6)))
+        val popupY = (anchorY - dp(6)).coerceIn(dp(26), (screen.heightPixels - dp(160)).coerceAtLeast(dp(26)))
+        window.showAtLocation(bubble, Gravity.TOP or Gravity.START, popupX, popupY)
+        handler.postDelayed(refresh, 900)
     }
+
+    private fun updateMenuState() {
+        val active = PovertyKillerRuntimeStatus.snapshot().captureActive
+        sessionButton?.text = if (active) "STOP SESSION" else "START SESSION"
+        voiceButton?.text = if (VoiceConversationActivity.isActive) "STOP VOICE" else "VOICE TALK"
+        statusText?.text = if (active) "●  SCREEN SESSION ACTIVE" else "●  SESSION STOPPED"
+    }
+
+    private fun menuButton(label: String, fill: Int, ink: Int, action: () -> Unit) =
+        TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = 11f
+            letterSpacing = .08f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(ink)
+            background = rounded(fill, 0xFFB68A43.toInt(), 11)
+            isClickable = true
+            setOnClickListener { action() }
+        }
+
+    private fun openAppForStart() {
+        startActivity(Intent(this, com.povertykiller.app.MainActivity::class.java).apply {
+            action = com.povertykiller.app.MainActivity.ACTION_START_FROM_OVERLAY
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        })
+    }
+
+    private fun stopSession() {
+        stopService(Intent(this, Mt5VisionCaptureService::class.java))
+        stopService(Intent(this, RobotBackgroundService::class.java))
+        updateMenuState()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        try { popup?.dismiss() } catch (_: Exception) { }
+        try { bubble?.let { wm?.removeView(it) } } catch (_: Exception) { }
+        popup = null
+        bubble = null
+        bubbleParams = null
+        wm = null
+        super.onDestroy()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_NOT_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
+
+    companion object {
+        private const val GOLD = 0xFFE0B65F.toInt()
+        private const val PREFS = "poverty_killer_settings"
+    }
 }
