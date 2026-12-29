@@ -7,7 +7,10 @@ import java.net.URL
 import java.util.ArrayDeque
 
 /** Separate informational Gemini chat. Replies are never passed to Robot. */
-class GeminiGuidanceChatClient(private val keyStore: GeminiApiKeyStore) {
+class GeminiGuidanceChatClient(
+    private val keyStore: GeminiApiKeyStore,
+    private val guidanceMemory: GeminiGuidanceMemory
+) {
     private val history = ArrayDeque<Pair<String, String>>()
 
     @Synchronized
@@ -66,6 +69,7 @@ class GeminiGuidanceChatClient(private val keyStore: GeminiApiKeyStore) {
         }
         history.addLast("user" to clean)
         history.addLast("model" to answer)
+        guidanceMemory.saveNote(clean)
         while (history.size > 8) history.removeFirst()
         return answer.take(1800)
     }

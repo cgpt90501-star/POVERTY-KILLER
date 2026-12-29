@@ -46,7 +46,7 @@ class OverlayControlService : Service() {
     private var guidanceInput: EditText? = null
     private var guidanceSend: TextView? = null
     private val guidanceExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "PK-Gemini-Guidance").apply { isDaemon = true } }
-    private val guidanceClient by lazy { GeminiGuidanceChatClient(GeminiApiKeyStore(applicationContext)) }
+    private val guidanceClient by lazy { GeminiGuidanceChatClient(GeminiApiKeyStore(applicationContext), GeminiGuidanceMemory(applicationContext)) }
     private var startButton: TextView? = null
     private var stopButton: TextView? = null
     private var voiceButton: TextView? = null
@@ -418,7 +418,7 @@ class OverlayControlService : Service() {
             setTextColor(0xFFFFE7B5.toInt())
         }
         val hint = TextView(this).apply {
-            text = "REMINDERS · INFORMATION · SUGGESTIONS — replies here only; not Robot commands"
+            text = "GUIDANCE NOTES · may inform future analysis; never direct Robot actions"
             textSize = 9f
             setTextColor(0xFFB9C4CF.toInt())
             setPadding(0, dp(4), 0, dp(8))

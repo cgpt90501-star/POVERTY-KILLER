@@ -6,13 +6,14 @@ import com.povertykiller.runtime.RuntimeFeatureEvents
 import com.povertykiller.runtime.GeminiApiKeyStore
 import com.povertykiller.runtime.GeminiVisionFrameProcessor
 import com.povertykiller.runtime.GeminiScreenRobotRunner
+import com.povertykiller.runtime.GeminiGuidanceMemory
 
 class PovertyKillerApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
 
-        val gemini = GeminiVisionFrameProcessor(GeminiApiKeyStore(this))
+        val gemini = GeminiVisionFrameProcessor(GeminiApiKeyStore(this), GeminiGuidanceMemory(this))
         PovertyKillerRuntimeInstaller.install(
             vision = gemini,
             robot = GeminiScreenRobotRunner(this),
