@@ -1,6 +1,10 @@
 package com.povertykiller.runtime
 
 import android.app.Service
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -56,8 +60,44 @@ class OverlayControlService : Service() {
             stopSelf()
             return
         }
+        createNotificationChannel()
+        startAsForeground()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         showBubble()
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val channel = NotificationChannel(
+                CHANNEL_ID, "Floating control", NotificationManager.IMPORTANCE_LOW
+            ).apply { description = "Keeps the optional Poverty Killer floating control available over MT5." }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun startAsForeground() {
+        val openApp = PendingIntent.getActivity(
+            this, 611, Intent(this, com.povertykiller.app.MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID)
+            else @Suppress("DEPRECATION") Notification.Builder(this)
+        val notification = builder
+            .setSmallIcon(com.povertykiller.app.R.drawable.ic_stat_pk)
+            .setContentTitle("POVERTY KILLER floating control")
+            .setContentText("Your movable MT5 control ball is enabled.")
+            .setContentIntent(openApp)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                NOTIFICATION_ID, notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
     }
 
     private fun showBubble() {
@@ -271,5 +311,7 @@ class OverlayControlService : Service() {
     companion object {
         private const val GOLD = 0xFFE0B65F.toInt()
         private const val PREFS = "poverty_killer_settings"
+        private const val CHANNEL_ID = "pk_floating_control"
+        private const val NOTIFICATION_ID = 4103
     }
 }
