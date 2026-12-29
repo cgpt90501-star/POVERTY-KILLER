@@ -118,7 +118,7 @@ object PovertyKillerRuntimeStatus {
             aiConfidence = if (accepted && identityMatches && confidence.isFinite()) confidence.coerceIn(0.0, 1.0) else 0.0,
             aiRationale = if (accepted && screenVerified) rationale.take(220) else message.take(220),
             requestedTimeframe = if (accepted && screenVerified && requestedTimeframe in SUPPORTED_MT5_TIMEFRAMES) requestedTimeframe else "",
-            lastVisionAtEpochMs = if (accepted && identityMatches) System.currentTimeMillis() else 0L
+            lastVisionAtEpochMs = if (accepted && screenVerified) System.currentTimeMillis() else 0L
         )
     }
 
