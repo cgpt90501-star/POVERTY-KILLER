@@ -144,6 +144,38 @@ class MainActivity : ComponentActivity() {
         fun getRuntimeStatus(): String = runtimeJson().toString()
 
         @JavascriptInterface
+        fun startSession(): String {
+            if (PovertyKillerRuntimeStatus.snapshot().captureActive) {
+                return JSONObject().put("ok", true).put("active", true)
+                    .put("message", "Screen observation is already active.").toString()
+            }
+            return try {
+                runOnUiThread { visionPermissionFlow.request() }
+                JSONObject().put("ok", true).put("pending", true)
+                    .put("message", "Android is requesting screen-capture permission.").toString()
+            } catch (error: Exception) {
+                JSONObject().put("ok", false)
+                    .put("message", "Could not start observation: ${error.javaClass.simpleName}").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun stopSession(): String {
+            return try {
+                runOnUiThread {
+                    visionPermissionFlow.stop()
+                    stopService(Intent(this@MainActivity, RobotBackgroundService::class.java).apply {
+                        action = RobotBackgroundService.ACTION_STOP
+                    })
+                }
+                JSONObject().put("ok", true).put("message", "Stop requested. Screen observation and Robot service are shutting down.").toString()
+            } catch (error: Exception) {
+                JSONObject().put("ok", false)
+                    .put("message", "Could not stop the session: ${error.javaClass.simpleName}").toString()
+            }
+        }
+
+        @JavascriptInterface
         fun connectEverything(): String {
             val state = PovertyKillerRuntimeStatus.snapshot()
 
