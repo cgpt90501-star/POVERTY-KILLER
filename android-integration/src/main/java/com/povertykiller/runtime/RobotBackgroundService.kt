@@ -124,6 +124,11 @@ class RobotBackgroundService : Service() {
     }
 
     private fun buildNotification(): Notification {
+        val startIntent = Intent(this, RobotBackgroundService::class.java).setAction(ACTION_START)
+        val startPending = PendingIntent.getService(
+            this, 101, startIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val stopIntent = Intent(this, RobotBackgroundService::class.java).setAction(ACTION_STOP)
         val stopPending = PendingIntent.getService(
             this, 102, stopIntent,
@@ -140,6 +145,7 @@ class RobotBackgroundService : Service() {
             .setContentTitle("POVERTY KILLER — Robot running")
             .setContentText("Independent background Robot service. DEMO safeguards remain required.")
             .setOngoing(true)
+            .addAction(android.R.drawable.ic_media_play, "Start Robot", startPending)
             .addAction(android.R.drawable.ic_media_pause, "Stop Robot", stopPending)
             .build()
     }
@@ -179,6 +185,7 @@ class RobotBackgroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        const val ACTION_START = "com.povertykiller.runtime.START_ROBOT_BACKGROUND"
         const val ACTION_STOP = "com.povertykiller.runtime.STOP_ROBOT_BACKGROUND"
         private const val CHANNEL_ID = "pk_robot_runtime"
         private const val NOTIFICATION_ID = 4102
