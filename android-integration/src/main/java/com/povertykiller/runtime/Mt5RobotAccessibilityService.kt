@@ -1,0 +1,156 @@
+package com.povertykiller.runtime
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.content.ComponentName
+import android.content.Context
+import android.graphics.Path
+import android.provider.Settings
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+
+/**
+ * Android-authorized touch adapter for the MT5 Robot.
+ *
+ * This service does not choose trades. It exposes verified screen text and
+ * explicit tap/swipe primitives for a future AI-issued, validated instruction.
+ * No gesture is generated automatically when the service connects.
+ */
+class Mt5RobotAccessibilityService : AccessibilityService() {
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        activeService = this
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        lastWindowPackage = event?.packageName?.toString().orEmpty()
+    }
+
+    override fun onInterrupt() {
+        // An interrupted accessibility session must not generate new gestures.
+    }
+
+    override fun onDestroy() {
+        if (activeService === this) activeService = null
+        super.onDestroy()
+    }
+
+    private fun dispatchTap(x: Float, y: Float, onComplete: ((Boolean) -> Unit)?): Boolean {
+        if (!x.isFinite() || !y.isFinite()) return false
+        val width = resources.displayMetrics.widthPixels.toFloat()
+        val height = resources.displayMetrics.heightPixels.toFloat()
+        if (x < 0f || y < 0f || x >= width || y >= height) return false
+
+        val path = Path().apply {
+            moveTo(x, y)
+            lineTo((x + 1f).coerceAtMost(width - 1f), (y + 1f).coerceAtMost(height - 1f))
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 90))
+            .build()
+        return dispatchGesture(gesture, callback(onComplete), null)
+    }
+
+    private fun dispatchSwipe(
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+        durationMs: Long,
+        onComplete: ((Boolean) -> Unit)?
+    ): Boolean {
+        val values = listOf(startX, startY, endX, endY)
+        if (values.any { !it.isFinite() }) return false
+        val width = resources.displayMetrics.widthPixels.toFloat()
+        val height = resources.displayMetrics.heightPixels.toFloat()
+        if (values[0] !in 0f until width || values[2] !in 0f until width ||
+            values[1] !in 0f until height || values[3] !in 0f until height
+        ) return false
+
+        val path = Path().apply {
+            moveTo(startX, startY)
+            lineTo(endX, endY)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, durationMs.coerceIn(100L, 1500L)))
+            .build()
+        return dispatchGesture(gesture, callback(onComplete), null)
+    }
+
+    private fun callback(onComplete: ((Boolean) -> Unit)?) =
+        object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) {
+                onComplete?.invoke(true)
+            }
+
+            override fun onCancelled(gestureDescription: GestureDescription?) {
+                onComplete?.invoke(false)
+            }
+        }
+
+    private fun readActiveWindowText(maxChars: Int): String {
+        val root = rootInActiveWindow ?: return ""
+        val output = StringBuilder()
+        val pending = ArrayDeque<AccessibilityNodeInfo>()
+        pending.add(root)
+        while (pending.isNotEmpty() && output.length < maxChars.coerceIn(1, 6000)) {
+            val node = pending.removeLast()
+            val text = node.text?.toString()?.trim().orEmpty()
+            val description = node.contentDescription?.toString()?.trim().orEmpty()
+            for (value in listOf(text, description)) {
+                if (value.isNotEmpty() && !output.contains(value)) {
+                    if (output.isNotEmpty()) output.append('\n')
+                    output.append(value)
+                    if (output.length >= maxChars) break
+                }
+            }
+            for (index in 0 until node.childCount) {
+                node.getChild(index)?.let(pending::add)
+            }
+        }
+        return output.toString().take(maxChars.coerceIn(1, 6000))
+    }
+
+    companion object {
+        @Volatile
+        private var activeService: Mt5RobotAccessibilityService? = null
+
+        @Volatile
+        private var lastWindowPackage: String = ""
+
+        fun isEnabled(context: Context): Boolean {
+            val enabled = Settings.Secure.getString(
+                context.contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            ).orEmpty()
+            val expected = ComponentName(context, Mt5RobotAccessibilityService::class.java)
+                .flattenToString()
+            return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
+        }
+
+        fun isConnected(): Boolean = activeService != null
+
+        fun activePackage(): String = lastWindowPackage
+
+        /** Returns only text currently exposed by Android's active accessibility window. */
+        fun readVisibleText(maxChars: Int = 3000): String =
+            activeService?.readActiveWindowText(maxChars).orEmpty()
+
+        /** Dispatches a tap only when an enabled service instance is connected. */
+        fun tap(x: Float, y: Float, onComplete: ((Boolean) -> Unit)? = null): Boolean =
+            activeService?.dispatchTap(x, y, onComplete) ?: false
+
+        /** Dispatches a bounded swipe only when an enabled service instance is connected. */
+        fun swipe(
+            startX: Float,
+            startY: Float,
+            endX: Float,
+            endY: Float,
+            durationMs: Long = 350L,
+            onComplete: ((Boolean) -> Unit)? = null
+        ): Boolean = activeService?.dispatchSwipe(
+            startX, startY, endX, endY, durationMs, onComplete
+        ) ?: false
+    }
+}
