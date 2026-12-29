@@ -134,7 +134,7 @@ class Mt5VisionCaptureService : Service() {
             PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen capture active; waiting for Gemini first fresh analysis.")
             com.povertykiller.app.MainActivity.dispatchFromRuntime()
             PovertyKillerRuntime.host?.onVisionUnavailable(
-                "Capture active. Waiting for a fresh visible MT5 EUR/USD M15 chart."
+                "Capture active. Waiting for Gemini to inspect the current visible MT5 screen and choose its chart/timeframe."
             )
             handler?.postDelayed(sampleRunnable, INITIAL_SAMPLE_DELAY_MS)
         } catch (error: Exception) {
