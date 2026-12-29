@@ -1,9 +1,8 @@
-"""Deterministic safety gate for Groq's autonomous EUR/USD proposals.
+"""Provider-neutral deterministic safety gate for autonomous AI proposals.
 
-Groq remains the only component that chooses BUY, SELL or WAIT. This module
-does not generate signals or change a directional decision; it only rejects
-proposals that violate account, freshness, DEMO, volume or loss limits.
-It never communicates with a broker or submits an order.
+This module does not generate signals or change an AI directional decision.
+It only rejects proposals that violate account, freshness, DEMO, volume or
+loss limits. It never communicates with a broker or submits an order.
 """
 from __future__ import annotations
 
@@ -91,7 +90,7 @@ class AIDecisionRiskGate:
     ) -> RiskGateResult:
         decision = str(proposal.decision).upper()
         if decision == "WAIT":
-            return RiskGateResult("WAIT", True, False, "Groq selected WAIT; no order is permitted.")
+            return RiskGateResult("WAIT", True, False, "AI selected WAIT; no order is permitted.")
         if decision not in {"BUY", "SELL"}:
             return _reject("AI decision is not BUY, SELL or WAIT.")
         if proposal.symbol.strip().upper().replace("/", "").removesuffix("M") != "EURUSD":
