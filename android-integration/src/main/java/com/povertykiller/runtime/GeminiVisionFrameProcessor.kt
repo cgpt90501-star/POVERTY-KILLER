@@ -4,6 +4,7 @@ import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.security.MessageDigest
 import java.util.ArrayDeque
@@ -72,7 +73,9 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
             - Read only visible information. Never invent balance, equity, margin, prices, candles,
               indicators or history.
             - If covered, stale, unreadable or ambiguous, choose WAIT and explain why.
-            - You may request any supported visible timeframe: M1,M5,M15,M30,H1,H4,D1,W1,MN1.
+            - Never assume M15 or any other fixed timeframe. You choose the timeframe from the visible chart and market context.
+            - You may work with every standard MT5 timeframe: M1,M2,M3,M4,M5,M6,M10,M12,M15,M20,M30,H1,H2,H3,H4,H6,H8,H12,D1,W1,MN1.
+            - If the user has already selected a valid timeframe, analyse that chart first; change timeframe only when your own analysis gives a reason.
             - When useful, offer short optional next steps in next_options: inspect account balance/equity/margin,
               inspect open orders, change timeframe, or inspect an order Close/Modify menu. Suggestions
               are not actions; choose WAIT until acting is safe.
@@ -229,6 +232,8 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
             nextRequestAllowedAtMs = 0L
             rateLimitBackoffMs = 15_000L
             return JSONObject(responseText)
+        } catch (error: SocketTimeoutException) {
+            throw IllegalStateException("Gemini connection timed out while sending or receiving the screen analysis. Check the internet connection and try again; no Robot action was authorised.", error)
         } finally { connection.disconnect() }
     }
 
@@ -247,11 +252,12 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
     companion object {
         const val MODEL = "gemini-3.1-flash-lite"
         private const val API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
-        private const val CONNECT_TIMEOUT_MS = 15_000
-        private const val READ_TIMEOUT_MS = 35_000
+        private const val CONNECT_TIMEOUT_MS = 25_000
+        // Gemini image analysis can take longer on mobile networks; avoid a premature 35-second failure.
+        private const val READ_TIMEOUT_MS = 90_000
         private const val MAX_FRAME_AGE_MS = 45_000L
         private const val MAX_MEMORY_NOTES = 8
         private const val MAX_RATE_LIMIT_BACKOFF_MS = 120_000L
-        private val SUPPORTED_TIMEFRAMES = setOf("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")
+        private val SUPPORTED_TIMEFRAMES = setOf("M1", "M2", "M3", "M4", "M5", "M6", "M10", "M12", "M15", "M20", "M30", "H1", "H2", "H3", "H4", "H6", "H8", "H12", "D1", "W1", "MN1")
     }
 }
