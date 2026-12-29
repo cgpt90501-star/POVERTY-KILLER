@@ -10,6 +10,19 @@
 - The provider returns BUY, SELL or WAIT plus chart identity, timeframe, protective price levels, and allowed follow-up timeframe/indicator requests.
 - It does not submit, modify, or close orders.
 
+## Reusing the existing ISAAC-AI Groq credential
+
+The vision provider accepts either `GROQ_API_KEY` or `GROQ_KEY` from its
+trusted server environment. `GROQ_KEY` is the binding name used by the
+existing ISAAC-AI Worker. This compatibility does not expose the key to
+Android and does not change ISAAC-AI.
+
+Cloudflare Worker secrets are scoped to the Worker that owns them. The
+existing `GROQ_KEY` binding is not automatically visible to a separately
+deployed POVERTY KILLER Worker. A secure server-side binding or Cloudflare
+Secret Store binding must be provisioned for the POVERTY KILLER deployment.
+The key must never be copied into source control, an APK, or a client request.
+
 ## Runtime connection state
 
 The Android application currently installs no `VisionFrameProcessor` or `RobotCycleRunner`. The Android capture permission flow therefore refuses to start screen capture until a real vision processor is installed. This prevents an apparently active but unobserved screen session and avoids unnecessary battery use.
