@@ -1,5 +1,7 @@
 package com.povertykiller.runtime
 
+private val SUPPORTED_MT5_TIMEFRAMES = setOf("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")
+
 /**
  * One truthful status source for the Android dashboard and both foreground services.
  * "Connected" is never inferred from the app merely launching.
@@ -19,7 +21,7 @@ data class RuntimeStatusSnapshot(
 ) {
     val visionReady: Boolean
         get() = visionProcessorConfigured && captureActive && analysisAccepted &&
-            chartIdentityVerified && symbol == "EURUSD" && timeframe in SUPPORTED_TIMEFRAMES
+            chartIdentityVerified && symbol == "EURUSD" && timeframe in SUPPORTED_MT5_TIMEFRAMES
 
     val canStartAutomatic: Boolean
         get() = androidBridgeReady && visionReady &&
@@ -31,13 +33,12 @@ data class RuntimeStatusSnapshot(
         if (!captureActive) add("MT5 screen capture is not active.")
         if (!chartIdentityVerified) add("EUR/USD chart and timeframe have not been verified by AI.")
         if (chartIdentityVerified && symbol != "EURUSD") add("Only EUR/USD is permitted.")
-        if (chartIdentityVerified && timeframe !in SUPPORTED_TIMEFRAMES) add("The selected MT5 timeframe is not supported.")
+        if (chartIdentityVerified && timeframe !in SUPPORTED_MT5_TIMEFRAMES) add("The selected MT5 timeframe is not supported.")
         if (!robotRunnerConfigured) add("Robot market-data runner is not configured.")
     }
 }
 
 object PovertyKillerRuntimeStatus {
-    private val SUPPORTED_TIMEFRAMES = setOf("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")
     @Volatile
     private var current = RuntimeStatusSnapshot()
 
@@ -79,7 +80,7 @@ object PovertyKillerRuntimeStatus {
         val normalizedInstrument = normalizedSymbol.removeSuffix("M")
         val identityMatches = verified &&
             normalizedInstrument == "EURUSD" &&
-            normalizedTimeframe in SUPPORTED_TIMEFRAMES
+            normalizedTimeframe in SUPPORTED_MT5_TIMEFRAMES
         current = current.copy(
             chartIdentityVerified = identityMatches,
             analysisAccepted = accepted && identityMatches,
