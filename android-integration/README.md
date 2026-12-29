@@ -11,7 +11,7 @@ Android Gradle app module, manifest, Activity, or Application class.
   It samples a fresh display frame every 150 seconds, keeps image bytes in
   memory only, and hands them to `PovertyKillerRuntimeHost.onVisionFrame`.
   The host must crop the MT5 EUR/USD chart, verify symbol/timeframe/freshness,
-  submit the image to the protected AI backend, update the existing AI Market
+  submit the image directly to the Google Gemini API over HTTPS using the user-entered key encrypted with Android Keystore, update the existing AI Market
   Reading panel, and reject uncertain/covered/stale charts as WAIT.
 - **Robot** is a separate foreground service. It never receives screen images
   and never calls AI. The host's `runRobotCycle()` must prepare a fresh
@@ -73,10 +73,7 @@ separate typed ports. This connects the service callbacks to the correct
 feature-specific handlers without coupling AI vision to Robot. The bridge is
 ready for the app layer to install local implementations.
 
-This phase intentionally does NOT connect cTrader, broker APIs, order
-execution, or a paid OpenAI API account. Those external integrations are
-pending approval/credentials and must be added later behind the existing
-feature ports, without changing the service separation. The repository still
+Gemini image analysis is now connected as a direct provider behind the vision port. This does not connect a broker API or execute orders. The Robot provider remains intentionally unconfigured until an independently verified DEMO market-data and execution integration exists. The repository still
 has no Android Gradle app module, Application class, or Activity, so the
 permission flow and installer cannot yet be invoked by real app buttons, and
 there is no Android build/test result. The actual local `VisionFrameProcessor`
