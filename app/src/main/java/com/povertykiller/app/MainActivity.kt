@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
             publishDashboardEvent(
                 "pk:automatic-status",
                 JSONObject().put("running", true)
-                    .put("message", "Robot started. Waiting for Gemini to identify the visible MT5 DEMO chart.")
+                    .put("message", "Robot started. Waiting for Gemini to identify the visible MT5 trading screen.")
                     .toString()
             )
         } catch (error: Exception) {
