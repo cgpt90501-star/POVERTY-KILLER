@@ -1,9 +1,7 @@
 package com.povertykiller.runtime
 
-import android.Manifest
 import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import androidx.activity.ComponentActivity
@@ -42,23 +40,10 @@ class Mt5VisionPermissionFlow(
         }
     }
 
-    private val notificationLauncher = activity.registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) launchCaptureConsent()
-        else onStatus(false, "Notification permission is required to show the active AI capture service.")
-    }
-
-    /** Call only after the user taps Start AI / Enable MT5 Reading. */
+    /** Call only after the user taps the single Start control. */
     fun request() {
         if (waitingForCaptureConsent) return
-        if (Build.VERSION.SDK_INT >= 33 &&
-            activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            launchCaptureConsent()
-        }
+        launchCaptureConsent()
     }
 
     private fun launchCaptureConsent() {
