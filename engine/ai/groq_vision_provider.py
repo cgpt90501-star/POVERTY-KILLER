@@ -112,12 +112,16 @@ class GroqVisionProvider:
         timeout_seconds: int = 35,
         transport: Callable[[Request, int], bytes] | None = None,
     ) -> None:
-        self._api_key = api_key or os.environ.get("GROQ_API_KEY")
+        # ISAAC-AI stores the existing Groq credential under GROQ_KEY.
+        # Accept that same server-side binding name here so a separately
+        # deployed POVERTY KILLER vision worker can reuse it without changing
+        # ISAAC-AI or placing the credential in the Android application.
+        self._api_key = api_key or os.environ.get("GROQ_API_KEY") or os.environ.get("GROQ_KEY")
         self.model = model or os.environ.get("GROQ_VISION_MODEL", DEFAULT_GROQ_VISION_MODEL)
         self.timeout_seconds = timeout_seconds
         self._transport = transport or self._http_transport
         if not self._api_key:
-            raise RuntimeError("GROQ_API_KEY is not configured on the trusted server.")
+            raise RuntimeError("GROQ_API_KEY (or the compatible GROQ_KEY binding) is not configured on the trusted server.")
         if not self.model:
             raise RuntimeError("GROQ_VISION_MODEL cannot be empty.")
         if timeout_seconds < 1:
