@@ -28,7 +28,10 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .status-pill{display:flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid #51442e;border-radius:999px;background:#12110e;color:#c7b68f;font-size:9px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
 .status-dot{width:6px;height:6px;border-radius:50%;background:#a17a37;box-shadow:0 0 7px #c49b4f}
 .instrument-tag{color:#9e927c;font-size:9px;letter-spacing:.06em;white-space:nowrap}
-.connection-actions{position:relative;z-index:1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.connection-actions{position:relative;z-index:1;display:grid;grid-template-columns:1fr;gap:8px}
+#sessionButton{min-height:48px;font-size:14px;letter-spacing:.14em}
+.session-note{position:relative;z-index:1;margin-top:-2px;color:#b9a77f;text-align:center;font-size:9px;letter-spacing:.035em}
+.trade-row,.strength-panel,.bottom-grid{display:none!important}
 .action-btn{min-height:34px;padding:7px 5px;border:1px solid #9c793d;border-radius:8px;background:linear-gradient(180deg,#30240f,#15120c);color:#f2d89b;font-size:10px;font-weight:900;letter-spacing:.045em;box-shadow:inset 0 1px #ffffff0b}
 .action-btn:active,.gold-btn:active,.order-btn:active{transform:translateY(1px);filter:brightness(1.2)}
 .action-btn:disabled{opacity:.45;cursor:not-allowed}
@@ -121,10 +124,10 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
   </div>
 </header>
 
-<section class="connection-actions" aria-label="System connection controls">
-  <button class="action-btn" id="connectButton" type="button">CONNECT EVERYTHING</button>
-  <button class="action-btn" id="autoButton" type="button" disabled>START AUTOMATIC</button>
+<section class="connection-actions" aria-label="Autonomous session control">
+  <button class="action-btn" id="sessionButton" type="button" aria-pressed="false">START</button>
 </section>
+<div class="session-note">Keep MetaTrader 5 visible in Android split-screen. DEMO account only.</div>
 
 <section class="trade-row" aria-label="Trading direction and risk controls">
   <div class="side-card">
@@ -238,7 +241,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
-const state={lot:null,connected:false,automatic:false,canStartAutomatic:false};
+const state={lot:null,connected:false,automatic:false,canStartAutomatic:false,sessionActive:false,sessionStarting:false};
 let noticeTimer=null;
 
 function show(message){
@@ -271,20 +274,22 @@ function clearMarket(){
 }
 function applyStatus(data){
  if(!data)return;
- state.connected=!!(data.androidBridgeReady&&data.visionReady&&data.robotRunnerConfigured&&data.chartIdentityVerified);
+ state.sessionActive=!!data.captureActive;
+ state.sessionStarting=false;
+ state.connected=state.sessionActive;
  state.canStartAutomatic=!!data.canStartAutomatic;
  state.automatic=!!data.robotRunning;
- $('connectionLabel').textContent=state.connected?'CONNECTED':'NOT CONNECTED';
- $('statusDot').style.background=state.connected?'#65d58c':'#a17a37';
- $('statusDot').style.boxShadow=state.connected?'0 0 8px #65d58c':'0 0 7px #c49b4f';
- $('connectButton').textContent=state.connected?'CONNECTED':'CONNECT EVERYTHING';
- $('autoButton').disabled=!state.canStartAutomatic&&!state.automatic;
- $('autoButton').textContent=state.automatic?'STOP AUTOMATIC':'START AUTOMATIC';
- $('aiCaption').textContent=data.visionReady?'AI READY':'NOT CONNECTED';
+ $('connectionLabel').textContent=state.sessionActive?'CAPTURE ACTIVE':'NOT STARTED';
+ $('statusDot').style.background=state.sessionActive?'#65d58c':'#a17a37';
+ $('statusDot').style.boxShadow=state.sessionActive?'0 0 8px #65d58c':'0 0 7px #c49b4f';
+ $('sessionButton').textContent=state.sessionActive?'STOP':'START';
+ $('sessionButton').disabled=state.sessionStarting;
+ $('sessionButton').setAttribute('aria-pressed',state.sessionActive?'true':'false');
+ $('aiCaption').textContent=data.visionReady?'AI READY':state.sessionActive?'CAPTURE ACTIVE · AI NOT CONNECTED':'NOT STARTED';
  if(data.visionReady){
   $('analysisState').textContent='VERIFIED EUR/USD M15 CHART';
  }else{
-  $('analysisState').textContent='WAITING FOR VERIFIED EUR/USD M15 CHART';
+  $('analysisState').textContent=state.sessionActive?'SCREEN CAPTURE ACTIVE · AI MUST WAIT':'WAITING FOR USER TO START';
   clearMarket();
  }
 }
@@ -296,8 +301,6 @@ window.addEventListener('pk:runtime-status',event=>applyStatus(event.detail));
 window.addEventListener('pk:automatic-status',event=>{
  const d=event.detail||{};
  state.automatic=d.running===true;
- $('autoButton').textContent=state.automatic?'STOP AUTOMATIC':'START AUTOMATIC';
- $('autoButton').disabled=!state.canStartAutomatic&&!state.automatic;
  if(d.message)show(d.message);
 });
 window.addEventListener('pk:ai-analysis-update',event=>{
@@ -307,28 +310,37 @@ window.addEventListener('pk:ai-analysis-update',event=>{
 });
 window.addEventListener('pk:connection-error',event=>{
  state.connected=false;
- $('connectionLabel').textContent='NOT CONNECTED';
+ state.sessionActive=false;
+ state.sessionStarting=false;
+ $('connectionLabel').textContent='NOT STARTED';
  $('statusDot').style.background='#a17a37';
- show((event.detail&&event.detail.message)||'Connection failed.');
+ $('sessionButton').textContent='START';
+ $('sessionButton').disabled=false;
+ show((event.detail&&event.detail.message)||'Screen observation could not start.');
 });
-$('connectButton').addEventListener('click',()=>{
- clearMarket();
- $('aiCaption').textContent='CHECKING';
- show('Checking Android bridge, MT5 capture, AI chart reading and Robot readiness...');
- const result=nativeCall('connectEverything');
- if(result.status)applyStatus(result.status);
- else refreshStatus();
- show(result.message||'Connection check completed.');
-});
-$('autoButton').addEventListener('click',()=>{
- const result=nativeCall(state.automatic?'stopAutomatic':'startAutomatic');
- if(result.ok!==true){
-  show(result.message||'Automatic operation is not ready.');
+$('sessionButton').addEventListener('click',()=>{
+ if(state.sessionStarting)return;
+ if(state.sessionActive){
+  const result=nativeCall('stopSession');
+  if(result.ok!==true){show(result.message||'Stop request failed.');return;}
+  state.sessionActive=false;
+  state.sessionStarting=false;
+  $('sessionButton').textContent='START';
+  $('sessionButton').setAttribute('aria-pressed','false');
+  show(result.message||'Stopping screen observation...');
   refreshStatus();
   return;
  }
- show(result.message||'Robot service request sent.');
- refreshStatus();
+ state.sessionStarting=true;
+ $('sessionButton').textContent='REQUESTING PERMISSION...';
+ $('sessionButton').disabled=true;
+ const result=nativeCall('startSession');
+ if(result.ok!==true){
+  state.sessionStarting=false;
+  $('sessionButton').disabled=false;
+  $('sessionButton').textContent='START';
+ }
+ show(result.message||'Requesting Android screen-capture permission...');
 });
 $('buyOrder').addEventListener('click',()=>{
  if(!state.connected){show('Not Connected. Connect the required systems first.');return;}
