@@ -19,6 +19,8 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.util.DisplayMetrics
 import android.view.WindowManager
+import com.povertykiller.app.R
+import com.povertykiller.app.MainActivity
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import java.io.ByteArrayOutputStream
@@ -210,12 +212,24 @@ class Mt5VisionCaptureService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
+        val openApp = PendingIntent.getActivity(this, 102, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val voicePending = PendingIntent.getActivity(this, 103,
+            Intent(this, VoiceConversationActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return builder
-            .setSmallIcon(android.R.drawable.ic_menu_view)
-            .setContentTitle("POVERTY KILLER — AI MT5 reading")
-            .setContentText("Screen capture is active. AI samples the visible chart every 30 seconds.")
+            .setSmallIcon(R.drawable.ic_stat_pk)
+            .setContentTitle("POVERTY KILLER  •  MT5 SESSION")
+            .setContentText("Screen capture is active · AI status is shown in the app.")
+            .setStyle(Notification.BigTextStyle().bigText(
+                "Your MT5 screen-reading session is active in the background. The AI brain is not connected yet; autonomous trading is not active."
+            ))
+            .setContentIntent(openApp)
+            .setCategory(Notification.CATEGORY_SERVICE)
             .setOngoing(true)
-            .addAction(android.R.drawable.ic_media_pause, "Stop AI reading", stopPending)
+            .setOnlyAlertOnce(true)
+            .addAction(android.R.drawable.ic_btn_speak_now, "Voice Talk", voicePending)
+            .addAction(android.R.drawable.ic_media_pause, "Stop Session", stopPending)
             .build()
     }
 
