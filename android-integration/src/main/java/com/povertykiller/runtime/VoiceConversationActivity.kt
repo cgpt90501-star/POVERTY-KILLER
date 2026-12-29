@@ -29,6 +29,7 @@ class VoiceConversationActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        active = this
         speaker = TextToSpeech(this, this)
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -98,6 +99,7 @@ class VoiceConversationActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        if (active === this) active = null
         recognizer?.destroy()
         recognizer = null
         speaker?.stop()
@@ -106,5 +108,13 @@ class VoiceConversationActivity : Activity(), TextToSpeech.OnInitListener {
         super.onDestroy()
     }
 
-    companion object { private const val REQUEST_AUDIO = 7204 }
+    companion object {
+        private const val REQUEST_AUDIO = 7204
+        @Volatile private var active: VoiceConversationActivity? = null
+        val isActive: Boolean get() = active != null
+        fun stopActive() {
+            val current = active ?: return
+            current.runOnUiThread { current.finish() }
+        }
+    }
 }
