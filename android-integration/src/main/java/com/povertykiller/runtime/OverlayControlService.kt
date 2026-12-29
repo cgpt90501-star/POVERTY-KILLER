@@ -236,7 +236,7 @@ class OverlayControlService : Service() {
                     if (Build.VERSION.SDK_INT >= 26) startForegroundService(voiceIntent)
                     else startService(voiceIntent)
                 } catch (_: Exception) {
-                    updateNotification("Voice could not start. Open POVERTY KILLER once and allow microphone permission.")
+                    statusText?.text = "Open app once to grant microphone permission."
                 }
             }
             updateMenuState()
