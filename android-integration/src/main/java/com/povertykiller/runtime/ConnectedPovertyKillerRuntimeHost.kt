@@ -13,7 +13,17 @@ data class VisionFrameResult(
     val decision: String = "WAIT",
     val confidence: Double = 0.0,
     val rationale: String = "",
-    val requestedTimeframe: String = ""
+    val requestedTimeframe: String = "",
+    val capturedAtEpochMs: Long = 0L,
+    val accountMode: String = "UNKNOWN",
+    val robotAction: String = "WAIT",
+    val actionX: Double = 0.0,
+    val actionY: Double = 0.0,
+    val actionEndX: Double = 0.0,
+    val actionEndY: Double = 0.0,
+    val actionText: String = "",
+    val actionReason: String = "",
+    val visibleOrderState: String = "UNKNOWN"
 )
 
 fun interface VisionFrameProcessor {
@@ -22,8 +32,12 @@ fun interface VisionFrameProcessor {
 }
 
 fun interface RobotCycleRunner {
-    /** Run one local Robot evaluation from its own validated market-data source. */
+    /** Run one Robot action using the latest accepted visual observation. */
     fun runCycle()
+}
+
+interface VisionResultConsumer {
+    fun onVisionResult(result: VisionFrameResult)
 }
 
 interface RuntimeFeatureEvents {
@@ -80,6 +94,7 @@ class ConnectedPovertyKillerRuntimeHost(
             visionExecutor.execute {
                 try {
                     val result = processor.processFrame(jpeg, capturedAtEpochMs)
+                    (robotRunner as? VisionResultConsumer)?.onVisionResult(result)
                     PovertyKillerRuntimeStatus.setVisionResult(
                         verified = result.chartIdentityVerified,
                         symbol = result.symbol,
@@ -136,9 +151,8 @@ class ConnectedPovertyKillerRuntimeHost(
         }
         try {
             runner.runCycle()
-            val message = "Robot evaluation completed. No broker order was submitted."
-            PovertyKillerRuntimeStatus.setRobotRunning(true, message)
-            events.onRobotStatus(true, message)
+            val state = PovertyKillerRuntimeStatus.snapshot()
+            events.onRobotStatus(state.robotRunning, state.robotMessage)
         } catch (error: Exception) {
             val message = "Robot cycle failed (${error.javaClass.simpleName}); analysis paused."
             PovertyKillerRuntimeStatus.setRobotRunning(false, message)

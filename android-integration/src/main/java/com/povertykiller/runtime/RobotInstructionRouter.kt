@@ -14,7 +14,7 @@ fun interface DemoAccountProof {
     fun isVerifiedDemoAccount(): Boolean
 }
 
-enum class RobotActionType { WAIT, TAP, SWIPE }
+enum class RobotActionType { WAIT, TAP, SWIPE, TYPE_TEXT }
 
 data class RobotInstruction(
     val id: String,
@@ -26,7 +26,8 @@ data class RobotInstruction(
     val y: Float = 0f,
     val endX: Float = 0f,
     val endY: Float = 0f,
-    val durationMs: Long = 350L
+    val durationMs: Long = 350L,
+    val text: String = ""
 )
 
 enum class RobotInstructionStatus {
@@ -100,9 +101,15 @@ class RobotInstructionRouter(
             )
         }
 
-        val values = listOf(instruction.x, instruction.y, instruction.endX, instruction.endY)
-        if (values.any { !it.isFinite() || it < 0f || it > 1f }) {
-            return reject(instruction, "Gesture coordinates must be normalized between 0 and 1.")
+        if (instruction.action == RobotActionType.TYPE_TEXT) {
+            if (instruction.text.isBlank() || instruction.text.length > 120 ||
+                instruction.text.any { it.isISOControl() }
+            ) return reject(instruction, "Robot text input is empty or invalid.")
+        } else {
+            val values = listOf(instruction.x, instruction.y, instruction.endX, instruction.endY)
+            if (values.any { !it.isFinite() || it < 0f || it > 1f }) {
+                return reject(instruction, "Gesture coordinates must be normalized between 0 and 1.")
+            }
         }
 
         // Consume the ID before dispatch so a retry cannot double-tap.
@@ -118,6 +125,7 @@ class RobotInstructionRouter(
                 instruction.endX * width, instruction.endY * height,
                 instruction.durationMs.coerceIn(150L, 1200L), onGestureCompleted
             )
+            RobotActionType.TYPE_TEXT -> Mt5RobotAccessibilityService.setFocusedText(instruction.text)
             RobotActionType.WAIT -> false
         }
         return if (accepted) {

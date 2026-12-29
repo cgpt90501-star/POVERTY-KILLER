@@ -40,15 +40,28 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
         frameNumber += 1
         val prior = sessionHistory.joinToString("\n") { "- $it" }.ifBlank { "No previous observations in this session." }
         val prompt = """
-            You are GEMINI, the independent market-analysis brain for POVERTY KILLER.
+            You are GEMINI, the independent trading brain of POVERTY KILLER.
+            You operate the visible MetaTrader 5 Android application like a careful human trader:
+            your eyes are this screenshot, your brain makes market decisions, and Android Robot
+            hands can perform one visible tap or type action that you explicitly request.
             You are not a fixed-indicator signal generator. Make your own reasoned assessment
-            from visible evidence. Choose which market features matter, decide whether the
-            current timeframe is sufficient, and say what additional observation would help.
+            from visible evidence. Choose what matters and direct the Robot's next single UI action.
             Use prior session notes as context, not as current market facts.
 
             EVIDENCE RULES:
-            - This is DEMO-only development. This response is analysis, not order execution.
-            - Never claim an order was sent, accepted, filled or closed.
+            - DEMO ONLY: direct the Robot only when the visible MT5 account clearly says DEMO or Practice.
+              If account type is not explicitly visible, account_mode must be UNKNOWN and next_action WAIT.
+              If REAL/live is visible, account_mode must be REAL and next_action WAIT.
+            - You control only the visible MT5 screen through Android accessibility. Never invent hidden
+              broker data or claim a tap succeeded.
+            - Request exactly ONE next UI action per screenshot: WAIT, TAP, SWIPE, or TYPE_TEXT.
+              TAP and SWIPE coordinates are normalized 0..1 relative to the full screenshot.
+              TYPE_TEXT is allowed only when the intended input field is visibly focused.
+              Never enter passwords, API keys or account credentials.
+            - Do not tap BUY or SELL until the visible trade ticket is open and instrument, direction,
+              volume, stop-loss and take-profit fields are understood. If unclear, WAIT or inspect.
+            - After an apparent order-submit tap, wait for a later screenshot and inspect the visible
+              result. A tap is not proof of an order; report only what MT5 visibly confirms.
             - Only analyse EUR/USD (EURUSD, EURUSDm or EUR/USD). Otherwise chart_visible=false and WAIT.
             - Read only visible information. Never invent prices, candles, indicators or history.
             - If covered, stale, unreadable or ambiguous, choose WAIT and explain why.
@@ -69,7 +82,11 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
             market_context (short string), plan (short next-investigation plan),
             next_observation (CONTINUE,REQUEST_TIMEFRAME,WAIT_FOR_CHANGE,NEED_CLEARER_SCREEN),
             requested_timeframe (supported timeframe or empty), watch_for (short string),
-            invalidation (short string), setup_strength (weak,moderate,strong,unknown).
+            invalidation (short string), setup_strength (weak,moderate,strong,unknown),
+            account_mode (DEMO,REAL,UNKNOWN), next_action (WAIT,TAP,SWIPE,TYPE_TEXT),
+            action_x (number 0..1), action_y (number 0..1), action_end_x (number 0..1),
+            action_end_y (number 0..1), action_text (short string),
+            action_reason (short string), visible_order_state (OPEN,PENDING,CLOSED,REJECTED,NONE,UNKNOWN).
             No markdown fences and no extra fields.
         """.trimIndent()
         val parsed = JSONObject(extractText(request(prompt, jpeg)))
@@ -85,6 +102,15 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
         val requestedTimeframe = parsed.optString("requested_timeframe", "").uppercase()
         val watchFor = parsed.optString("watch_for", "").take(120)
         val invalidation = parsed.optString("invalidation", "").take(120)
+        val accountMode = parsed.optString("account_mode", "UNKNOWN").uppercase()
+        val robotAction = parsed.optString("next_action", "WAIT").uppercase()
+        val actionX = parsed.optDouble("action_x", Double.NaN)
+        val actionY = parsed.optDouble("action_y", Double.NaN)
+        val actionEndX = parsed.optDouble("action_end_x", Double.NaN)
+        val actionEndY = parsed.optDouble("action_end_y", Double.NaN)
+        val actionText = parsed.optString("action_text", "").take(120)
+        val actionReason = parsed.optString("action_reason", "").take(160)
+        val orderState = parsed.optString("visible_order_state", "UNKNOWN").uppercase()
         val normalizedSymbol = symbol.trim().uppercase().replace("/", "").removeSuffix("M")
         val identityOk = visible && normalizedSymbol == "EURUSD"
         val timeframeOk = timeframe in SUPPORTED_TIMEFRAMES
@@ -92,7 +118,14 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
         val confidenceOk = confidence.isFinite() && confidence in 0.0..1.0
         val nextOk = nextObservation in setOf("CONTINUE", "REQUEST_TIMEFRAME", "WAIT_FOR_CHANGE", "NEED_CLEARER_SCREEN")
         val requestTimeframeOk = requestedTimeframe.isBlank() || requestedTimeframe in SUPPORTED_TIMEFRAMES
-        val accepted = identityOk && timeframeOk && decisionOk && confidenceOk && nextOk && requestTimeframeOk
+        val accountModeOk = accountMode in setOf("DEMO", "REAL", "UNKNOWN")
+        val actionOk = robotAction in setOf("WAIT", "TAP", "SWIPE", "TYPE_TEXT") &&
+            (robotAction !in setOf("TAP", "SWIPE") || (actionX.isFinite() && actionY.isFinite() && actionX in 0.0..1.0 && actionY in 0.0..1.0)) &&
+            (robotAction != "SWIPE" || (actionEndX.isFinite() && actionEndY.isFinite() && actionEndX in 0.0..1.0 && actionEndY in 0.0..1.0)) &&
+            (robotAction != "TYPE_TEXT" || actionText.isNotBlank())
+        val orderStateOk = orderState in setOf("OPEN", "PENDING", "CLOSED", "REJECTED", "NONE", "UNKNOWN")
+        val accepted = identityOk && timeframeOk && decisionOk && confidenceOk && nextOk && requestTimeframeOk &&
+            accountModeOk && actionOk && orderStateOk
         val message = if (accepted) {
             buildString {
                 append("Gemini $decision · ").append((confidence * 100).toInt()).append("% · ").append(timeframe)
@@ -104,7 +137,10 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
                 }
                 if (watchFor.isNotBlank()) append(" · Watch: ").append(watchFor)
                 if (invalidation.isNotBlank()) append(" · Invalidation: ").append(invalidation)
-                append(" · Analysis only; no order was sent.")
+                append(" · Account: ").append(accountMode)
+                append(" · Robot: ").append(robotAction)
+                if (actionReason.isNotBlank()) append(" · Action: ").append(actionReason)
+                append(" · Visible order state: ").append(orderState)
             }
         } else {
             "Gemini could not verify a clear EUR/USD chart or valid reasoning response. AI must WAIT."
@@ -122,7 +158,17 @@ class GeminiVisionFrameProcessor(private val keyStore: GeminiApiKeyStore) : Visi
             decision = if (accepted) decision else "WAIT",
             confidence = if (accepted) confidence else 0.0,
             rationale = if (accepted) rationale else "Chart identity or AI response was not validated.",
-            requestedTimeframe = if (accepted && nextObservation == "REQUEST_TIMEFRAME") requestedTimeframe else ""
+            requestedTimeframe = if (accepted && nextObservation == "REQUEST_TIMEFRAME") requestedTimeframe else "",
+            capturedAtEpochMs = capturedAtEpochMs,
+            accountMode = if (accepted) accountMode else "UNKNOWN",
+            robotAction = if (accepted) robotAction else "WAIT",
+            actionX = if (accepted && actionX.isFinite()) actionX else 0.0,
+            actionY = if (accepted && actionY.isFinite()) actionY else 0.0,
+            actionEndX = if (accepted && actionEndX.isFinite()) actionEndX else 0.0,
+            actionEndY = if (accepted && actionEndY.isFinite()) actionEndY else 0.0,
+            actionText = if (accepted) actionText else "",
+            actionReason = if (accepted) actionReason else "AI response was not validated.",
+            visibleOrderState = if (accepted) orderState else "UNKNOWN"
         )
     }
 

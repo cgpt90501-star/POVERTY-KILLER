@@ -22,7 +22,7 @@ data class RuntimeStatusSnapshot(
     val aiConfidence: Double = 0.0,
     val aiRationale: String = "",
     val requestedTimeframe: String = "",
-    val robotMessage: String = "Robot market-data runner is not configured.",
+    val robotMessage: String = "Robot visual-action runner is not configured.",
     val lastVisionAtEpochMs: Long = 0L
 ) {
     val visionReady: Boolean
@@ -62,7 +62,7 @@ object PovertyKillerRuntimeStatus {
             aiConfidence = 0.0,
             aiRationale = "",
             requestedTimeframe = "",
-            robotMessage = if (robotConfigured) "Robot runner configured; waiting for validated market data." else "Robot market-data runner is not configured.",
+            robotMessage = if (robotConfigured) "Robot visual-action runner configured; waiting for Gemini and MT5 screen." else "Robot market-data runner is not configured.",
             robotRunning = false
         )
     }

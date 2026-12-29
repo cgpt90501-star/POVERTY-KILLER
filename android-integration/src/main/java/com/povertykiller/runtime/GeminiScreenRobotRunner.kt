@@ -1,0 +1,78 @@
+package com.povertykiller.runtime
+
+import android.content.Context
+import java.util.UUID
+
+/**
+ * Connects Gemini's latest visual plan to Android's visible-screen hands.
+ * No broker API or external MT5 integration is used. Every action is limited
+ * to the visible MT5 app and requires Gemini plus accessibility text to
+ * identify a DEMO/Practice account.
+ */
+class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResultConsumer {
+    @Volatile private var latest: VisionFrameResult? = null
+    @Volatile private var lastConsumedFrameAt = 0L
+    private val router = RobotInstructionRouter(
+        context.applicationContext,
+        DemoAccountProof {
+            val visible = Mt5RobotAccessibilityService.readVisibleText(4000).lowercase()
+            latest?.accountMode == "DEMO" && ("demo" in visible || "practice" in visible)
+        }
+    )
+
+    override fun onVisionResult(result: VisionFrameResult) { latest = result }
+
+    @Synchronized
+    override fun runCycle() {
+        val result = latest ?: run {
+            PovertyKillerRuntimeStatus.setRobotRunning(false, "Robot is waiting for Gemini's first visual decision.")
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (!result.analysisAccepted || !result.chartIdentityVerified ||
+            result.capturedAtEpochMs <= 0L || now - result.capturedAtEpochMs !in 0L..45_000L
+        ) {
+            PovertyKillerRuntimeStatus.setRobotRunning(false, "Robot paused: Gemini observation is missing, invalid or stale.")
+            return
+        }
+        if (result.capturedAtEpochMs == lastConsumedFrameAt) return
+        lastConsumedFrameAt = result.capturedAtEpochMs
+        if (Mt5RobotAccessibilityService.activePackage() != RobotInstructionRouter.MT5_PACKAGE) {
+            PovertyKillerRuntimeStatus.setRobotRunning(false, "Robot is waiting for MT5 to be in the foreground.")
+            return
+        }
+        val visible = Mt5RobotAccessibilityService.readVisibleText(4000).lowercase()
+        if (result.accountMode != "DEMO" || ("demo" !in visible && "practice" !in visible)) {
+            PovertyKillerRuntimeStatus.setRobotRunning(false, "Safety pause: DEMO/Practice account is not visibly verified on MT5.")
+            return
+        }
+        val action = when (result.robotAction) {
+            "TAP" -> RobotActionType.TAP
+            "SWIPE" -> RobotActionType.SWIPE
+            "TYPE_TEXT" -> RobotActionType.TYPE_TEXT
+            else -> {
+                PovertyKillerRuntimeStatus.setRobotRunning(true, "Gemini chose WAIT. Robot hands are idle; eyes remain active.")
+                return
+            }
+        }
+        val instruction = RobotInstruction(
+            id = UUID.randomUUID().toString(),
+            issuedAtEpochMs = now,
+            expiresAtEpochMs = now + 4_000L,
+            targetPackage = RobotInstructionRouter.MT5_PACKAGE,
+            action = action,
+            x = result.actionX.toFloat(),
+            y = result.actionY.toFloat(),
+            endX = result.actionEndX.toFloat(),
+            endY = result.actionEndY.toFloat(),
+            text = result.actionText
+        )
+        val outcome = router.execute(instruction)
+        val message = if (outcome.status == RobotInstructionStatus.EXECUTION_ACCEPTED) {
+            "Robot hands accepted Gemini's ${action.name} request. Waiting for a new screen observation to inspect the visible result."
+        } else {
+            "Robot action blocked: ${outcome.message}"
+        }
+        PovertyKillerRuntimeStatus.setRobotRunning(outcome.status == RobotInstructionStatus.EXECUTION_ACCEPTED, message)
+    }
+}

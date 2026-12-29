@@ -71,12 +71,13 @@ feature-specific handlers without coupling AI vision to Robot. The bridge is
 ready for the app layer to install local implementations.
 
 Gemini image analysis is connected directly behind the vision port. This does
-not connect a broker API or execute orders. The Robot provider remains
-intentionally unconfigured until an independently verified DEMO market-data
-and execution integration exists. The Android app, manifest, Activity and
-Application are present in this repository. GitHub Actions builds and tests
-produce the current debug APK artifact. Do not represent this AI connection
-phase as a completed or safe autonomous trading system.
+not connect a broker API or execute orders. The Robot is wired to Gemini's visual action plan through Android Accessibility.
+Gemini may request one visible tap, swipe, or focused-field text entry per fresh
+screen observation. The Robot verifies that the MT5 app is foregrounded and
+that both Gemini's visual assessment and visible accessibility text identify a
+DEMO/Practice account before acting. After each action, a later screen
+observation is required to inspect the visible outcome. No MT5 broker API,
+MQL5 EA, or external execution gateway is used.
 
 
 ## Gemini agent session
@@ -88,8 +89,9 @@ it wants observed next. The capture service samples every 15 seconds. AI
 readiness expires when no accepted fresh observation arrives within 45 seconds.
 This is a repeated observe-reason-plan cycle, not a permanently running model.
 
-The current Android application does not yet have an independently verified
-DEMO account/market-data provider or a broker execution adapter. Therefore the
-Robot runner remains deliberately unconfigured and automatic order execution
-is blocked. Accessibility gestures are not treated as proof of an MT5 trade.
-Gemini analysis must never be presented as a completed order.
+The Android Robot uses the visible MT5 screen as its only operating surface.
+Gemini proposes the next UI action and Android Accessibility performs that
+action only while MT5 is foregrounded and a DEMO/Practice label is visible to
+both Gemini and the accessibility text reader. The following screenshot is
+used to inspect the visible order state; a tap alone is never treated as proof
+of an order. This is UI-driven operation, not a broker API or EA integration.

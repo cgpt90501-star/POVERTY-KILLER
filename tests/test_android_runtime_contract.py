@@ -9,10 +9,11 @@ def source(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def test_application_wires_gemini_vision_but_keeps_robot_unconfigured():
+def test_application_wires_gemini_vision_and_screen_robot():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     assert "vision = GeminiVisionFrameProcessor(GeminiApiKeyStore(this))" in app
-    assert "robot = null" in app
+    assert "robot = GeminiScreenRobotRunner(this)" in app
+    assert "robot = null" not in app
 
 
 def test_automatic_readiness_requires_verified_eurusd_supported_timeframe_and_both_providers():
@@ -70,7 +71,8 @@ def test_gemini_provider_does_not_claim_robot_or_voice_is_connected():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     voice = source("android-integration/src/main/java/com/povertykiller/runtime/VoiceConversationService.kt")
     assert "GeminiVisionFrameProcessor" in app
-    assert "robot = null" in app
+    assert "robot = GeminiScreenRobotRunner(this)" in app
+    assert "robot = null" not in app
     assert "AI brain is not connected yet" in voice
 
 def test_gemini_key_is_encrypted_and_never_embedded_in_source():
@@ -107,7 +109,8 @@ def test_capture_loop_is_repeated_and_gemini_readiness_expires_if_frames_stop():
 def test_robot_remains_blocked_without_independent_demo_execution_provider():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     router = source("android-integration/src/main/java/com/povertykiller/runtime/RobotInstructionRouter.kt")
-    assert "robot = null" in app
+    assert "robot = GeminiScreenRobotRunner(this)" in app
+    assert "robot = null" not in app
     assert "Independent DEMO account verification is required." in router
     assert "MT5 outcome still requires independent confirmation." in router
 
@@ -129,3 +132,16 @@ def test_gemini_rate_limits_trigger_bounded_backoff_instead_of_request_storm():
     assert "MAX_RATE_LIMIT_BACKOFF_MS = 120_000L" in processor
     assert "nextRequestAllowedAtMs" in processor
     assert "Gemini rate-limit pause" in processor
+
+
+def test_gemini_visual_plan_reaches_accessibility_robot_hands():
+    app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
+    host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    hands = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
+    assert "GeminiScreenRobotRunner(this)" in app
+    assert "VisionResultConsumer" in host and "onVisionResult(result)" in host
+    assert "next_action" in brain and "account_mode" in brain
+    assert "RobotInstructionRouter" in runner and "RobotActionType.SWIPE" in runner
+    assert "setFocusedText" in hands and "dispatchTap" in hands and "dispatchSwipe" in hands

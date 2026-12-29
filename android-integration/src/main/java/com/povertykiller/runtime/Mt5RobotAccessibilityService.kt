@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
 import android.graphics.Path
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
@@ -89,6 +90,17 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
             }
         }
 
+    private fun setFocusedText(text: String): Boolean {
+        if (text.isBlank() || text.length > 120 || text.any { it.isISOControl() }) return false
+        val root = rootInActiveWindow ?: return false
+        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        if (!focused.isEditable) return false
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
     private fun readActiveWindowText(maxChars: Int): String {
         val root = rootInActiveWindow ?: return ""
         val output = StringBuilder()
@@ -140,6 +152,10 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
         /** Dispatches a tap only when an enabled service instance is connected. */
         fun tap(x: Float, y: Float, onComplete: ((Boolean) -> Unit)? = null): Boolean =
             activeService?.dispatchTap(x, y, onComplete) ?: false
+
+        /** Sets text only in the currently focused editable field of the visible app. */
+        fun setFocusedText(text: String): Boolean =
+            activeService?.setFocusedText(text) ?: false
 
         /** Dispatches a bounded swipe only when an enabled service instance is connected. */
         fun swipe(
