@@ -110,3 +110,14 @@ def test_robot_remains_blocked_without_independent_demo_execution_provider():
     assert "robot = null" in app
     assert "Independent DEMO account verification is required." in router
     assert "MT5 outcome still requires independent confirmation." in router
+
+
+def test_gemini_network_work_runs_off_the_capture_sampling_thread():
+    host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
+    capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
+    assert "newSingleThreadExecutor" in host
+    assert "PK-Gemini-Agent" in host
+    assert "visionExecutor.execute" in host
+    assert "jpeg.fill(0)" in host
+    assert "visionBusy.compareAndSet(false, true)" in host
+    assert "SAMPLE_INTERVAL_MS = 15_000L" in capture

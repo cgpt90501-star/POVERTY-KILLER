@@ -1,5 +1,7 @@
 package com.povertykiller.runtime
 
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 
 data class VisionFrameResult(
@@ -35,6 +37,9 @@ class ConnectedPovertyKillerRuntimeHost(
 
     private val visionBusy = AtomicBoolean(false)
     private val robotBusy = AtomicBoolean(false)
+    private val visionExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "PK-Gemini-Agent").apply { isDaemon = true }
+    }
 
     init {
         PovertyKillerRuntimeStatus.configure(
@@ -63,31 +68,41 @@ class ConnectedPovertyKillerRuntimeHost(
         }
         if (!visionBusy.compareAndSet(false, true)) {
             jpeg.fill(0)
-            events.onAiStatus(false, "Previous AI frame is still processing; frame skipped.")
+            events.onAiStatus(false, "Gemini is still analysing the previous frame; this frame was skipped.")
             return
         }
 
         try {
-            val result = processor.processFrame(jpeg, capturedAtEpochMs)
-            PovertyKillerRuntimeStatus.setVisionResult(
-                verified = result.chartIdentityVerified,
-                symbol = result.symbol,
-                timeframe = result.timeframe,
-                accepted = result.analysisAccepted,
-                message = result.message
-            )
-            val ready = result.chartIdentityVerified &&
-                result.analysisAccepted &&
-                result.symbol.trim().uppercase().replace("/", "").removeSuffix("M") == "EURUSD" &&
-                result.timeframe.trim().uppercase() in SUPPORTED_TIMEFRAMES
-            events.onAiStatus(ready, result.message)
-        } catch (error: Exception) {
-            val message = "AI frame processing failed (\${error.javaClass.simpleName}); AI must WAIT."
-            PovertyKillerRuntimeStatus.clearVision(message)
-            events.onAiStatus(false, message)
-        } finally {
+            visionExecutor.execute {
+                try {
+                    val result = processor.processFrame(jpeg, capturedAtEpochMs)
+                    PovertyKillerRuntimeStatus.setVisionResult(
+                        verified = result.chartIdentityVerified,
+                        symbol = result.symbol,
+                        timeframe = result.timeframe,
+                        accepted = result.analysisAccepted,
+                        message = result.message
+                    )
+                    val ready = result.chartIdentityVerified &&
+                        result.analysisAccepted &&
+                        result.symbol.trim().uppercase().replace("/", "").removeSuffix("M") == "EURUSD" &&
+                        result.timeframe.trim().uppercase() in SUPPORTED_TIMEFRAMES
+                    events.onAiStatus(ready, result.message)
+                } catch (error: Exception) {
+                    val message = "AI frame processing failed (${error.javaClass.simpleName}); AI must WAIT."
+                    PovertyKillerRuntimeStatus.clearVision(message)
+                    events.onAiStatus(false, message)
+                } finally {
+                    jpeg.fill(0)
+                    visionBusy.set(false)
+                }
+            }
+        } catch (_: RejectedExecutionException) {
             jpeg.fill(0)
             visionBusy.set(false)
+            val message = "Gemini agent worker is unavailable. AI must WAIT."
+            PovertyKillerRuntimeStatus.clearVision(message)
+            events.onAiStatus(false, message)
         }
     }
 
@@ -114,7 +129,7 @@ class ConnectedPovertyKillerRuntimeHost(
             PovertyKillerRuntimeStatus.setRobotRunning(true, message)
             events.onRobotStatus(true, message)
         } catch (error: Exception) {
-            val message = "Robot cycle failed (\${error.javaClass.simpleName}); analysis paused."
+            val message = "Robot cycle failed (${error.javaClass.simpleName}); analysis paused."
             PovertyKillerRuntimeStatus.setRobotRunning(false, message)
             events.onRobotStatus(false, message)
         } finally {
@@ -129,7 +144,7 @@ class ConnectedPovertyKillerRuntimeHost(
 
     companion object {
         private val SUPPORTED_TIMEFRAMES = setOf("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")
-        private const val MAX_FRAME_AGE_MS = 120_000L
+        private const val MAX_FRAME_AGE_MS = 45_000L
     }
 }
 

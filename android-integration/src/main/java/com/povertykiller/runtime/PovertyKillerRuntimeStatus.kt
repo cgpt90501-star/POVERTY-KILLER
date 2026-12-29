@@ -1,7 +1,7 @@
 package com.povertykiller.runtime
 
 private val SUPPORTED_MT5_TIMEFRAMES = setOf("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")
-private const val MAX_VISION_AGE_MS = 45_000L
+private const val MAX_VISION_AGE_MS = 90_000L
 
 /**
  * One truthful status source for the Android dashboard and both foreground services.
