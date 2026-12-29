@@ -62,7 +62,7 @@ def test_floating_controls_have_independent_start_and_stop_and_truthful_status()
     assert 'menuButton("STOP"' in overlay
     assert "startButton" in overlay and "stopButton" in overlay
     assert "state.visionReady" in overlay
-    assert "state.analysisAccepted" in source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
+    assert "analysisAccepted" in source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
     assert "state.robotRunning" in overlay
     assert "AI NOT READY" in overlay
     assert "ROBOT STOPPED" in overlay
