@@ -35,6 +35,8 @@ data class TradingBrainResult(
     val stopLoss: Double?,
     val takeProfit: Double?,
     val suggestedLot: Double?,
+    val requestedTimeframes: List<String>,
+    val requestedIndicators: List<String>,
     val providerReady: Boolean,
     val requiresRiskGate: Boolean = true
 )
@@ -66,8 +68,8 @@ class PovertyKillerBrain(
                 return waitResult("MT5 chart frame is stale or has an invalid timestamp.")
             }
             if (!request.chartIdentityVerified ||
-                request.symbol.trim().uppercase(Locale.ROOT).replace("/", "") != "EURUSD" ||
-                request.timeframe.trim().uppercase(Locale.ROOT) != "M15"
+                request.symbol.trim().uppercase(Locale.ROOT).replace("/", "").let { it != "EURUSD" && it != "EURUSDM" } ||
+                request.timeframe.trim().uppercase(Locale.ROOT) !in SUPPORTED_TIMEFRAMES
             ) {
                 return waitResult("Verified EUR/USD M15 chart is required.")
             }
@@ -125,6 +127,8 @@ class PovertyKillerBrain(
                 stopLoss = stop,
                 takeProfit = target,
                 suggestedLot = lot,
+                requestedTimeframes = parseStringList(json, "requested_timeframes", SUPPORTED_TIMEFRAMES),
+                requestedIndicators = parseStringList(json, "requested_indicators", SUPPORTED_INDICATORS),
                 providerReady = true
             )
         } catch (_: Exception) {
@@ -132,7 +136,7 @@ class PovertyKillerBrain(
         }
     }
 
-    private fun waitResult(reason: String) = TradingBrainResult(
+    private fun parseStringList(json: JSONObject, field: String, allowed: Set<String>): List<String> {\n        val array = json.optJSONArray(field) ?: return emptyList()\n        return buildList {\n            for (index in 0 until array.length()) {\n                val value = array.optString(index).uppercase(Locale.ROOT)\n                if (value in allowed && value !in this) add(value)\n            }\n        }\n    }\n\n    private fun waitResult(reason: String) = TradingBrainResult(
         decision = TradingDecision.WAIT,
         confidence = 0.0,
         rationale = reason,
@@ -141,17 +145,18 @@ class PovertyKillerBrain(
         stopLoss = null,
         takeProfit = null,
         suggestedLot = null,
+        requestedTimeframes = emptyList(),
+        requestedIndicators = emptyList(),
         providerReady = planner != null
     )
 
     companion object {
         private const val MAX_FRAME_AGE_MS = 120_000L
         private const val MAX_INSTRUCTION_CHARS = 2_000
-        private const val MAX_TEXT_CHARS = 1_000
-
+        private const val MAX_TEXT_CHARS = 1_000\n        val SUPPORTED_TIMEFRAMES = setOf("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")\n        val SUPPORTED_INDICATORS = setOf("EMA", "SMA", "RSI", "MACD", "ATR", "BOLLINGER_BANDS", "STOCHASTIC", "ICHIMOKU", "VWAP", "SUPPORT_RESISTANCE")\n
         private val SYSTEM_PROMPT = """
             You are the single trading decision-making brain for POVERTY KILLER.
-            Analyse only the supplied in-memory MetaTrader 5 EUR/USD M15 chart,
+            Analyse the supplied in-memory MetaTrader 5 EUR/USD chart on its current timeframe. You may request further supported timeframes and indicators to inspect; do not assume M15 is always the best timeframe.
             the user's voice instruction and the supplied position context.
             The chart is the visual market source. Do not invent candles, prices,
             indicators, account facts, news or broker facts that are not visible
@@ -176,8 +181,7 @@ class PovertyKillerBrain(
               "entry_price": null,
               "stop_loss": null,
               "take_profit": null,
-              "suggested_lot": null
-            }
+                "suggested_lot": null,\n              "requested_timeframes": ["H4", "H1", "M15"],\n              "requested_indicators": ["EMA", "RSI", "ATR", "SUPPORT_RESISTANCE"]\n            }
             """.trimIndent()
     }
 }
