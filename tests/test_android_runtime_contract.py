@@ -13,9 +13,9 @@ def source(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def test_application_does_not_claim_unavailable_providers_are_configured():
+def test_application_wires_gemini_vision_but_keeps_robot_unconfigured():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
-    assert "vision = null" in app
+    assert "vision = GeminiVisionFrameProcessor(GeminiApiKeyStore(this))" in app
     assert "robot = null" in app
 
 
@@ -70,9 +70,18 @@ def test_floating_controls_have_independent_start_and_stop_and_truthful_status()
     assert "stopSession()" in overlay
 
 
-def test_missing_provider_is_not_claimed_connected():
+def test_gemini_provider_does_not_claim_robot_or_voice_is_connected():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     voice = source("android-integration/src/main/java/com/povertykiller/runtime/VoiceConversationService.kt")
-    assert "vision = null" in app
+    assert "GeminiVisionFrameProcessor" in app
     assert "robot = null" in app
     assert "AI brain is not connected yet" in voice
+
+def test_gemini_key_is_encrypted_and_never_embedded_in_source():
+    store = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiApiKeyStore.kt")
+    processor = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "AndroidKeyStore" in store
+    assert "AES/GCM/NoPadding" in store
+    assert "x-goog-api-key" in processor
+    assert "gemini-3.1-flash-lite" in processor
+    assert "apiKey=" not in processor
