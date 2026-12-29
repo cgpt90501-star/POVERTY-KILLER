@@ -80,8 +80,12 @@ class OverlayControlService : Service() {
             this, 611, Intent(this, com.povertykiller.app.MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID)
-            else @Suppress("DEPRECATION") Notification.Builder(this)
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
         val notification = builder
             .setSmallIcon(com.povertykiller.app.R.drawable.ic_stat_pk)
             .setContentTitle("POVERTY KILLER floating control")
