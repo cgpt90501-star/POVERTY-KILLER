@@ -106,8 +106,9 @@ def test_gemini_is_stateful_and_can_plan_its_next_observation():
 def test_capture_loop_is_repeated_and_gemini_readiness_expires_if_frames_stop():
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     status = source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
-    assert "SAMPLE_INTERVAL_MS = 15_000L" in capture
-    assert "handler?.postDelayed(this, SAMPLE_INTERVAL_MS)" in capture
+    assert "requestNextCapture(delayMs: Long)" in capture
+    assert "MONITOR_PAUSE_RECHECK_MS" in capture
+    assert "SAMPLE_INTERVAL_MS" not in capture
     assert "lastVisionAtEpochMs" in status
     assert "MAX_VISION_AGE_MS" in status
     assert "System.currentTimeMillis() - lastVisionAtEpochMs" in status
@@ -136,7 +137,7 @@ def test_gemini_network_work_runs_off_the_capture_sampling_thread():
     assert "visionExecutor.execute" in host
     assert "jpeg.fill(0)" in host
     assert "visionBusy.compareAndSet(false, true)" in host
-    assert "SAMPLE_INTERVAL_MS = 15_000L" in capture
+    assert "requestNextCapture(delayMs: Long)" in capture
 
 
 def test_gemini_rate_limits_trigger_bounded_backoff_instead_of_request_storm():
@@ -276,3 +277,15 @@ def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
     assert "saveLatestMarketContext(marketSnapshot)" in brain
     assert "User instructions guide your judgement" in brain
     assert "do not perform an action merely because a note mentions it" not in brain
+
+
+def test_gemini_controls_next_capture_timing_and_robot_actions_are_response_driven():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
+    capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
+    assert "next_capture_delay_ms" in brain
+    assert "nextCaptureDelayMs = nextCaptureDelayMs" in brain
+    assert "robotRunner?.runCycle()" in host
+    assert "Mt5VisionCaptureService.requestNextCapture(result.nextCaptureDelayMs)" in host
+    assert "after that it follows the next-observation delay selected by Gemini" in capture
+    assert "SAMPLE_INTERVAL_MS" not in capture
