@@ -418,13 +418,13 @@ class OverlayControlService : Service() {
             setTextColor(0xFFFFE7B5.toInt())
         }
         val hint = TextView(this).apply {
-            text = "GUIDANCE NOTES · may inform future analysis; never direct Robot actions"
+            text = "MARKET CHAT · discuss trades, strategy and your preferences"
             textSize = 9f
             setTextColor(0xFFB9C4CF.toInt())
             setPadding(0, dp(4), 0, dp(8))
         }
         guidanceTranscript = TextView(this).apply {
-            text = "GEMINI: Send me information or a reminder about what I should consider. I will reply briefly.\n\nThis conversation does not directly control MT5 or Robot."
+            text = "GEMINI: Talk to me naturally about the market, what I am seeing, my trading decisions, entries, exits or lot-size preferences. Your instructions can guide my next analysis.\n\nI keep trading independently when this chat is closed. Messages here do not directly tap MT5; I will apply relevant instructions through my normal chart-analysis and Robot validation process."
             textSize = 11f
             setTextColor(0xFFE0E7EF.toInt())
             setPadding(dp(9), dp(9), dp(9), dp(9))
