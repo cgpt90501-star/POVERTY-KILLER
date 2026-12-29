@@ -102,7 +102,9 @@ class Mt5VisionCaptureService : Service() {
         }
 
         startAsForeground()
-        if (Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this)) {
+        val overlayRequested = getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
+            .getBoolean("overlay_enabled", false)
+        if (overlayRequested && (Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this))) {
             try { startService(Intent(this, OverlayControlService::class.java)) } catch (_: Exception) { }
         }
         try {
@@ -243,7 +245,8 @@ class Mt5VisionCaptureService : Service() {
     }
 
     private fun stopCapture() {
-        try { stopService(Intent(this, OverlayControlService::class.java)) } catch (_: Exception) { }
+        // The floating control is an independent user preference; stopping
+        // screen capture must not remove the user's AssistiveTouch bubble.
         handler?.removeCallbacksAndMessages(null)
         capturePending.set(false)
         virtualDisplay?.release()
