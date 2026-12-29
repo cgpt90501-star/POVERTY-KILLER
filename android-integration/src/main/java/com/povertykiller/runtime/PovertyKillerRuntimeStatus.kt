@@ -10,6 +10,7 @@ data class RuntimeStatusSnapshot(
     val robotRunnerConfigured: Boolean = false,
     val captureActive: Boolean = false,
     val chartIdentityVerified: Boolean = false,
+    val analysisAccepted: Boolean = false,
     val symbol: String = "",
     val timeframe: String = "",
     val robotRunning: Boolean = false,
@@ -17,7 +18,7 @@ data class RuntimeStatusSnapshot(
     val robotMessage: String = "Robot market-data runner is not configured."
 ) {
     val visionReady: Boolean
-        get() = visionProcessorConfigured && captureActive &&
+        get() = visionProcessorConfigured && captureActive && analysisAccepted &&
             chartIdentityVerified && symbol == "EURUSD" && timeframe == "M15"
 
     val canStartAutomatic: Boolean
@@ -78,6 +79,7 @@ object PovertyKillerRuntimeStatus {
             normalizedTimeframe == "M15"
         current = current.copy(
             chartIdentityVerified = identityMatches,
+            analysisAccepted = accepted && identityMatches,
             symbol = if (identityMatches) normalizedSymbol else "",
             timeframe = if (identityMatches) normalizedTimeframe else "",
             aiMessage = if (accepted && identityMatches) message else "AI WAIT — $message"
@@ -88,6 +90,7 @@ object PovertyKillerRuntimeStatus {
     fun clearVision(message: String) {
         current = current.copy(
             chartIdentityVerified = false,
+            analysisAccepted = false,
             symbol = "",
             timeframe = "",
             aiMessage = message
