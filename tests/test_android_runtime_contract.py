@@ -1,8 +1,7 @@
-"""Regression checks for the Android AI/Robot integration boundary.
+"""Regression checks for the independent Android AI/Robot boundary.
 
-These tests protect the agreed separation until real providers are supplied:
-AI receives in-memory chart frames; Robot receives its own market snapshots.
-Neither missing provider may be represented as a successful connection.
+The AI provider is deliberately unconfigured during the reset. Robot and
+screen-capture components must not report successful AI analysis by themselves.
 """
 from pathlib import Path
 
@@ -25,7 +24,7 @@ def test_automatic_readiness_requires_verified_eurusd_supported_timeframe_and_bo
     assert "visionProcessorConfigured && captureActive" in status
     assert 'symbol == "EURUSD"' in status
     assert "SUPPORTED_MT5_TIMEFRAMES" in status
-    assert "normalizedInstrument == \"EURUSD\"" in status
+    assert "normalizedInstrument == \\"EURUSD\\"" in status
     assert "robotRunnerConfigured" in status
     assert "visionReady" in status
     assert "analysisAccepted" in status
@@ -56,7 +55,6 @@ def test_dashboard_manual_controls_do_not_authorize_execution():
     assert "never submits an order" in adapter
 
 
-
 def test_floating_controls_have_independent_start_and_stop_and_truthful_status():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     assert 'menuButton("START"' in overlay
@@ -71,29 +69,9 @@ def test_floating_controls_have_independent_start_and_stop_and_truthful_status()
     assert "stopSession()" in overlay
 
 
-def test_groq_provider_is_not_claimed_connected_until_runtime_adapter_exists():
+def test_missing_provider_is_not_claimed_connected():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     voice = source("android-integration/src/main/java/com/povertykiller/runtime/VoiceConversationService.kt")
     assert "vision = null" in app
     assert "robot = null" in app
     assert "AI brain is not connected yet" in voice
-
-
-
-def test_groq_vision_brain_supports_ai_selected_timeframes_and_indicators():
-    brain = source("engine/ai/groq_trading_brain.py")
-    assert 'DEFAULT_GROQ_VISION_MODEL = "qwen/qwen3.8-27b"' in brain
-    assert "GROQ_API_KEY" in brain
-    assert "requested_timeframes" in brain
-    assert "requested_indicators" in brain
-    assert "https://api.groq.com/openai/v1/chat/completions" in brain
-    assert "Never claim an order was placed" in brain
-
-
-def test_android_brain_accepts_supported_timeframes_and_parses_scan_requests():
-    brain = source("app/src/main/java/com/povertykiller/ai/PovertyKillerBrain.kt")
-    assert "SUPPORTED_TIMEFRAMES" in brain
-    assert "SUPPORTED_INDICATORS" in brain
-    assert 'parseStringList(json, "requested_timeframes"' in brain
-    assert 'parseStringList(json, "requested_indicators"' in brain
-    assert "request.timeframe.trim().uppercase(Locale.ROOT) !in SUPPORTED_TIMEFRAMES" in brain
