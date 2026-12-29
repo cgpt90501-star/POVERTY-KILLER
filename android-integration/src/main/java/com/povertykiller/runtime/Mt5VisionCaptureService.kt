@@ -100,6 +100,9 @@ class Mt5VisionCaptureService : Service() {
         }
 
         startAsForeground()
+        if (Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this)) {
+            try { startService(Intent(this, OverlayControlService::class.java)) } catch (_: Exception) { }
+        }
         try {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             projection = manager.getMediaProjection(resultCode, resultData)
@@ -226,6 +229,7 @@ class Mt5VisionCaptureService : Service() {
     }
 
     private fun stopCapture() {
+        try { stopService(Intent(this, OverlayControlService::class.java)) } catch (_: Exception) { }
         handler?.removeCallbacksAndMessages(null)
         capturePending.set(false)
         virtualDisplay?.release()

@@ -63,7 +63,10 @@ class MainActivity : ComponentActivity() {
             dashboard.loadUrl("file:///android_asset/index.html")
         }
 
-        dashboard.postDelayed({ dispatchRuntimeStatus() }, 350)
+        dashboard.postDelayed({
+            dispatchRuntimeStatus()
+            if (intent?.action == ACTION_START_FROM_OVERLAY) DashboardBridge().startSession()
+        }, 350)
     }
 
     fun publishDashboardEvent(eventName: String, detailJson: String): Boolean {
@@ -146,6 +149,18 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun startSession(): String {
+            if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this@MainActivity)) {
+                return try {
+                    runOnUiThread {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            android.net.Uri.parse("package:$packageName")))
+                    }
+                    JSONObject().put("ok", false).put("permissionRequired", true)
+                        .put("message", "Allow display over other apps, return to POVERTY KILLER, then tap START again.").toString()
+                } catch (error: Exception) {
+                    JSONObject().put("ok", false).put("message", "Could not open floating-control permission: ${error.javaClass.simpleName}").toString()
+                }
+            }
             if (!com.povertykiller.runtime.Mt5RobotAccessibilityService.isEnabled(this@MainActivity)) {
                 return try {
                     runOnUiThread {
@@ -329,6 +344,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == ACTION_START_FROM_OVERLAY) {
+            dashboard.post { DashboardBridge().startSession() }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (::dashboard.isInitialized) dispatchRuntimeStatus()
@@ -358,6 +381,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        const val ACTION_START_FROM_OVERLAY = "com.povertykiller.action.START_FROM_OVERLAY"
+
         @Volatile
         private var activeActivity: MainActivity? = null
 

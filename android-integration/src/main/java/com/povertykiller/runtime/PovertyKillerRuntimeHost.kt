@@ -12,6 +12,10 @@ interface PovertyKillerRuntimeHost {
     fun onVisionUnavailable(reason: String)
     fun runRobotCycle()
     fun onRobotRuntimeState(running: Boolean, detail: String)
+
+    /** Voice conversation is informational only; it cannot issue Robot actions directly. */
+    fun onVoiceMessage(message: String): String =
+        "I heard you, but the AI conversation controller is not connected yet. Trading remains governed by the AI runtime."
 }
 
 /** Register from Application.onCreate(); services fail closed if no host exists. */
