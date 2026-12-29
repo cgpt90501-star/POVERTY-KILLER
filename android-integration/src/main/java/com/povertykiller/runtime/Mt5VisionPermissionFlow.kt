@@ -43,6 +43,13 @@ class Mt5VisionPermissionFlow(
     /** Call only after the user taps the single Start control. */
     fun request() {
         if (waitingForCaptureConsent) return
+        if (!PovertyKillerRuntimeStatus.snapshot().visionProcessorConfigured) {
+            val message = "AI vision service is not connected. Screen capture was not started."
+            PovertyKillerRuntimeStatus.clearVision(message)
+            onStatus(false, message)
+            com.povertykiller.app.MainActivity.dispatchFromRuntime()
+            return
+        }
         launchCaptureConsent()
     }
 
