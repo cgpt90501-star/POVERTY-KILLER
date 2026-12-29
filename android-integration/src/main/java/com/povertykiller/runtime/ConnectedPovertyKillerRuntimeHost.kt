@@ -38,6 +38,7 @@ fun interface RobotCycleRunner {
 
 interface VisionResultConsumer {
     fun onVisionResult(result: VisionFrameResult)
+    fun onVisionUnavailable(reason: String) {}
 }
 
 interface RuntimeFeatureEvents {
@@ -72,6 +73,7 @@ class ConnectedPovertyKillerRuntimeHost(
             jpeg.fill(0)
             val message = "AI vision processor is not configured. AI must WAIT."
             PovertyKillerRuntimeStatus.clearVision(message)
+            (robotRunner as? VisionResultConsumer)?.onVisionUnavailable(message)
             events.onAiStatus(false, message)
             return
         }
@@ -81,6 +83,7 @@ class ConnectedPovertyKillerRuntimeHost(
             jpeg.fill(0)
             val message = "Screen frame is empty or stale. AI must WAIT."
             PovertyKillerRuntimeStatus.clearVision(message)
+            (robotRunner as? VisionResultConsumer)?.onVisionUnavailable(message)
             events.onAiStatus(false, message)
             return
         }
@@ -117,6 +120,7 @@ class ConnectedPovertyKillerRuntimeHost(
                 } catch (error: Exception) {
                     val message = "AI frame processing failed (${error.javaClass.simpleName}); AI must WAIT."
                     PovertyKillerRuntimeStatus.clearVision(message)
+                    (robotRunner as? VisionResultConsumer)?.onVisionUnavailable(message)
                     events.onAiStatus(false, message)
                 } finally {
                     jpeg.fill(0)
@@ -134,6 +138,7 @@ class ConnectedPovertyKillerRuntimeHost(
 
     override fun onVisionUnavailable(reason: String) {
         PovertyKillerRuntimeStatus.clearVision(reason)
+        (robotRunner as? VisionResultConsumer)?.onVisionUnavailable(reason)
         events.onAiStatus(false, reason)
     }
 

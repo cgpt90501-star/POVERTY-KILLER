@@ -22,6 +22,10 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
 
     override fun onVisionResult(result: VisionFrameResult) { latest = result }
 
+    override fun onVisionUnavailable(reason: String) {
+        latest = null
+    }
+
     @Synchronized
     override fun runCycle() {
         val result = latest ?: run {

@@ -158,3 +158,11 @@ def test_main_start_button_queues_robot_and_starts_it_after_capture():
     assert "dispatchRuntimeStatus()" in activity
     assert "Robot will start automatically, then open MT5." in activity
     assert 'putBoolean("robot_start_pending", false)' in activity
+
+
+def test_vision_loss_clears_pending_robot_action():
+    host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    assert "onVisionUnavailable(reason: String)" in host
+    assert "onVisionUnavailable(reason)" in host
+    assert "latest = null" in runner
