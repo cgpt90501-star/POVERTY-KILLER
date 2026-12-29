@@ -18,8 +18,8 @@ import android.os.PowerManager
  *
  * It never receives MT5 screenshots and never invokes the AI host method.
  * The Application adapter must obtain a fresh, validated RobotSnapshot and
- * pass it to the existing deterministic RobotTradingEngine, then use the
- * protected DEMO-only execution gateway. Missing/stale data must produce WAIT.
+ * pass it to Gemini's visible-screen Robot runner. Missing/stale screen
+ * evidence or unavailable Android accessibility must produce WAIT.
  */
 class RobotBackgroundService : Service() {
     private var thread: HandlerThread? = null
@@ -143,7 +143,7 @@ class RobotBackgroundService : Service() {
         return builder
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle("POVERTY KILLER — Robot running")
-            .setContentText("Independent background Robot service. DEMO safeguards remain required.")
+            .setContentText("Independent background Robot service. Waiting for fresh MT5 screen evidence.")
             .setOngoing(true)
             .addAction(android.R.drawable.ic_media_play, "Start Robot", startPending)
             .addAction(android.R.drawable.ic_media_pause, "Stop Robot", stopPending)
