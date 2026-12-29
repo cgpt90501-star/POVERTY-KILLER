@@ -11,7 +11,7 @@ def source(path: str) -> str:
 
 def test_application_wires_gemini_vision_and_screen_robot():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
-    assert "val gemini = GeminiVisionFrameProcessor(GeminiApiKeyStore(this))" in app
+    assert "val gemini = GeminiVisionFrameProcessor(GeminiApiKeyStore(this), GeminiGuidanceMemory(this))" in app
     assert "vision = gemini" in app
     assert "robot = GeminiScreenRobotRunner(this)" in app
     assert "robot = null" not in app
