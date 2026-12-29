@@ -78,8 +78,8 @@ class ConnectedPovertyKillerRuntimeHost(
             )
             val ready = result.chartIdentityVerified &&
                 result.analysisAccepted &&
-                result.symbol.trim().uppercase().replace("/", "") == "EURUSD" &&
-                result.timeframe.trim().uppercase() == "M15"
+                result.symbol.trim().uppercase().replace("/", "").removeSuffix("M") == "EURUSD" &&
+                result.timeframe.trim().uppercase() in SUPPORTED_TIMEFRAMES
             events.onAiStatus(ready, result.message)
         } catch (error: Exception) {
             val message = "AI frame processing failed (\${error.javaClass.simpleName}); AI must WAIT."
@@ -128,6 +128,7 @@ class ConnectedPovertyKillerRuntimeHost(
     }
 
     companion object {
+        private val SUPPORTED_TIMEFRAMES = setOf("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")
         private const val MAX_FRAME_AGE_MS = 120_000L
     }
 }
