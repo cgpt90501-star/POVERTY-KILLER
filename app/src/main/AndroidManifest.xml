@@ -32,6 +32,18 @@
             android:foregroundServiceType="mediaProjection" />
 
         <service
+            android:name="com.povertykiller.runtime.Mt5RobotAccessibilityService"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/pk_robot_accessibility_service" />
+        </service>
+
+        <service
             android:name="com.povertykiller.runtime.RobotBackgroundService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
