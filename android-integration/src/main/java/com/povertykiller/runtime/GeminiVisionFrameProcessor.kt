@@ -99,6 +99,11 @@ class GeminiVisionFrameProcessor(
               inspect open orders, change timeframe, or inspect an order Close/Modify menu. Suggestions
               are not actions; choose WAIT until acting is safe.
             - Do not assume a fixed strategy, indicator combination, session or trade frequency.
+            - YOU control the next observation request. After each analysis choose next_capture_delay_ms
+              based on what you need to inspect next: use a short delay when confirming a UI action or fast
+              market change, and a longer delay when waiting for a meaningful candle or setup. Do not use
+              a fixed periodic schedule. The Android host will capture one bootstrap frame at session start;
+              after that it follows your requested delay. Keep the delay between 1000 and 120000 milliseconds.
             - Be willing to WAIT. Confidence must reflect evidence, not optimism.
             - Previous notes are memory; the current screenshot is current market truth.
 
@@ -129,6 +134,7 @@ class GeminiVisionFrameProcessor(
             suggestions relevant to this screen, e.g. inspect balance/margin or switch timeframe),
             market_context (short string), plan (short next-investigation plan),
             next_observation (CONTINUE,REQUEST_TIMEFRAME,WAIT_FOR_CHANGE,NEED_CLEARER_SCREEN),
+            next_capture_delay_ms (integer 1000..120000; your chosen delay until the next screenshot),
             requested_timeframe (supported timeframe or empty), watch_for (short string),
             invalidation (short string), setup_strength (weak,moderate,strong,unknown),
             account_mode (DEMO,REAL,UNKNOWN), next_action (WAIT,TAP,SWIPE,TYPE_TEXT),
@@ -160,6 +166,7 @@ class GeminiVisionFrameProcessor(
         val plan = parsed.optString("plan", "").take(160)
         val nextObservation = parsed.optString("next_observation", "CONTINUE").uppercase()
         val requestedTimeframe = parsed.optString("requested_timeframe", "").uppercase()
+        val nextCaptureDelayMs = parsed.optLong("next_capture_delay_ms", 5_000L).coerceIn(1_000L, 120_000L)
         val watchFor = parsed.optString("watch_for", "").take(120)
         val invalidation = parsed.optString("invalidation", "").take(120)
         val accountMode = parsed.optString("account_mode", "UNKNOWN").uppercase()
@@ -233,7 +240,8 @@ class GeminiVisionFrameProcessor(
             actionEndY = if (accepted && actionEndY.isFinite()) actionEndY else 0.0,
             actionText = if (accepted) actionText else "",
             actionReason = if (accepted) actionReason else "AI response was not validated.",
-            visibleOrderState = if (accepted) orderState else "UNKNOWN"
+            visibleOrderState = if (accepted) orderState else "UNKNOWN",
+            nextCaptureDelayMs = nextCaptureDelayMs
         )
     }
 
