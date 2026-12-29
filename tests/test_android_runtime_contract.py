@@ -11,7 +11,8 @@ def source(path: str) -> str:
 
 def test_application_wires_gemini_vision_and_screen_robot():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
-    assert "vision = GeminiVisionFrameProcessor(GeminiApiKeyStore(this))" in app
+    assert "val gemini = GeminiVisionFrameProcessor(GeminiApiKeyStore(this))" in app
+    assert "vision = gemini" in app
     assert "robot = GeminiScreenRobotRunner(this)" in app
     assert "robot = null" not in app
 
@@ -93,7 +94,8 @@ def test_gemini_is_stateful_and_can_plan_its_next_observation():
     assert "REQUEST_TIMEFRAME" in processor
     assert "requested_timeframe" in processor
     assert "not a fixed-indicator signal generator" in processor
-    assert "Analysis only; no order was sent." in processor
+    assert "visible_order_state" in processor
+    assert "next_action" in processor
 
 
 def test_capture_loop_is_repeated_and_gemini_readiness_expires_if_frames_stop():
