@@ -124,6 +124,10 @@ object PovertyKillerRuntimeStatus {
             symbol = "",
             timeframe = "",
             aiMessage = message,
+            aiDecision = "WAIT",
+            aiConfidence = 0.0,
+            aiRationale = message.take(220),
+            requestedTimeframe = "",
             lastVisionAtEpochMs = 0L
         )
     }
