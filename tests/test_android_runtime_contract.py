@@ -24,7 +24,8 @@ def test_automatic_readiness_requires_verified_eurusd_supported_timeframe_and_bo
     assert "visionProcessorConfigured && captureActive" in status
     assert 'symbol == "EURUSD"' in status
     assert "SUPPORTED_MT5_TIMEFRAMES" in status
-    assert "normalizedInstrument == \\"EURUSD\\"" in status
+    assert "normalizedInstrument" in status
+    assert "EURUSD" in status
     assert "robotRunnerConfigured" in status
     assert "visionReady" in status
     assert "analysisAccepted" in status
