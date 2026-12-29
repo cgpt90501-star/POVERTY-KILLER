@@ -279,6 +279,10 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun startSession(): String {
+            if (!geminiKeyStore.hasKey()) {
+                return JSONObject().put("ok", false)
+                    .put("message", "Add your Gemini API key in Settings before starting MT5 AI reading.").toString()
+            }
             if (!com.povertykiller.runtime.Mt5RobotAccessibilityService.isEnabled(this@MainActivity)) {
                 return try {
                     runOnUiThread {

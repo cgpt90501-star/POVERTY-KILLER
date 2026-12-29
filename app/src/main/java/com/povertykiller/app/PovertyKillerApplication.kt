@@ -12,11 +12,10 @@ class PovertyKillerApplication : Application() {
         super.onCreate()
 
         /*
-         * The app currently has no Android-side implementation of the Python
-         * AI processor or the Robot snapshot provider. Keep both ports null
-         * until real implementations are connected. This is intentional:
-         * a dashboard or screen-capture service must never be mistaken for
-         * a functioning AI engine or a market-data source.
+         * Gemini vision is connected through a provider-specific processor.
+         * Its API key is entered by the user and encrypted with Android Keystore.
+         * The Robot snapshot provider remains null until an independently
+         * verified DEMO market-data and execution integration exists.
          */
         PovertyKillerRuntimeInstaller.install(
             vision = GeminiVisionFrameProcessor(GeminiApiKeyStore(this)),
