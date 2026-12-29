@@ -3,6 +3,8 @@ package com.povertykiller.app
 import android.app.Application
 import com.povertykiller.runtime.PovertyKillerRuntimeInstaller
 import com.povertykiller.runtime.RuntimeFeatureEvents
+import com.povertykiller.runtime.GeminiApiKeyStore
+import com.povertykiller.runtime.GeminiVisionFrameProcessor
 
 class PovertyKillerApplication : Application() {
 
@@ -17,7 +19,7 @@ class PovertyKillerApplication : Application() {
          * a functioning AI engine or a market-data source.
          */
         PovertyKillerRuntimeInstaller.install(
-            vision = null,
+            vision = GeminiVisionFrameProcessor(GeminiApiKeyStore(this)),
             robot = null,
             events = object : RuntimeFeatureEvents {
                 override fun onAiStatus(ready: Boolean, detail: String) {

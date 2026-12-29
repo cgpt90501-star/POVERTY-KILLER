@@ -1,12 +1,15 @@
 package com.povertykiller.app
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.text.InputType
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -17,17 +20,23 @@ import com.povertykiller.runtime.PovertyKillerRuntimeStatus
 import com.povertykiller.runtime.RobotBackgroundService
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
 
     private lateinit var dashboard: WebView
     private lateinit var launchView: PremiumLaunchView
     private lateinit var visionPermissionFlow: com.povertykiller.runtime.Mt5VisionPermissionFlow
+    private lateinit var geminiKeyStore: com.povertykiller.runtime.GeminiApiKeyStore
+    private lateinit var geminiProcessor: com.povertykiller.runtime.GeminiVisionFrameProcessor
+    private val geminiExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         activeActivity = this
+        geminiKeyStore = com.povertykiller.runtime.GeminiApiKeyStore(this)
+        geminiProcessor = com.povertykiller.runtime.GeminiVisionFrameProcessor(geminiKeyStore)
         window.statusBarColor = Color.rgb(7, 10, 12)
         window.navigationBarColor = Color.rgb(7, 10, 12)
 
@@ -95,7 +104,8 @@ class MainActivity : ComponentActivity() {
             "pk:runtime-status",
             "pk:ai-analysis-update",
             "pk:automatic-status",
-            "pk:manual-order-result"
+            "pk:manual-order-result",
+            "pk:gemini-test-result"
         )
         if (eventName !in allowedEvents || !::dashboard.isInitialized) return false
 
@@ -160,7 +170,70 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+
+    private fun openGeminiKeyDialog() {
+        val input = EditText(this).apply {
+            hint = "Paste Gemini API key"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            isSingleLine = true
+            setSelectAllOnFocus(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Connect Gemini AI")
+            .setMessage("Your key is encrypted with Android Keystore and stays on this phone. Do not share it.")
+            .setView(input)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("SAVE KEY") { _, _ ->
+                try {
+                    geminiKeyStore.save(input.text?.toString().orEmpty())
+                    publishDashboardEvent("pk:gemini-test-result",
+                        JSONObject().put("success", true)
+                            .put("message", "Gemini API key saved securely on this phone.").toString())
+                } catch (error: Exception) {
+                    publishDashboardEvent("pk:gemini-test-result",
+                        JSONObject().put("success", false)
+                            .put("message", error.message ?: "Could not save Gemini API key.").toString())
+                }
+                input.text?.clear()
+            }
+            .show()
+    }
+
     inner class DashboardBridge {
+
+        @JavascriptInterface
+        fun openGeminiKeyDialog(): String {
+            runOnUiThread { this@MainActivity.openGeminiKeyDialog() }
+            return JSONObject().put("ok", true).put("message", "Opening secure key entry.").toString()
+        }
+
+        @JavascriptInterface
+        fun getGeminiStatus(): String = JSONObject()
+            .put("configured", geminiKeyStore.hasKey())
+            .put("model", com.povertykiller.runtime.GeminiVisionFrameProcessor.MODEL)
+            .put("message", if (geminiKeyStore.hasKey()) "API key saved securely on this phone." else "Gemini API key has not been added.")
+            .toString()
+
+        @JavascriptInterface
+        fun testGeminiConnection(): String {
+            if (!geminiKeyStore.hasKey()) {
+                return JSONObject().put("ok", false).put("message", "Add your Gemini API key first.").toString()
+            }
+            geminiExecutor.execute {
+                try {
+                    val message = geminiProcessor.testConnection()
+                    publishDashboardEvent("pk:gemini-test-result",
+                        JSONObject().put("success", true).put("message", message).toString())
+                } catch (error: Exception) {
+                    publishDashboardEvent("pk:gemini-test-result",
+                        JSONObject().put("success", false)
+                            .put("message", error.message ?: "Gemini connection test failed.").toString())
+                }
+            }
+            return JSONObject().put("ok", true).put("pending", true)
+                .put("message", "Testing a real Gemini API request.").toString()
+        }
+
 
         @JavascriptInterface
         fun getRuntimeStatus(): String = runtimeJson().toString()
@@ -250,6 +323,10 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun connectEverything(): String {
+            if (!geminiKeyStore.hasKey()) {
+                return JSONObject().put("ok", false).put("connected", false)
+                    .put("message", "Add your Gemini API key in Settings before connecting MT5.").toString()
+            }
             val state = PovertyKillerRuntimeStatus.snapshot()
 
             if (state.visionProcessorConfigured && !state.captureActive) {
@@ -426,6 +503,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (activeActivity === this) activeActivity = null
+        geminiExecutor.shutdownNow()
         if (::dashboard.isInitialized) {
             dashboard.removeJavascriptInterface("PovertyKillerAndroid")
             dashboard.stopLoading()

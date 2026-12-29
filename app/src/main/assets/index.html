@@ -38,7 +38,7 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .overlay-state{margin-top:4px;color:#9e927b;font-size:10px;line-height:1.4}
 .overlay-button{min-width:102px;min-height:37px;padding:0 12px;border:1px solid #b38b48;border-radius:9px;background:linear-gradient(180deg,#5a421d,#2b2112);color:#f6dfac;font-size:10px;font-weight:900;letter-spacing:.06em}
 .overlay-button.off{border-color:#55504a;background:#191a1b;color:#c4bba9}
-.notice{position:fixed;left:50%;bottom:18px;transform:translate(-50%,12px);width:min(calc(100% - 28px),410px);padding:12px 14px;border:1px solid #bd984f;border-radius:10px;background:#17130c;color:#f3dfb5;text-align:center;font-size:12px;line-height:1.4;box-shadow:0 8px 28px #000b;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:5}
+.gemini-row{padding:13px 0;border-top:1px solid #ffffff14}.gemini-state{margin:6px 0 10px;color:#a99d85;font-size:10px;line-height:1.5}.gemini-actions{display:flex;gap:8px}.gemini-actions button{flex:1;min-height:38px;border:1px solid #b38b48;border-radius:9px;background:linear-gradient(180deg,#5a421d,#2b2112);color:#f6dfac;font-size:10px;font-weight:900;letter-spacing:.05em}.gemini-actions button.secondary{border-color:#55504a;background:#191a1b;color:#d4c9b2}.notice{position:fixed;left:50%;bottom:18px;transform:translate(-50%,12px);width:min(calc(100% - 28px),410px);padding:12px 14px;border:1px solid #bd984f;border-radius:10px;background:#17130c;color:#f3dfb5;text-align:center;font-size:12px;line-height:1.4;box-shadow:0 8px 28px #000b;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:5}
 .notice.show{opacity:1;transform:translate(-50%,0)}
 @media(max-height:650px){body{padding:8px}.shell{min-height:calc(100dvh - 16px);padding:15px}.eyebrow{margin-top:16px}.main-control{width:min(58vw,205px);margin:13px 0}.settings-toggle{margin-top:18px}}
 </style>
@@ -76,6 +76,15 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
       <button class="overlay-button" id="overlayButton" type="button">ENABLE</button>
     </div>
     <p class="settings-copy">When enabled, tap the ball to open controls. Tap outside the menu to close it. Drag the ball to move it. Disabling it removes the floating control.</p>
+    <div class="gemini-row">
+      <div class="overlay-label">GEMINI AI · gemini-3.1-flash-lite</div>
+      <div class="gemini-state" id="geminiState">Checking API-key setup…</div>
+      <div class="gemini-actions">
+        <button id="geminiKeyButton" type="button">ADD / REPLACE KEY</button>
+        <button id="geminiTestButton" class="secondary" type="button">TEST CONNECTION</button>
+      </div>
+      <p class="settings-copy">The key is encrypted on this phone. A connection test sends text only. Starting MT5 reading sends the visible screen image to Google for analysis; hide account numbers and personal details first. API use follows Google's data terms and usage limits.</p>
+    </div>
   </section>
 </main>
 <div class="notice" id="notice" role="status" aria-live="polite"></div>
@@ -106,6 +115,11 @@ function applySession(data){
  $('sessionState').innerHTML=state.active?'Screen session is <strong>active</strong>.':'Session is <strong>stopped</strong>.';
 }
 function refreshSession(){const d=call('getRuntimeStatus');if(d&&d.androidBridgeReady!==undefined)applySession(d);}
+function refreshGemini(){
+ const d=call('getGeminiStatus');if(!d||d.configured===undefined)return;
+ $('geminiState').textContent=d.message|| (d.configured?'API key saved':'API key missing');
+ $('geminiTestButton').disabled=!d.configured;
+}
 function refreshOverlay(){
  const d=call('getOverlayStatus');if(!d||d.permissionGranted===undefined)return;
  state.overlayPermission=!!d.permissionGranted;state.overlayEnabled=!!d.enabled;
@@ -133,7 +147,16 @@ $('settingsToggle').addEventListener('click',()=>{
  const open=$('settingsPanel').classList.toggle('open');
  $('settingsToggle').setAttribute('aria-expanded',open?'true':'false');
  $('settingsChevron').textContent=open?'−':'＋';
- if(open)refreshOverlay();
+ if(open){refreshOverlay();refreshGemini();}
+});
+$('geminiKeyButton').addEventListener('click',()=>{
+ const result=call('openGeminiKeyDialog');show(result.message||'Opening secure Gemini key entry…');
+});
+$('geminiTestButton').addEventListener('click',()=>{
+ const result=call('testGeminiConnection');show(result.message||'Testing Gemini…');
+});
+window.addEventListener('pk:gemini-test-result',event=>{
+ const d=event.detail||{};show(d.message||'Gemini test finished.');refreshGemini();
 });
 $('overlayButton').addEventListener('click',()=>{
  const result=call('setOverlayEnabled',!state.overlayEnabled);
@@ -143,7 +166,7 @@ $('overlayButton').addEventListener('click',()=>{
 });
 window.addEventListener('pk:runtime-status',event=>applySession(event.detail));
 window.addEventListener('pk:connection-error',event=>{state.starting=false;refreshSession();show((event.detail&&event.detail.message)||'Session could not start.');});
-refreshSession();refreshOverlay();
+refreshSession();refreshOverlay();refreshGemini();
 setInterval(refreshSession,1400);
 setInterval(refreshOverlay,2500);
 })();
