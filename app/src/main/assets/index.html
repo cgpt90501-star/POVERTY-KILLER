@@ -3,374 +3,149 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#070809">
-<title>BOT B · OPTION A · POVERTY KILLER</title>
+<meta name="theme-color" content="#08090b">
+<title>POVERTY KILLER</title>
 <style>
-:root{color-scheme:dark;--bg:#070809;--panel:#0d1013;--panel2:#111519;--gold:#c9a45c;--gold2:#f0d18a;--line:#5b4729;--muted:#85827a;--green:#8ce4ad;--red:#ef9b9b}
+:root{color-scheme:dark;--gold:#d7b36b;--gold2:#f5dda4;--muted:#a59a84;--line:#6d542d}
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:#050607;color:#eee;font-family:Arial,Roboto,sans-serif}
-body{min-height:100dvh;padding:10px 9px 14px;background:radial-gradient(ellipse at 4% 5%,rgba(20,83,154,.24),transparent 31%),radial-gradient(ellipse at 98% 96%,rgba(148,95,25,.19),transparent 30%),#050607}
-button,input{font:inherit}
-button{cursor:pointer;-webkit-tap-highlight-color:transparent}
-.app-shell{position:relative;width:min(100%,440px);min-height:calc(100dvh - 24px);margin:0 auto;padding:12px;border:1px solid #80643a;border-radius:25px;background:linear-gradient(145deg,rgba(20,22,24,.99),rgba(5,7,9,.99) 46%,rgba(13,12,10,.99));box-shadow:0 0 0 2px rgba(201,164,92,.12),0 18px 50px #000;display:flex;flex-direction:column;gap:10px;overflow:hidden}
-.app-shell:before,.app-shell:after{content:"";position:absolute;pointer-events:none;border-radius:50%;filter:blur(24px);opacity:.16}
-.app-shell:before{width:160px;height:160px;left:-110px;top:100px;background:#1268c7}
-.app-shell:after{width:170px;height:170px;right:-125px;bottom:15px;background:#b47a26}
-.header{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:3px 2px 8px;border-bottom:1px solid rgba(201,164,92,.35)}
-.brand{display:flex;align-items:center;gap:9px;min-width:0}
-.brand-mark{width:43px;height:43px;flex:0 0 43px;border:1px solid #b9944e;border-radius:13px;display:grid;place-items:center;background:linear-gradient(145deg,#30230f,#0b0c0e);color:#f4d58f;font-family:Georgia,serif;font-size:29px;font-weight:900;text-shadow:0 0 12px #bd8d35;box-shadow:inset 0 0 15px #9d762b33}
-.brand-copy{min-width:0}
-.brand-name{font-size:clamp(19px,5.3vw,25px);font-weight:900;letter-spacing:.045em;line-height:1.05;white-space:nowrap}
-.brand-name span{color:var(--gold2)}
-.brand-sub{margin-top:4px;color:#b99b61;font-size:9px;letter-spacing:.28em;font-weight:700}
-.version{margin-top:4px;color:#8b8170;font-size:9px;letter-spacing:.08em}
-.status-stack{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
-.status-pill{display:flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid #51442e;border-radius:999px;background:#12110e;color:#c7b68f;font-size:9px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
-.status-dot{width:6px;height:6px;border-radius:50%;background:#a17a37;box-shadow:0 0 7px #c49b4f}
-.instrument-tag{color:#9e927c;font-size:9px;letter-spacing:.06em;white-space:nowrap}
-.connection-actions{position:relative;z-index:1;display:grid;grid-template-columns:1fr;gap:8px}
-#sessionButton{min-height:48px;font-size:14px;letter-spacing:.14em}
-.session-note{position:relative;z-index:1;margin-top:-2px;color:#b9a77f;text-align:center;font-size:9px;letter-spacing:.035em}
-.trade-row,.strength-panel,.bottom-grid{display:none!important}
-.action-btn{min-height:34px;padding:7px 5px;border:1px solid #9c793d;border-radius:8px;background:linear-gradient(180deg,#30240f,#15120c);color:#f2d89b;font-size:10px;font-weight:900;letter-spacing:.045em;box-shadow:inset 0 1px #ffffff0b}
-.action-btn:active,.gold-btn:active,.order-btn:active{transform:translateY(1px);filter:brightness(1.2)}
-.action-btn:disabled{opacity:.45;cursor:not-allowed}
-.trade-row{position:relative;z-index:1;display:grid;grid-template-columns:.86fr 1.38fr .86fr;gap:8px;min-height:157px}
-.side-card{min-width:0;border:1px solid #4c4b3d;border-radius:15px;background:linear-gradient(160deg,#15201b,#0b100e 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:9px 4px;box-shadow:inset 0 0 18px #8b9c4b0a}
-.side-card.sell{border-color:#59413e;background:linear-gradient(160deg,#211716,#100d0e 75%);box-shadow:inset 0 0 18px #a04c4c0a}
-.side-icon{width:40px;height:40px;border:1px solid #536b50;border-radius:50%;display:grid;place-items:center;color:#9cc99e;background:#101914}
-.sell .side-icon{border-color:#754d49;color:#d39b96;background:#1b1111}
-.side-title{font-size:clamp(16px,4.6vw,21px);font-weight:900;letter-spacing:.04em;color:#c2e0c4}
-.sell .side-title{color:#e3b2ad}
-.side-caption{font-size:8px;letter-spacing:.1em;color:#8c9b8c;text-align:center}
-.sell .side-caption{color:#a88b87}
-.risk-card{min-width:0;padding:9px 8px;border:1px solid #9c7942;border-radius:14px;background:linear-gradient(155deg,#1a1711,#0b0d0f 65%);display:flex;flex-direction:column;justify-content:space-between;gap:6px;box-shadow:inset 0 0 16px #c99b4310}
-.risk-heading{display:grid;grid-template-columns:1fr 1fr auto;align-items:center;gap:4px;color:#e0c17d;font-size:10px;font-weight:900;text-align:center}
-.risk-heading span:last-child{color:#f4d88f}
-.risk-field{width:100%;min-width:0;height:34px;padding:0 7px;border:1px solid #51442e;border-radius:7px;background:#0b0e10;color:#f4e7ca;font-size:12px;font-weight:800;text-align:center;outline:none}
-.risk-field:focus{border-color:#d7b46d;box-shadow:0 0 0 2px #d7b46d22}
-.risk-field::placeholder{color:#8d887e;opacity:1}
-.gold-btn{height:31px;border:1px solid #c49a4e;border-radius:7px;background:linear-gradient(180deg,#98733a,#5d431c);color:#fff1ce;font-size:11px;font-weight:900;letter-spacing:.12em}
-.ai-row{position:relative;z-index:1;display:grid;grid-template-columns:1fr 1.18fr 1fr;gap:7px;min-height:154px}
-.info-panel{min-width:0;border:1px solid #393b3b;border-radius:12px;background:linear-gradient(145deg,#101417,#090b0d);padding:9px 7px;display:flex;flex-direction:column;justify-content:space-between}
-.panel-label{display:flex;align-items:center;gap:5px;color:#c9b98f;font-size:10px;font-weight:700;white-space:nowrap}
-.panel-label svg{width:15px;height:15px;flex:0 0 15px}
-.big-value{font-size:23px;font-weight:900;text-align:center;color:#e6e4dc;line-height:1.1}
-.rsi-gauge{height:6px;border-radius:99px;background:linear-gradient(90deg,#b34a45,#c5a33f 50%,#2d9a62);opacity:.8}
-.gauge-labels{display:flex;justify-content:space-between;color:#817e75;font-size:8px}
-.small-state{align-self:center;min-width:58px;padding:3px 9px;border:1px solid #373a37;border-radius:99px;color:#aaa89f;font-size:9px;text-align:center}
-.ai-core{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:5px 0}
-.ai-title{font-family:Georgia,serif;color:#e7c574;font-size:29px;font-weight:700;letter-spacing:.12em;line-height:1}
-.ai-subtitle{font-size:8px;letter-spacing:.17em;color:#a99a7a;white-space:nowrap}
-.ai-orbit{position:relative;width:94px;height:94px;border:1px solid #71552d;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#302719 0%,#11100d 57%,#090a0b 72%);box-shadow:0 0 0 5px #b38a3320,0 0 0 10px #b38a3310,inset 0 0 22px #c59b4433}
-.ai-orbit:before,.ai-orbit:after{content:"";position:absolute;inset:8px;border:1px dashed #9b79444f;border-radius:50%}
-.ai-orbit:after{inset:17px;border-style:solid;border-color:#8a713e66}
-.ai-chip{position:relative;z-index:1;width:48px;height:48px;border:1px solid #a98a50;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#29251b,#0b0d0f);color:#e8d39f;font-size:20px;font-weight:900;box-shadow:0 0 16px #d0a14b25}
-.ai-state{color:#b5a37b;font-size:9px;font-weight:800;letter-spacing:.09em;text-align:center}
-.ma-stack{display:flex;flex-direction:column;gap:7px;min-height:0}
-.ma-card{flex:1;min-height:0;padding:8px 7px;border:1px solid #393b3b;border-radius:10px;background:linear-gradient(145deg,#111518,#090b0d);display:flex;flex-direction:column;justify-content:space-between}
-.ma-card .panel-label{font-size:9px}
-.ma-card .big-value{font-size:19px}
-.strength-panel{position:relative;z-index:1;min-height:65px;padding:8px 11px;border:1px solid #8a744a;border-radius:13px;background:linear-gradient(90deg,#0e291c 0%,#123a27 45%,#411c1c 55%,#241313 100%);display:grid;grid-template-columns:1fr 34px 1fr;align-items:center;gap:5px;overflow:hidden}
-.strength-panel:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#48b87916 0 49.7%,#df646416 50.3% 100%);pointer-events:none}
-.strength-side{position:relative;z-index:1;min-width:0}
-.strength-side:last-child{text-align:right}
-.strength-caption{color:#c5c6b6;font-size:9px;font-weight:700}
-.strength-value{margin-top:3px;color:#dce8dc;font-size:20px;font-weight:900;line-height:1}
-.strength-side:last-child .strength-value{color:#f0d8d5}
-.strength-mid{position:relative;z-index:1;width:30px;height:30px;border:1px solid #9d885d;border-radius:50%;display:grid;place-items:center;background:#111513;color:#d9c18d;font-size:17px}
-.bottom-grid{position:relative;z-index:1;display:grid;grid-template-columns:1.08fr 1fr;gap:8px;min-height:216px;flex:1}
-.market-card,.execution-card{min-width:0;border:1px solid #4b4639;border-radius:14px;background:linear-gradient(145deg,#121619,#090b0d);padding:10px}
-.market-title{display:flex;align-items:center;gap:7px;color:#d7b76e;font-size:11px;font-weight:800;margin-bottom:8px}
-.market-title svg{width:17px;height:17px}
-.market-list{display:flex;flex-direction:column;gap:0}
-.market-line{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:27px;border-bottom:1px solid #ffffff0b;color:#99958b;font-size:10px}
-.market-line:last-child{border-bottom:0}
-.market-line strong{max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#dedbd2;font-size:10px;font-weight:700;text-align:right}
-.symbol-value{color:#e5cc91!important}
-.execution-card{display:flex;flex-direction:column;justify-content:space-between;gap:8px}
-.order-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1}
-.order-btn{min-width:0;border:1px solid #47654d;border-radius:48px;background:linear-gradient(160deg,#17251c,#0a100d);color:#a9d5ad;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px 3px;box-shadow:inset 0 0 15px #4a9a4b12}
-.order-btn.sell{border-color:#694743;background:linear-gradient(160deg,#281b1b,#100d0e);color:#d9a4a0;box-shadow:inset 0 0 15px #a94a4a12}
-.order-icon{font-size:24px;line-height:1}
-.order-label{font-size:16px;font-weight:900}
-.order-sub{font-size:8px;letter-spacing:.06em;opacity:.78}
-.lot-control{display:grid;grid-template-columns:30px 1fr 30px;align-items:center;gap:5px;padding:5px;border:1px solid #8a6b39;border-radius:11px;background:#0c0e10}
-.lot-btn{height:29px;border:1px solid #62502f;border-radius:50%;background:#17140f;color:#e9cb8b;font-size:19px;line-height:1}
-.lot-value{min-width:0;color:#e9d4a5;text-align:center;font-size:17px;font-weight:900}
-.lot-label{grid-column:1/-1;color:#b79a62;text-align:center;font-size:9px;font-weight:800;letter-spacing:.12em}
-.notice{position:fixed;z-index:20;left:50%;bottom:18px;transform:translate(-50%,14px);width:min(calc(100% - 28px),410px);padding:11px 13px;border:1px solid #c49b52;border-radius:10px;background:#17130c;color:#f2dfb8;text-align:center;font-size:12px;line-height:1.4;box-shadow:0 8px 28px #000b;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+html,body{margin:0;min-height:100%;background:#070809;color:#f5f0e5;font-family:Arial,Roboto,sans-serif}
+body{min-height:100dvh;padding:16px 12px 24px;background:radial-gradient(ellipse at 50% 0%,#30231155,transparent 42%),linear-gradient(155deg,#090b0e,#050607 70%)}
+button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.shell{width:min(100%,430px);min-height:calc(100dvh - 40px);margin:auto;padding:clamp(18px,5vw,28px);border:1px solid #80633a;border-radius:25px;background:linear-gradient(150deg,#171717,#0b0d10 58%,#100e0a);box-shadow:0 0 0 2px #c69a4515,0 24px 60px #000b;display:flex;flex-direction:column;align-items:center}
+.brand{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 0 20px;border-bottom:1px solid #c9a45c44}
+.brand-mark{width:49px;height:49px;display:grid;place-items:center;border:1px solid var(--gold);border-radius:15px;background:linear-gradient(145deg,#3a2a12,#0b0d0f);color:var(--gold2);font:900 30px Georgia,serif;text-shadow:0 0 14px #c79c4c88}
+.brand-title{font-size:clamp(22px,6vw,28px);font-weight:900;letter-spacing:.1em}
+.brand-title span{color:var(--gold2)}
+.brand-sub{margin-top:5px;color:#b99a62;font-size:10px;letter-spacing:.25em;font-weight:700}
+.eyebrow{margin-top:34px;color:#bda16d;font-size:10px;letter-spacing:.24em;font-weight:800}
+.main-control{width:min(76vw,270px);aspect-ratio:1;margin:25px 0 18px;border-radius:50%;border:1px solid #e0bd70;background:radial-gradient(circle at 34% 25%,#4a371b,#21190d 42%,#0b0d0f 76%);box-shadow:0 0 0 8px #d4a64a12,0 0 0 17px #d4a64a0a,0 15px 45px #000,inset 0 0 28px #e2b75a28;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f7e4b8;transition:transform .12s,filter .12s}
+.main-control:active{transform:scale(.985);filter:brightness(1.2)}
+.main-control .power{font-size:38px;line-height:1;margin-bottom:13px}
+.main-control strong{font-size:clamp(22px,6vw,28px);letter-spacing:.16em}
+.main-control small{margin-top:9px;color:#c6ad7a;font-size:9px;letter-spacing:.2em}
+.main-control.active{border-color:#d99b70;background:radial-gradient(circle at 34% 25%,#55251b,#28100e 48%,#0b0d0f 78%);color:#ffd0c0;box-shadow:0 0 0 8px #c66d4a18,0 0 0 17px #c66d4a0b,0 15px 45px #000,inset 0 0 28px #d56c4c22}
+.session-state{min-height:22px;text-align:center;color:#c7b48d;font-size:11px;letter-spacing:.04em;line-height:1.5}
+.session-state strong{color:#f1d69c}
+.demo-note{margin-top:8px;color:#827b6e;text-align:center;font-size:9px;letter-spacing:.07em}
+.settings-toggle{width:100%;min-height:49px;margin-top:auto;padding:0 17px;border:1px solid #765a30;border-radius:12px;background:linear-gradient(180deg,#211a10,#11100d);color:#f0d59b;font-size:12px;font-weight:900;letter-spacing:.17em;text-align:left;display:flex;align-items:center;justify-content:space-between}
+.settings-toggle span:last-child{font-size:18px;color:#c6a45f}
+.settings{display:none;width:100%;margin-top:11px;padding:16px;border:1px solid #51432c;border-radius:14px;background:linear-gradient(145deg,#151719,#0a0c0e)}
+.settings.open{display:block}
+.settings-title{color:#e6c987;font-size:12px;font-weight:900;letter-spacing:.14em}
+.settings-copy{margin:8px 0 15px;color:#a8a092;font-size:11px;line-height:1.55}
+.overlay-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #ffffff14}
+.overlay-label{color:#eee5d2;font-size:12px;font-weight:700}
+.overlay-state{margin-top:4px;color:#9e927b;font-size:10px;line-height:1.4}
+.overlay-button{min-width:102px;min-height:37px;padding:0 12px;border:1px solid #b38b48;border-radius:9px;background:linear-gradient(180deg,#5a421d,#2b2112);color:#f6dfac;font-size:10px;font-weight:900;letter-spacing:.06em}
+.overlay-button.off{border-color:#55504a;background:#191a1b;color:#c4bba9}
+.notice{position:fixed;left:50%;bottom:18px;transform:translate(-50%,12px);width:min(calc(100% - 28px),410px);padding:12px 14px;border:1px solid #bd984f;border-radius:10px;background:#17130c;color:#f3dfb5;text-align:center;font-size:12px;line-height:1.4;box-shadow:0 8px 28px #000b;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:5}
 .notice.show{opacity:1;transform:translate(-50%,0)}
-.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media(max-width:360px){body{padding:5px}.app-shell{padding:9px;gap:8px;border-radius:19px}.trade-row{gap:5px;min-height:148px}.risk-card{padding:7px 5px}.risk-field{height:31px;font-size:11px}.ai-row{gap:5px;min-height:143px}.ai-orbit{width:78px;height:78px}.ai-chip{width:42px;height:42px}.ai-title{font-size:25px}.info-panel{padding:7px 5px}.big-value{font-size:20px}.bottom-grid{gap:6px}.market-card,.execution-card{padding:8px}.market-line{font-size:9px}.market-line strong{font-size:9px}.order-label{font-size:14px}}
-@media(max-height:700px) and (min-width:361px){.app-shell{gap:7px;padding:9px}.trade-row{min-height:137px}.ai-row{min-height:137px}.ai-orbit{width:78px;height:78px}.bottom-grid{min-height:190px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-height:650px){body{padding:8px}.shell{min-height:calc(100dvh - 16px);padding:15px}.eyebrow{margin-top:16px}.main-control{width:min(58vw,205px);margin:13px 0}.settings-toggle{margin-top:18px}}
 </style>
 </head>
 <body>
-<main class="app-shell" aria-label="BOT B Option A trading dashboard">
-<header class="header">
-  <div class="brand">
-    <div class="brand-mark" aria-hidden="true">B</div>
-    <div class="brand-copy">
-      <div class="brand-name">BOT <span>B</span></div>
-      <div class="brand-sub">OPTION A</div>
-      <div class="version">v2.4 PRO · EUR/USD</div>
+<main class="shell">
+  <header class="brand">
+    <div class="brand-mark">P</div>
+    <div>
+      <div class="brand-title">POVERTY <span>KILLER</span></div>
+      <div class="brand-sub">MT5 CONTROL SYSTEM</div>
     </div>
-  </div>
-  <div class="status-stack">
-    <div class="status-pill"><span class="status-dot" id="statusDot"></span><span id="connectionLabel">NOT CONNECTED</span></div>
-    <div class="instrument-tag">FOREX · EUR/USD</div>
-  </div>
-</header>
+  </header>
 
-<section class="connection-actions" aria-label="Autonomous session control">
-  <button class="action-btn" id="sessionButton" type="button" aria-pressed="false">START</button>
-</section>
-<div class="session-note">Keep MetaTrader 5 visible in Android split-screen. DEMO account only.</div>
+  <div class="eyebrow">SESSION CONTROL</div>
+  <button class="main-control" id="sessionButton" type="button" aria-pressed="false">
+    <span class="power" aria-hidden="true">⏻</span>
+    <strong id="sessionLabel">START</strong>
+    <small id="sessionSub">TAP TO BEGIN</small>
+  </button>
+  <div class="session-state" id="sessionState">Session is <strong>stopped</strong>.</div>
+  <div class="demo-note">EUR/USD · DEMO ONLY · KEEP MT5 VISIBLE IN SPLIT-SCREEN</div>
 
-<section class="trade-row" aria-label="Trading direction and risk controls">
-  <div class="side-card">
-    <div class="side-icon" aria-hidden="true">
-      <svg viewBox="0 0 32 32" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 24 13 16l5 4 9-11"/><path d="M19 9h8v8"/></svg>
+  <button class="settings-toggle" id="settingsToggle" type="button" aria-expanded="false">
+    <span>SETTINGS</span><span id="settingsChevron">＋</span>
+  </button>
+  <section class="settings" id="settingsPanel" aria-label="Floating control settings">
+    <div class="settings-title">FLOATING CONTROL</div>
+    <p class="settings-copy">Enable the small movable PK ball to control your session while MetaTrader 5 is on screen. Android will ask for permission to display over other apps.</p>
+    <div class="overlay-row">
+      <div>
+        <div class="overlay-label">Floating ball</div>
+        <div class="overlay-state" id="overlayState">Checking permission…</div>
+      </div>
+      <button class="overlay-button" id="overlayButton" type="button">ENABLE</button>
     </div>
-    <div class="side-title">BUY</div>
-    <div class="side-caption">▲ LONG</div>
-  </div>
-
-  <section class="risk-card" aria-label="Stop loss and take profit settings">
-    <div class="risk-heading"><span>SL</span><span>TP</span><span>SET</span></div>
-    <label class="visually-hidden" for="slInput">Stop Loss</label>
-    <input class="risk-field" id="slInput" type="number" step="0.00001" inputmode="decimal" placeholder="SL  --" aria-label="Stop Loss">
-    <label class="visually-hidden" for="tpInput">Take Profit</label>
-    <input class="risk-field" id="tpInput" type="number" step="0.00001" inputmode="decimal" placeholder="TP  --" aria-label="Take Profit">
-    <button class="gold-btn" id="setRisk" type="button">⚙ &nbsp; SET</button>
+    <p class="settings-copy">When enabled, tap the ball to open controls. Tap outside the menu to close it. Drag the ball to move it. Disabling it removes the floating control.</p>
   </section>
-
-  <div class="side-card sell">
-    <div class="side-icon" aria-hidden="true">
-      <svg viewBox="0 0 32 32" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 8 8 5-4 9 11"/><path d="M19 23h8v-8"/></svg>
-    </div>
-    <div class="side-title">SELL</div>
-    <div class="side-caption">▼ SHORT</div>
-  </div>
-</section>
-
-<section class="ai-row" aria-label="AI analysis indicators">
-  <div class="info-panel">
-    <div class="panel-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18a8 8 0 1 1 16 0"/><path d="m12 14 4-5"/><circle cx="12" cy="14" r="1"/></svg> RSI</div>
-    <div class="big-value" id="rsiValue">--</div>
-    <div class="rsi-gauge" aria-hidden="true"></div>
-    <div class="gauge-labels"><span>0</span><span>50</span><span>100</span></div>
-    <div class="small-state" id="rsiState">--</div>
-  </div>
-
-  <div class="ai-core">
-    <div class="ai-title">IRS</div>
-    <div class="ai-subtitle">INTELLIGENT SIGNAL</div>
-    <div class="ai-orbit" aria-hidden="true"><div class="ai-chip">AI</div></div>
-    <div class="ai-state" id="aiCaption">NOT CONNECTED</div>
-  </div>
-
-  <div class="ma-stack">
-    <div class="ma-card">
-      <div class="panel-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 19 8 13l4 3 8-10"/><path d="M15 6h5v5"/></svg> MA White</div>
-      <div class="big-value" id="maWhite">--</div>
-    </div>
-    <div class="ma-card">
-      <div class="panel-label"><svg viewBox="0 0 24 24" fill="none" stroke="#c79d4e" stroke-width="1.8"><path d="M3 19 8 13l4 3 8-10"/><path d="M15 6h5v5"/></svg> MA Yellow</div>
-      <div class="big-value" id="maYellow">--</div>
-    </div>
-  </div>
-</section>
-
-<section class="strength-panel" aria-label="Buy and sell strength">
-  <div class="strength-side">
-    <div class="strength-caption">↗ &nbsp; Buy Strength</div>
-    <div class="strength-value" id="buyStrength">--%</div>
-  </div>
-  <div class="strength-mid" aria-hidden="true">»</div>
-  <div class="strength-side">
-    <div class="strength-caption">Over Sell Strength &nbsp;↘</div>
-    <div class="strength-value" id="sellStrength">--%</div>
-  </div>
-</section>
-
-<section class="bottom-grid" aria-label="Market information and manual controls">
-  <section class="market-card" aria-label="Market data information">
-    <div class="market-title">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V11h4v9M10 20V5h4v15M16 20v-8h4v8"/><path d="M3 21h18"/></svg>
-      Market Data Info
-    </div>
-    <div class="market-list">
-      <div class="market-line"><span>Symbol</span><strong class="symbol-value" id="marketSymbol">EUR/USD</strong></div>
-      <div class="market-line"><span>Price</span><strong id="price">--</strong></div>
-      <div class="market-line"><span>Spread</span><strong id="spread">-- pips</strong></div>
-      <div class="market-line"><span>Session</span><strong id="session">--</strong></div>
-      <div class="market-line"><span>Timeframe</span><strong id="timeframe">M15</strong></div>
-      <div class="market-line"><span>Trend</span><strong id="trend">--</strong></div>
-    </div>
-  </section>
-
-  <section class="execution-card" aria-label="Manual trade request controls">
-    <div class="order-buttons">
-      <button class="order-btn" id="buyOrder" type="button" aria-label="Prepare manual BUY request">
-        <span class="order-icon" aria-hidden="true">⬆</span>
-        <span class="order-label">BUY</span>
-        <span class="order-sub">OPEN LONG</span>
-      </button>
-      <button class="order-btn sell" id="sellOrder" type="button" aria-label="Prepare manual SELL request">
-        <span class="order-icon" aria-hidden="true">▼</span>
-        <span class="order-label">SELL</span>
-        <span class="order-sub">OPEN SHORT</span>
-      </button>
-    </div>
-    <div class="lot-control" aria-label="Lot size control">
-      <div class="lot-label">LOT SIZE</div>
-      <button class="lot-btn" id="lotMinus" type="button" aria-label="Decrease lot size">−</button>
-      <div class="lot-value" id="lotValue">--</div>
-      <button class="lot-btn" id="lotPlus" type="button" aria-label="Increase lot size">+</button>
-    </div>
-  </section>
-</section>
-
-<div class="notice" id="notice" role="status" aria-live="polite"></div>
-<div class="visually-hidden" id="analysisState">WAITING FOR VERIFIED EUR/USD M15 CHART</div>
 </main>
-
+<div class="notice" id="notice" role="status" aria-live="polite"></div>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
-const state={lot:null,connected:false,automatic:false,canStartAutomatic:false,sessionActive:false,sessionStarting:false};
-let noticeTimer=null;
-
+const state={active:false,starting:false,overlayEnabled:false,overlayPermission:false};
+let noticeTimer=0;
 function show(message){
- const n=$('notice');
- n.textContent=String(message||'');
- n.classList.add('show');
- if(noticeTimer!==null)clearTimeout(noticeTimer);
- noticeTimer=setTimeout(()=>n.classList.remove('show'),5200);
+ const n=$('notice');n.textContent=String(message||'');n.classList.add('show');
+ if(noticeTimer)clearTimeout(noticeTimer);
+ noticeTimer=setTimeout(()=>n.classList.remove('show'),4800);
 }
-function nativeCall(name,...args){
+function call(name,...args){
  const bridge=window.PovertyKillerAndroid;
- if(!bridge||typeof bridge[name]!=='function'){
-  return {ok:false,message:'Android bridge is not available. Reopen the installed app.'};
- }
- try{
-  const raw=bridge[name](...args);
-  return typeof raw==='string'?JSON.parse(raw):raw;
- }catch(error){
-  return {ok:false,message:'Android request failed: '+error.message};
- }
+ if(!bridge||typeof bridge[name]!=='function')return {ok:false,message:'Android control is not available. Reopen the app.'};
+ try{const raw=bridge[name](...args);return typeof raw==='string'?JSON.parse(raw):raw;}
+ catch(error){return {ok:false,message:'Android request failed: '+error.message};}
 }
-function clearMarket(){
- for(const id of ['rsiValue','maWhite','maYellow','price','session','trend'])$(id).textContent='--';
- $('spread').textContent='-- pips';
- $('rsiState').textContent='--';
- $('buyStrength').textContent='--%';
- $('sellStrength').textContent='--%';
- $('marketSymbol').textContent='EUR/USD';
- $('timeframe').textContent='M15';
-}
-function applyStatus(data){
+function applySession(data){
  if(!data)return;
- state.sessionActive=!!data.captureActive;
- state.sessionStarting=false;
- state.connected=state.sessionActive;
- state.canStartAutomatic=!!data.canStartAutomatic;
- state.automatic=!!data.robotRunning;
- $('connectionLabel').textContent=state.sessionActive?'CAPTURE ACTIVE':'NOT STARTED';
- $('statusDot').style.background=state.sessionActive?'#65d58c':'#a17a37';
- $('statusDot').style.boxShadow=state.sessionActive?'0 0 8px #65d58c':'0 0 7px #c49b4f';
- $('sessionButton').textContent=state.sessionActive?'STOP':'START';
- $('sessionButton').disabled=state.sessionStarting;
- $('sessionButton').setAttribute('aria-pressed',state.sessionActive?'true':'false');
- $('aiCaption').textContent=data.visionReady?'AI READY':state.sessionActive?'CAPTURE ACTIVE · AI NOT CONNECTED':'NOT STARTED';
- if(data.visionReady){
-  $('analysisState').textContent='VERIFIED EUR/USD M15 CHART';
- }else{
-  $('analysisState').textContent=state.sessionActive?'SCREEN CAPTURE ACTIVE · AI MUST WAIT':'WAITING FOR USER TO START';
-  clearMarket();
- }
-}
-function refreshStatus(){
- const result=nativeCall('getRuntimeStatus');
- if(result&&result.androidBridgeReady!==undefined)applyStatus(result);
-}
-window.addEventListener('pk:runtime-status',event=>applyStatus(event.detail));
-window.addEventListener('pk:automatic-status',event=>{
- const d=event.detail||{};
- state.automatic=d.running===true;
- if(d.message)show(d.message);
-});
-window.addEventListener('pk:ai-analysis-update',event=>{
- const d=event.detail||{};
- $('aiCaption').textContent=d.verified?'AI READY':state.sessionActive?'CAPTURE ACTIVE · AI NOT CONNECTED':'NOT STARTED';
- if(d.message)show(d.message);
-});
-window.addEventListener('pk:connection-error',event=>{
- state.connected=false;
- state.sessionActive=false;
- state.sessionStarting=false;
- $('connectionLabel').textContent='NOT STARTED';
- $('statusDot').style.background='#a17a37';
- $('sessionButton').textContent='START';
+ state.active=!!data.captureActive;state.starting=false;
+ $('sessionButton').classList.toggle('active',state.active);
  $('sessionButton').disabled=false;
- show((event.detail&&event.detail.message)||'Screen observation could not start.');
-});
+ $('sessionButton').setAttribute('aria-pressed',state.active?'true':'false');
+ $('sessionLabel').textContent=state.active?'STOP':'START';
+ $('sessionSub').textContent=state.active?'TAP TO END SESSION':'TAP TO BEGIN';
+ $('sessionState').innerHTML=state.active?'Screen session is <strong>active</strong>.':'Session is <strong>stopped</strong>.';
+}
+function refreshSession(){const d=call('getRuntimeStatus');if(d&&d.androidBridgeReady!==undefined)applySession(d);}
+function refreshOverlay(){
+ const d=call('getOverlayStatus');if(!d||d.permissionGranted===undefined)return;
+ state.overlayPermission=!!d.permissionGranted;state.overlayEnabled=!!d.enabled;
+ $('overlayButton').textContent=state.overlayEnabled?'DISABLE':'ENABLE';
+ $('overlayButton').classList.toggle('off',state.overlayEnabled);
+ $('overlayState').textContent=state.overlayEnabled?'Enabled · floating ball is available':
+  state.overlayPermission?'Permission granted · floating ball is off':'Allow display over other apps to enable the ball';
+}
+window.pkRefreshOverlay=refreshOverlay;
 $('sessionButton').addEventListener('click',()=>{
- if(state.sessionStarting)return;
- if(state.sessionActive){
-  const result=nativeCall('stopSession');
-  if(result.ok!==true){show(result.message||'Stop request failed.');return;}
-  state.sessionActive=false;
-  state.sessionStarting=false;
-  $('sessionButton').textContent='START';
-  $('sessionButton').setAttribute('aria-pressed','false');
-  show(result.message||'Stopping screen observation...');
-  refreshStatus();
-  return;
+ if(state.starting)return;
+ if(state.active){
+  const result=call('stopSession');
+  if(result.ok!==true){show(result.message||'Could not stop the session.');return;}
+  show(result.message||'Session stop requested.');refreshSession();return;
  }
- state.sessionStarting=true;
- $('sessionButton').textContent='REQUESTING PERMISSION...';
- $('sessionButton').disabled=true;
- const result=nativeCall('startSession');
- if(result.ok!==true){
-  state.sessionStarting=false;
-  $('sessionButton').disabled=false;
-  $('sessionButton').textContent='START';
- }
- show(result.message||'Requesting Android screen-capture permission...');
+ state.starting=true;$('sessionButton').disabled=true;$('sessionLabel').textContent='WAIT';
+ $('sessionSub').textContent='CHECKING PERMISSIONS';
+ const result=call('startSession');
+ if(result.ok!==true){state.starting=false;$('sessionButton').disabled=false;$('sessionLabel').textContent='START';$('sessionSub').textContent='TAP TO BEGIN';}
+ show(result.message||'Starting the MT5 screen session…');
+ setTimeout(refreshSession,500);
 });
-$('buyOrder').addEventListener('click',()=>{
- if(!state.connected){show('Not Connected. Connect the required systems first.');return;}
- const result=nativeCall('prepareManualRequest','BUY',state.lot===null?'':state.lot.toFixed(2),$('slInput').value,$('tpInput').value);
- show(result.message||'Manual BUY request is not available.');
+$('settingsToggle').addEventListener('click',()=>{
+ const open=$('settingsPanel').classList.toggle('open');
+ $('settingsToggle').setAttribute('aria-expanded',open?'true':'false');
+ $('settingsChevron').textContent=open?'−':'＋';
+ if(open)refreshOverlay();
 });
-$('sellOrder').addEventListener('click',()=>{
- if(!state.connected){show('Not Connected. Connect the required systems first.');return;}
- const result=nativeCall('prepareManualRequest','SELL',state.lot===null?'':state.lot.toFixed(2),$('slInput').value,$('tpInput').value);
- show(result.message||'Manual SELL request is not available.');
+$('overlayButton').addEventListener('click',()=>{
+ const result=call('setOverlayEnabled',!state.overlayEnabled);
+ if(result.ok===false){show(result.message||'Floating control setting failed.');return;}
+ show(result.message||'Updating floating control…');
+ setTimeout(refreshOverlay,400);
 });
-$('lotPlus').addEventListener('click',()=>{
- state.lot=state.lot===null?0.01:Math.min(10,Math.round((state.lot+0.01)*100)/100);
- $('lotValue').textContent=state.lot.toFixed(2);
-});
-$('lotMinus').addEventListener('click',()=>{
- if(state.lot===null){show('Lot size is empty. Use + to set the first value.');return;}
- state.lot=Math.max(0.01,Math.round((state.lot-0.01)*100)/100);
- $('lotValue').textContent=state.lot.toFixed(2);
-});
-for(const id of ['slInput','tpInput'])$(id).addEventListener('focus',e=>e.target.select());
-$('setRisk').addEventListener('click',()=>{
- const sl=$('slInput').value.trim(),tp=$('tpInput').value.trim();
- if(!sl||!tp){show('Enter Stop Loss and Take Profit first.');return;}
- const result=nativeCall('setRisk',sl,tp);
- show(result.message||'Risk settings were not saved.');
-});
-clearMarket();
-refreshStatus();
-setTimeout(refreshStatus,500);
+window.addEventListener('pk:runtime-status',event=>applySession(event.detail));
+window.addEventListener('pk:connection-error',event=>{state.starting=false;refreshSession();show((event.detail&&event.detail.message)||'Session could not start.');});
+refreshSession();refreshOverlay();
+setInterval(refreshSession,1400);
+setInterval(refreshOverlay,2500);
 })();
 </script>
 </body>
