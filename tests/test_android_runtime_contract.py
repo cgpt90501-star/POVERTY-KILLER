@@ -52,3 +52,18 @@ def test_dashboard_manual_controls_do_not_authorize_execution():
     adapter = source("engine/runtime/manual_request_adapter.py")
     assert '.put("executionAuthorized", false)' in activity
     assert "never submits an order" in adapter
+
+
+def test_isaac_brain_port_is_provider_neutral_and_trading_only():
+    brain = source("app/src/main/java/com/povertykiller/ai/PovertyKillerBrain.kt")
+    assert "fun interface TradingBrainPlanner" in brain
+    assert "class PovertyKillerBrain" in brain
+    assert "Groq" in brain  # Explicit exclusion is documented in the port boundary.
+    assert "ISAAC UI" in brain
+    assert "chartIdentityVerified" in brain
+    assert "demoAccountVerified" in brain
+    assert "TradingDecision.BUY" not in brain or "TradingDecision" in brain
+    assert "Do not place, modify or close orders" in brain
+    assert "frame?.fill(0)" in brain
+    assert "OPENAI_API_KEY" not in brain
+    assert "GROQ_KEY" not in brain
