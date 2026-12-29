@@ -1,9 +1,6 @@
 # POVERTY KILLER Android runtime integration
 
-This folder adds the two Android-side service implementations requested for the
-AI MT5 Vision and the independent Robot background runtime. It is source code
-for integration into the Android application; this repository still has no
-Android Gradle app module, manifest, Activity, or Application class.
+This folder contains the Android runtime services used by the `:app` module. The app includes these sources through `app/build.gradle.kts` and wires the Gemini vision processor from its `Application` class.
 
 ## Separation
 
@@ -73,11 +70,10 @@ separate typed ports. This connects the service callbacks to the correct
 feature-specific handlers without coupling AI vision to Robot. The bridge is
 ready for the app layer to install local implementations.
 
-Gemini image analysis is now connected as a direct provider behind the vision port. This does not connect a broker API or execute orders. The Robot provider remains intentionally unconfigured until an independently verified DEMO market-data and execution integration exists. The repository still
-has no Android Gradle app module, Application class, or Activity, so the
-permission flow and installer cannot yet be invoked by real app buttons, and
-there is no Android build/test result. The actual local `VisionFrameProcessor`
-and `RobotCycleRunner` implementations must be supplied by the future app
-runtime; until then each service safely reports that its handler is not
-configured. Do not represent this source drop as a tested APK or a running
-trading system.
+Gemini image analysis is connected directly behind the vision port. This does
+not connect a broker API or execute orders. The Robot provider remains
+intentionally unconfigured until an independently verified DEMO market-data
+and execution integration exists. The Android app, manifest, Activity and
+Application are present in this repository. GitHub Actions builds and tests
+produce the current debug APK artifact. Do not represent this AI connection
+phase as a completed or safe autonomous trading system.
