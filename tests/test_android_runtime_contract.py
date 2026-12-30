@@ -521,3 +521,10 @@ def test_gemini_response_cannot_execute_or_complete_tasks_from_a_frame_that_turn
     assert "val frameStillFresh = (System.currentTimeMillis() - capturedAtEpochMs) in 0L..MAX_FRAME_AGE_MS" in brain
     assert "mt5ScreenVisible && frameStillFresh && decisionOk" in brain
     assert "screenshot became stale while Gemini was analysing it" in brain
+
+def test_one_time_guidance_task_requires_explicit_completed_status_before_clearing():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    completion_gate = brain.split("val taskCompletionEvidenceOk =", 1)[1].split("if (guidanceTaskStatus ==", 1)[0]
+    assert 'guidanceTaskStatus == "COMPLETED"' in completion_gate
+    assert 'guidanceTaskEvidence.isNotBlank()' in completion_gate
+    assert 'robotAction == "WAIT"' in completion_gate
