@@ -41,3 +41,10 @@ def test_failed_test_step_saves_screenshot_and_journals_path():
     assert "Failed test screenshot saved" in processor
     assert 'put("screenshotPath"' in ledger
     assert 'ledger.record(instruction.id, "FAILED", "TEST $failedAction press failed:' in runner
+
+
+def test_failed_screenshot_is_saved_in_gallery_and_linked_in_journal():
+    ledger = read_source("android-integration/src/main/java/com/povertykiller/runtime/RobotExecutionLedger.kt")
+    assert "MediaStore.Images.Media.EXTERNAL_CONTENT_URI" in ledger
+    assert "Environment.DIRECTORY_PICTURES + \"/POVERTY KILLER Test Failures\"" in ledger
+    assert 'put("screenshotPath", screenshotReference)' in ledger
