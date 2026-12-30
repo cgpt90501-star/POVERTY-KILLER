@@ -52,6 +52,7 @@ class GeminiVisionFrameProcessor(
         val guidanceTaskContext = activeGuidanceTask?.let {
             "Task ID: ${it.id}\nTask kind: ${it.kind}\nUser-authorized task: ${it.instruction}\nCreated at: ${it.createdAtEpochMs}\nExpires at: ${if (it.expiresAtEpochMs > 0L) it.expiresAtEpochMs else "until user cancels or replaces it"}"
         } ?: "No active conversational Robot task."
+        val bossState = guidanceMemory?.readBossStateJson() ?: "{}"
         val foregroundPackage = Mt5RobotAccessibilityService.activePackage()
         val pendingExecutionRecord = executionLedger?.latest()?.takeIf {
             it.optString("stage") in setOf("DISPATCHING", "AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN")
@@ -134,6 +135,11 @@ class GeminiVisionFrameProcessor(
               after that it follows your requested delay. Keep the delay between 1000 and 120000 milliseconds.
             - Be willing to WAIT. Confidence must reflect evidence, not optimism.
             - Previous notes are memory; the current screenshot is current market truth.
+
+            SHARED BOSS STATE — durable owner instruction, mindset, task, market observation,
+            verified procedure journal and recent conversation. Reconstruct your state from this
+            bundle on every stateless API call; continue rather than restarting.
+            $bossState
 
             SESSION MEMORY:
             $prior
