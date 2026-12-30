@@ -313,7 +313,7 @@ class GeminiVisionFrameProcessor(
         guidanceMemory?.saveRuntimeState("robot", JSONObject()
             .put("foreground_package", foregroundPackage)
             .put("mt5_screen_verified", mt5ScreenVisible)
-            .put("last_action", robotAction)
+            .put("last_action", parsed.optString("next_action", "WAIT").uppercase())
             .put("last_action_reason", parsed.optString("action_reason", "").take(160))
             .put("last_command_id", parsed.optString("command_id", "").take(80))
             .put("execution_verification", parsed.optString("execution_verification", "NOT_APPLICABLE"))
