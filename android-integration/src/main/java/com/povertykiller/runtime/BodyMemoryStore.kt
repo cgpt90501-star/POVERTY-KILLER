@@ -9,6 +9,7 @@ import java.util.UUID
 object BodyMemoryStore {
     private const val PREFS = "pk_system_b_body_memory"
     private const val KEY_RECORDS = "records"
+    private const val KEY_LAST_SCREEN_FINGERPRINT = "last_screen_fingerprint"
     private const val MAX_RECORDS = 500
 
     @Synchronized
@@ -30,6 +31,19 @@ object BodyMemoryStore {
             .put("text", clean))
         check(prefs.edit().putString(KEY_RECORDS, next.toString()).commit()) { "Body memory could not be saved." }
         return id
+    }
+
+
+    @Synchronized
+    fun recordScreenObservation(context: Context, packageName: String, visibleText: String) {
+        val clean = visibleText.trim().take(3000)
+        if (packageName.isBlank() || clean.isBlank()) return
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val fingerprint = (packageName + "\\n" + clean).hashCode().toString()
+        if (prefs.getString(KEY_LAST_SCREEN_FINGERPRINT, null) == fingerprint) return
+        if (prefs.edit().putString(KEY_LAST_SCREEN_FINGERPRINT, fingerprint).commit()) {
+            add(context, "SCREEN_OBSERVATION", "app=$packageName\\n$clean", "ANDROID_ACCESSIBILITY", "OBSERVED")
+        }
     }
 
     fun recent(context: Context, limit: Int = 10): List<String> {
