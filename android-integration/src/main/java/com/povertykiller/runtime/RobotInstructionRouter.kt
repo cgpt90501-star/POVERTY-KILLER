@@ -3,9 +3,9 @@ package com.povertykiller.runtime
 import android.content.Context
 
 /**
- * Validates Gemini's short-lived visible-screen instructions before forwarding
- * them to Android Accessibility. Account identity is not an execution gate;
- * the only app-identity gate is the active MetaTrader 5 window.
+ * Validates short-lived visible-screen instructions before forwarding them to Android Accessibility.
+ * Gemini trading instructions are MT5-only; explicitly owner-issued local body commands
+ * may act in the current foreground app.
  */
 
 enum class RobotActionType { WAIT, TAP, SWIPE, TYPE_TEXT, CLICK_TEXT }
@@ -78,9 +78,12 @@ class RobotInstructionRouter(
             return reject(instruction, "Instruction is stale, expired or has an invalid lifetime.")
         }
 
-        if (instruction.targetPackage != MT5_PACKAGE) {
-            ledger.record(instruction.id, "REJECTED", "Target package was not the approved MT5 app.", now)
-            return reject(instruction, "Instruction target is not the approved MT5 Android app.")
+        val ownerLocalAction = instruction.reason == "Owner voice command"
+        if (instruction.targetPackage.isBlank() ||
+            (!ownerLocalAction && instruction.targetPackage != MT5_PACKAGE)
+        ) {
+            ledger.record(instruction.id, "REJECTED", "Target package was not allowed for this command source.", now)
+            return reject(instruction, "This command source is not allowed to control the requested app.")
         }
         if (!Mt5RobotAccessibilityService.isEnabled(appContext) ||
             !Mt5RobotAccessibilityService.isConnected()
@@ -92,10 +95,14 @@ class RobotInstructionRouter(
                 "Android Robot Accessibility service is not connected."
             )
         }
-        if (Mt5RobotAccessibilityService.activePackage() != MT5_PACKAGE) {
-            ledger.record(instruction.id, "BLOCKED", "MT5 was not the active target window.", now)
-            RuntimeRecoveryManager.recordFailure("MT5_FOREGROUND")
-            return reject(instruction, "MT5 is not the active target window.")
+        if (Mt5RobotAccessibilityService.activePackage() != instruction.targetPackage) {
+            ledger.record(instruction.id, "BLOCKED", "The requested app was not the active foreground window.", now)
+            RuntimeRecoveryManager.recordFailure("FOREGROUND_APP")
+            return reject(instruction, "The requested app is not the active foreground window.")
+        }
+        if (!ownerLocalAction && instruction.targetPackage != MT5_PACKAGE) {
+            ledger.record(instruction.id, "BLOCKED", "Non-owner trading instruction did not target MT5.", now)
+            return reject(instruction, "Trading instructions are restricted to the visible MT5 app.")
         }
         ledger.record(instruction.id, "VALIDATED", "Target, freshness and Accessibility checks passed.", now)
 
