@@ -73,6 +73,10 @@ def test_local_strategy_evaluator_requires_verified_market_evidence_and_never_ex
     assert "dailyLosses >= 2" in evaluator
     assert "dailyEntries >= 3" in evaluator
     assert "openPositions >= 1" in evaluator
+    assert "plannedRiskPercent > 1.0" in evaluator
+    assert "martingaleActive" in evaluator
+    assert "maxEmaDistance" in evaluator
+    assert "nextStructureDistance" in evaluator
     assert "bullishRetest" in evaluator and "bearishRetest" in evaluator
     assert "executionAuthorized: Boolean = false" in evaluator
     assert "fun assessMarket(context: Context, evidence: BodyMarketEvidence)" in coordinator
