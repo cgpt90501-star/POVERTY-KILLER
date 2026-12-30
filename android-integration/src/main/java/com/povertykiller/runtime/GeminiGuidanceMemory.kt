@@ -3,6 +3,7 @@ package com.povertykiller.runtime
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 data class ApprovedMindset(
     val version: Long,
@@ -13,6 +14,8 @@ data class ApprovedMindset(
 data class PendingGuidanceTask(
     val id: String,
     val createdAtEpochMs: Long,
+    val kind: String,
+    val expiresAtEpochMs: Long,
     val instruction: String
 )
 
@@ -59,18 +62,24 @@ class GeminiGuidanceMemory(context: Context) {
 
     /** An explicit user request from Gemini Guidance Chat for visible Robot/monitoring work. */
     @Synchronized
-    fun saveGuidanceTask(instruction: String): PendingGuidanceTask {
+    fun saveGuidanceTask(instruction: String, kind: String = "MT5_CONTROL"): PendingGuidanceTask {
         val clean = instruction.trim().take(MAX_GUIDANCE_TASK_CHARS)
         require(clean.isNotBlank()) { "A guidance task cannot be empty." }
+        val normalizedKind = kind.uppercase()
+        require(normalizedKind in setOf("MT5_CONTROL", "MONITORING")) { "Unsupported Robot guidance task kind." }
         val now = System.currentTimeMillis()
         val task = PendingGuidanceTask(
-            id = "chat-task-$now-${(0..9999).random()}",
+            id = "chat-task-${UUID.randomUUID()}",
             createdAtEpochMs = now,
+            kind = normalizedKind,
+            expiresAtEpochMs = if (normalizedKind == "MT5_CONTROL") now + MAX_GUIDANCE_TASK_LIFETIME_MS else 0L,
             instruction = clean
         )
         val saved = prefs.edit().putString(KEY_PENDING_GUIDANCE_TASK, JSONObject()
             .put("id", task.id)
             .put("createdAtEpochMs", task.createdAtEpochMs)
+            .put("kind", task.kind)
+            .put("expiresAtEpochMs", task.expiresAtEpochMs)
             .put("instruction", task.instruction).toString()).commit()
         check(saved) { "The Robot guidance task could not be saved." }
         return task
@@ -84,8 +93,17 @@ class GeminiGuidanceMemory(context: Context) {
             PendingGuidanceTask(
                 item.optString("id"),
                 item.optLong("createdAtEpochMs"),
+                item.optString("kind", "MT5_CONTROL").uppercase(),
+                item.optLong("expiresAtEpochMs", 0L),
                 item.optString("instruction").take(MAX_GUIDANCE_TASK_CHARS)
-            ).takeIf { it.id.isNotBlank() && it.instruction.isNotBlank() }
+            ).takeIf {
+                val valid = it.id.isNotBlank() && it.instruction.isNotBlank() &&
+                    it.kind in setOf("MT5_CONTROL", "MONITORING")
+                if (valid && it.expiresAtEpochMs > 0L && System.currentTimeMillis() > it.expiresAtEpochMs) {
+                    prefs.edit().remove(KEY_PENDING_GUIDANCE_TASK).apply()
+                    false
+                } else valid
+            }
         } catch (_: Exception) { null }
     }
 
@@ -188,6 +206,7 @@ class GeminiGuidanceMemory(context: Context) {
         private const val MAX_TOTAL_CHARS = 3200
         private const val MAX_MINDSET_CHARS = 1200
         private const val MAX_GUIDANCE_TASK_CHARS = 700
+        private const val MAX_GUIDANCE_TASK_LIFETIME_MS = 10 * 60 * 1000L
         private const val MAX_MINDSET_VERSIONS = 20
         private const val MAX_VERIFIED_PROCEDURES = 30
         private const val MAX_PROCEDURE_CONTEXT_CHARS = 3600
