@@ -191,7 +191,7 @@ def test_main_start_button_queues_robot_and_starts_it_after_capture():
     assert 'putBoolean("robot_start_pending", true)' in activity
     assert "maybeStartPendingRobot()" in activity
     assert "dispatchRuntimeStatus()" in activity
-    assert "Robot will start automatically, then open MT5." in activity
+    assert "Robot body will start independently" in activity
     assert 'putBoolean("robot_start_pending", false)' in activity
 
 
