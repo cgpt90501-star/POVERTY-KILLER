@@ -48,7 +48,8 @@ def test_screen_capture_does_not_claim_the_ai_brain_is_ready():
     assert "autonomous trading is active" not in html
 
 
-def test_main_screen_keeps_demo_only_notice():
+def test_main_screen_supports_user_selected_mt5_symbols_and_accounts():
     html = dashboard()
-    assert "DEMO ONLY" in html
-    assert "EUR/USD" in html
+    assert "ANY MT5 SYMBOL" in html
+    assert "USER-SELECTED ACCOUNT" in html
+    assert "KEEP MT5 VISIBLE IN SPLIT-SCREEN" in html
