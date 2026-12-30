@@ -114,7 +114,8 @@ def test_capture_loop_is_repeated_and_gemini_readiness_expires_if_frames_stop():
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     status = source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
     assert "requestNextCapture(delayMs: Long)" in capture
-    assert "MONITOR_PAUSE_RECHECK_MS" in capture
+    assert "PANEL_HIDE_SETTLE_MS" in capture
+    assert "hidePanelsForCapture()" in capture
     assert "SAMPLE_INTERVAL_MS" not in capture
     assert "lastVisionAtEpochMs" in status
     assert "MAX_VISION_AGE_MS" in status
@@ -264,7 +265,7 @@ def test_swipe_right_opens_gemini_boss_chat_with_structured_robot_order_commands
     assert "MESSAGE GEMINI" in overlay
     assert "SEND TO GEMINI" in overlay
     assert "guidanceExecutor.execute" in overlay
-    assert "Clear requests to change the MT5 chart or monitoring are sent to Robot as tasks." in overlay
+    assert "GEMINI: I am the boss controller" in overlay
     assert "boss/main controller trader" in chat
     assert "preferred lot size" in chat
     assert "CONVERSATIONAL ROBOT CONTROL" in chat
@@ -409,7 +410,7 @@ def test_local_price_watcher_is_symbol_agnostic_and_never_blocks_gemini():
     assert "labelledPrices.singleOrNull()" in observer
     assert "EURUSD" not in observer
     assert "condition.value > 0.0" in observer
-    assert "currently visible symbol" in brain
+    assert "visible MT5 text and the selected chart" in brain
     assert "never require a local watch trigger" in brain
     assert "RobotLocalObservationEngine.replaceWatchConditions(appContext, result.watchConditions)" in runner
     assert "RobotLocalObservationEngine.shouldSample()" in accessibility
