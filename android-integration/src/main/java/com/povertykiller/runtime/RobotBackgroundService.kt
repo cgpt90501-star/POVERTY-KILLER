@@ -41,10 +41,7 @@ class RobotBackgroundService : Service() {
                 val packageName = Mt5RobotAccessibilityService.activePackage().ifBlank { "SCREEN_CAPTURE" }
                 screenTextRecognizer?.recognize(frame.jpeg, onResult = { visibleText ->
                     if (visibleText.isNotBlank()) {
-                        BodyMemoryStore.recordScreenObservation(applicationContext, packageName, visibleText)
-                        if (packageName == RobotInstructionRouter.MT5_PACKAGE) {
-                            RobotLocalObservationEngine.observe(applicationContext, packageName, visibleText)
-                        }
+                        BodyRuntimeCoordinator.onScreenObservation(applicationContext, packageName, visibleText)
                     }
                 }, onFailure = { detail ->
                     GeminiRobotActivityLog.record("IN", "ROBOT LOCAL EYES", detail)
@@ -66,6 +63,7 @@ class RobotBackgroundService : Service() {
         createNotificationChannel()
         thread = HandlerThread("PK-Robot-Background").also { it.start() }
         handler = Handler(thread!!.looper)
+        BodyRuntimeCoordinator.initialize(applicationContext)
         screenTextRecognizer = BodyScreenTextRecognizer()
     }
 
@@ -79,7 +77,7 @@ class RobotBackgroundService : Service() {
         stopping = false
         running = true
         acquireBoundedWakeLock()
-        PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot body started independently. Waiting for screen recording and Android hands; Gemini is optional.")
+        PovertyKillerRuntimeStatus.setRobotRunning(true, "System B body is running independently. Gemini worker is not connected in this body-only build.")
         com.povertykiller.app.MainActivity.dispatchFromRuntime()
         handler?.removeCallbacks(bodyObserver)
         handler?.post(bodyObserver)
