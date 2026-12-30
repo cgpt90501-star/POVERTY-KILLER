@@ -10,12 +10,12 @@ def source(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def test_application_wires_gemini_vision_and_screen_robot():
+def test_application_installs_system_b_without_activating_gemini_worker():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
-    assert "val gemini = GeminiVisionFrameProcessor(GeminiApiKeyStore(this), GeminiGuidanceMemory(this), RobotExecutionLedger(this))" in app
-    assert "vision = gemini" in app
-    assert "robot = GeminiScreenRobotRunner(this)" in app
-    assert "robot = null" not in app
+    assert "BodyRuntimeCoordinator.initialize(this)" in app
+    assert "vision = null" in app
+    assert "robot = null" in app
+    assert "GeminiVisionFrameProcessor" not in app
 
 
 def test_robot_can_start_and_accepts_any_user_selected_mt5_chart():
@@ -76,9 +76,9 @@ def test_body_voice_conversation_routes_commands_locally_without_gemini():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     voice = source("android-integration/src/main/java/com/povertykiller/runtime/VoiceConversationService.kt")
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
-    assert "GeminiVisionFrameProcessor" in app
-    assert "robot = GeminiScreenRobotRunner(this)" in app
-    assert "robot = null" not in app
+    assert "BodyRuntimeCoordinator.initialize(this)" in app
+    assert "vision = null" in app
+    assert "robot = null" in app
     assert "BodyCommandController.handle(applicationContext, spoken)" in voice
     assert "commandExecutor.execute" in voice
     assert "commandExecutor.shutdownNow()" in voice
