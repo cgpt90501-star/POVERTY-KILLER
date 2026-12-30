@@ -345,3 +345,9 @@ def test_runtime_recovery_uses_bounded_backoff_and_never_replays_commands():
     assert 'recordFailure("ACCESSIBILITY")' in router
     assert "DISPATCHING" in router
     assert "no gesture was sent" in router
+
+def test_robot_holds_new_actions_until_previous_command_is_verified():
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    assert "val unresolved = ledger.latest()" in runner
+    assert '"AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN"' in runner
+    assert "No new Robot action dispatched while the previous command remains uncertain." in runner
