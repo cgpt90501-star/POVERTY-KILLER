@@ -19,9 +19,25 @@ import android.view.accessibility.AccessibilityNodeInfo
  */
 class Mt5RobotAccessibilityService : AccessibilityService() {
 
+    private val watcherHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val localWatchdog = object : Runnable {
+        override fun run() {
+            if (activeService !== this@Mt5RobotAccessibilityService) return
+            if (lastWindowPackage == RobotInstructionRouter.MT5_PACKAGE) {
+                val visibleText = readActiveWindowText(6000)
+                if (RobotLocalObservationEngine.observe(applicationContext, lastWindowPackage, visibleText)) {
+                    Mt5VisionCaptureService.requestImmediateCapture()
+                }
+            }
+            watcherHandler.postDelayed(this, LOCAL_WATCHDOG_INTERVAL_MS)
+        }
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         activeService = this
+        watcherHandler.removeCallbacks(localWatchdog)
+        watcherHandler.postDelayed(localWatchdog, LOCAL_WATCHDOG_INTERVAL_MS)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -41,6 +57,7 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        watcherHandler.removeCallbacks(localWatchdog)
         if (activeService === this) activeService = null
         super.onDestroy()
     }
@@ -138,6 +155,7 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
 
         @Volatile
         private var lastWindowPackage: String = ""
+        private const val LOCAL_WATCHDOG_INTERVAL_MS = 1_000L
 
         fun isEnabled(context: Context): Boolean {
             val enabled = Settings.Secure.getString(
