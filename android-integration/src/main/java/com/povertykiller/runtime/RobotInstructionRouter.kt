@@ -85,6 +85,7 @@ class RobotInstructionRouter(
             !Mt5RobotAccessibilityService.isConnected()
         ) {
             ledger.record(instruction.id, "BLOCKED", "Android Accessibility service was unavailable.", now)
+            RuntimeRecoveryManager.recordFailure("ACCESSIBILITY")
             return RobotInstructionResult(
                 instruction.id, RobotInstructionStatus.SERVICE_UNAVAILABLE,
                 "Android Robot Accessibility service is not connected."
@@ -92,6 +93,7 @@ class RobotInstructionRouter(
         }
         if (Mt5RobotAccessibilityService.activePackage() != MT5_PACKAGE) {
             ledger.record(instruction.id, "BLOCKED", "MT5 was not the active target window.", now)
+            RuntimeRecoveryManager.recordFailure("MT5_FOREGROUND")
             return reject(instruction, "MT5 is not the active target window.")
         }
         ledger.record(instruction.id, "VALIDATED", "Target, freshness and Accessibility checks passed.", now)
@@ -141,6 +143,8 @@ class RobotInstructionRouter(
             RobotActionType.WAIT -> false
         }
         return if (accepted) {
+            RuntimeRecoveryManager.recordSuccess("ACCESSIBILITY")
+            RuntimeRecoveryManager.recordSuccess("MT5_FOREGROUND")
             ledger.record(instruction.id, "AWAITING_FRESH_EVIDENCE", "Android accepted the gesture; MT5 result is not yet verified.")
             RobotInstructionResult(
                 instruction.id, RobotInstructionStatus.EXECUTION_ACCEPTED,
