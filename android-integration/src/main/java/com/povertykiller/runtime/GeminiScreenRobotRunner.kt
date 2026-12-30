@@ -46,6 +46,10 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
 
     @Synchronized
     override fun runCycle() {
+        if (!RobotBackgroundService.isRunning()) {
+            PovertyKillerRuntimeStatus.setRobotRunning(false, "Robot is stopped. Start Automatic to allow Robot actions.")
+            return
+        }
         val result = latest ?: run {
             PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running and waiting for Gemini's first MT5 screen observation.")
             return
@@ -55,6 +59,14 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             result.capturedAtEpochMs <= 0L || now - result.capturedAtEpochMs !in 0L..45_000L
         ) {
             PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running but paused: Gemini has not verified a fresh MT5 screen observation.")
+            return
+        }
+        if (result.accountMode != "DEMO") {
+            PovertyKillerRuntimeStatus.setRobotRunning(
+                true,
+                "Robot is waiting: DEMO account type is not clearly visible and verified. No MT5 action was sent."
+            )
+            GeminiRobotActivityLog.record("BLOCKED", "DEMO NOT VERIFIED", "Robot actions require a visibly identified DEMO account; account mode=" + result.accountMode + ".")
             return
         }
         if (result.capturedAtEpochMs == lastConsumedFrameAt) return
