@@ -20,13 +20,17 @@ class RobotExecutionLedger(context: Context) {
         if (commandId.length !in 16..80 || !commandId.matches(Regex("[A-Za-z0-9._:-]+"))) return false
         val records = readRecords()
         val existing = records.indexOfFirst { it.optString("id") == commandId }
-        val createdAt = if (existing >= 0) records[existing].optLong("createdAt", atEpochMs) else atEpochMs
+        val previous = if (existing >= 0) records[existing] else null
+        val createdAt = previous?.optLong("createdAt", atEpochMs) ?: atEpochMs
+        val dispatchDetail = if (stage == "DISPATCHING") detail else
+            previous?.optString("dispatchDetail").orEmpty().ifBlank { previous?.optString("detail").orEmpty() }
         val item = JSONObject()
             .put("id", commandId)
             .put("stage", stage.take(40))
             .put("createdAt", createdAt)
             .put("updatedAt", atEpochMs)
             .put("detail", detail.replace(Regex("[\\r\\n]+"), " ").take(240))
+            .put("dispatchDetail", dispatchDetail.take(240))
         if (existing >= 0) records[existing] = item else records.add(item)
         while (records.size > MAX_RECORDS) records.removeAt(0)
         val array = JSONArray()
