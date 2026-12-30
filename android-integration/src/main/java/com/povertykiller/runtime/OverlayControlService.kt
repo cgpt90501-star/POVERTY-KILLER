@@ -442,7 +442,7 @@ class OverlayControlService : Service() {
             setText(GeminiGuidanceMemory(applicationContext).readOwnerInstruction())
             setTextColor(0xFFFFF4D9.toInt())
             setHintTextColor(0xFF9B927F.toInt())
-            hint = "Write your exact permanent owner instruction..."
+            this.hint = "Write your exact permanent owner instruction..."
             minLines = 5
             maxLines = 10
             setPadding(dp(10), dp(9), dp(10), dp(9))
