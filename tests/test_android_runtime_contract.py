@@ -414,6 +414,9 @@ def test_local_price_watcher_is_symbol_agnostic_and_never_blocks_gemini():
     assert "askValues.size == 1 && bidValues.isEmpty()" in observer
     assert "LOCAL_WATCHDOG_INTERVAL_MS" in accessibility
     assert "can_execute_orders" in observer
+    assert "pnlValues.singleOrNull()" in observer
+    assert "spreadValues.singleOrNull()" in observer
+    assert "hasActiveWatchConditions(applicationContext)" in accessibility
     assert "EURUSD" not in observer
     assert "condition.value > 0.0" in observer
     assert "visible MT5 text and the selected chart" in brain
