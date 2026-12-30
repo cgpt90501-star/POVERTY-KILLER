@@ -148,6 +148,7 @@ class GeminiGuidanceMemory(context: Context) {
             .put("quota_state", JSONObject()
                 .put("retry_after_epoch_ms", prefs.getLong(KEY_QUOTA_RETRY_AT, 0L))
                 .put("reason", prefs.getString(KEY_QUOTA_REASON, "").orEmpty()))
+            .put("runtime_state", JSONObject(readRuntimeStateJson()))
             .put("verified_procedures", readVerifiedProcedureHistoryJson())
             .put("conversation_history", JSONArray().also { array ->
                 readConversationHistory().forEach { (role, content) ->
@@ -155,6 +156,27 @@ class GeminiGuidanceMemory(context: Context) {
                 }
             })
             .toString()
+    }
+
+    /**
+     * Durable structured state written by the local Robot and execution bridge.
+     * Gemini receives this state on every chat and autonomous request.
+     */
+    @Synchronized
+    fun saveRuntimeState(section: String, value: JSONObject): Boolean {
+        require(section in setOf("trade", "robot", "strategy", "decision"))
+        val key = KEY_RUNTIME_STATE
+        val state = try { JSONObject(prefs.getString(key, "{}").orEmpty()) }
+            catch (_: Exception) { JSONObject() }
+        state.put(section, JSONObject(value.toString()))
+        state.put("updated_at_epoch_ms", System.currentTimeMillis())
+        return prefs.edit().putString(key, state.toString()).commit()
+    }
+
+    @Synchronized
+    fun readRuntimeStateJson(): String {
+        val raw = prefs.getString(KEY_RUNTIME_STATE, "{}").orEmpty()
+        return try { JSONObject(raw).toString() } catch (_: Exception) { "{}" }
     }
 
     /** An explicit user request from Gemini Guidance Chat for visible Robot/monitoring work. */
@@ -310,6 +332,7 @@ class GeminiGuidanceMemory(context: Context) {
         private const val KEY_NEXT_WAKE_REASON = "next_wake_reason"
         private const val KEY_QUOTA_RETRY_AT = "quota_retry_at_epoch_ms"
         private const val KEY_QUOTA_REASON = "quota_reason"
+        private const val KEY_RUNTIME_STATE = "boss_runtime_state"
         private const val MAX_OWNER_INSTRUCTION_CHARS = 5000
         private const val MAX_NOTES = 12
         private const val MAX_NOTE_CHARS = 700
