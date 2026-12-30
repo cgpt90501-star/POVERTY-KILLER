@@ -6,7 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.ArrayDeque
 
-/** Separate market conversation. Only a Gemini-authored proposal explicitly approved by the user becomes persistent mindset; chat never drives Robot directly. */
+/** Conversational control bridge: Gemini can queue explicit MT5/monitoring tasks for screenshot-guided Robot execution. */
 class GeminiGuidanceChatClient(
     private val keyStore: GeminiApiKeyStore,
     private val guidanceMemory: GeminiGuidanceMemory
@@ -40,14 +40,30 @@ class GeminiGuidanceChatClient(
             Never invent a live price, candle, balance, order, or current market fact. If there is
             no fresh chart observation, say so and explain that the trading brain will reassess
             when it receives the next MT5 frame.
-            IMPORTANT SEPARATION: this conversation is not the Robot control channel. Do not output
-            machine-readable Robot instructions, coordinates, taps, swipes, or pretend a trade was
-            placed. User trading preferences and instructions are saved as context for the separate
-            autonomous vision/trading brain, which considers them during its next analysis. They do
-            not pause that brain, and the brain continues operating when this chat is closed.
-            The trading brain must still verify visible MT5 fields and use its own market judgement;
-            a broad request to trade frequently is not a command to force low-quality entries.
-            Keep replies natural, direct, and useful.
+            CONVERSATIONAL ROBOT CONTROL:
+            The user has explicitly authorized this chat to issue natural-language tasks to the
+            existing Android Robot. When the user clearly asks the Robot/Gemini to perform an MT5
+            screen or monitoring task, acknowledge it naturally and add exactly one final line:
+            ROBOT TASK: {"kind":"MT5_CONTROL","instruction":"short complete user-authorized task"}
+            Examples include changing the visible chart timeframe, opening the timeframe selector,
+            switching chart display/indicator visibility, returning to the chart, watching candles,
+            or adjusting the requested observation cadence. Preserve the user's actual intent.
+            Do not invent a symbol, timeframe, price, or chart target that the user did not specify.
+            If the user clearly asks to stop or cancel the current conversational Robot task, add:
+            ROBOT TASK: {"kind":"CLEAR","instruction":"cancel the active conversational task"}
+            Do not emit a ROBOT TASK line for ordinary discussion, questions, suggestions, or market
+            conversation. The Android app will validate and queue the task; the vision brain will
+            inspect a fresh MT5 screenshot and decide the next safe single screen action. You do not
+            send coordinates or tap MT5 from this chat, and must never claim the task is completed
+            before the later screenshot confirms it.
+            This chat task channel is for MT5 screen navigation and observation/monitoring only. Do
+            not use it to directly submit BUY/SELL orders, close or modify positions, change account
+            mode, change lot size, bypass command verification, or alter Android/app security settings.
+            Existing visual trading decisions and execution verification remain in their current
+            system. Persistent trading mindset changes still require the separate explicit
+            APPROVE AS MINDSET control.
+            The task line is machine metadata; the app removes it from the displayed conversation.
+            Keep all user-facing replies natural, direct, and useful.
             If the user asks to change a persistent operating rule, evaluate the request and explain
             your view naturally. Only when you agree that a clear, safe, self-contained rule should
             be proposed, add exactly one final line in this format:
@@ -87,10 +103,36 @@ class GeminiGuidanceChatClient(
         } finally {
             connection.disconnect()
         }
+        val taskLine = answer.lineSequence().firstOrNull { it.trim().startsWith("ROBOT TASK:", ignoreCase = true) }
+        val displayAnswer = answer.lineSequence()
+            .filterNot { it.trim().startsWith("ROBOT TASK:", ignoreCase = true) }
+            .joinToString("\n").trim()
+        if (taskLine != null) {
+            try {
+                val task = JSONObject(taskLine.trim().substringAfter(':').trim())
+                val kind = task.optString("kind").uppercase()
+                when (kind) {
+                    "MT5_CONTROL", "MONITORING" -> {
+                        val instruction = task.optString("instruction").trim()
+                        require(instruction.isNotBlank() && instruction.length <= 700)
+                        val queued = guidanceMemory.saveGuidanceTask(instruction)
+                        GeminiRobotActivityLog.record("OUT", "CHAT → ROBOT TASK", "Queued " + queued.id + ": " + queued.instruction.take(180))
+                    }
+                    "CLEAR" -> {
+                        val active = guidanceMemory.readPendingGuidanceTask()
+                        if (active != null && guidanceMemory.clearGuidanceTask(active.id)) {
+                            GeminiRobotActivityLog.record("OUT", "CHAT → CLEAR ROBOT TASK", "Cancelled active task " + active.id + ".")
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                GeminiRobotActivityLog.record("BLOCKED", "INVALID CHAT TASK", "Gemini task metadata was malformed or outside accepted bounds; no task was queued.")
+            }
+        }
         history.addLast("user" to clean)
-        history.addLast("model" to answer)
+        history.addLast("model" to displayAnswer)
         while (history.size > 8) history.removeFirst()
-        return answer.take(1800)
+        return displayAnswer.take(1800)
     }
 
     /** Called only by the explicit user approval control, never by ordinary chat send. */
