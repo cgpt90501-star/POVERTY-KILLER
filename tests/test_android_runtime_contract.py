@@ -514,3 +514,10 @@ def test_typed_and_voice_gemini_share_persisted_conversation_history():
     assert 'guidanceMemory.appendConversationTurn("model", displayAnswer)' in chat
     assert "CONVERSATION_LOCK" in chat
     assert "GeminiGuidanceChatClient" in voice
+
+
+def test_gemini_response_cannot_execute_or_complete_tasks_from_a_frame_that_turned_stale():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "val frameStillFresh = (System.currentTimeMillis() - capturedAtEpochMs) in 0L..MAX_FRAME_AGE_MS" in brain
+    assert "mt5ScreenVisible && frameStillFresh && decisionOk" in brain
+    assert "screenshot became stale while Gemini was analysing it" in brain
