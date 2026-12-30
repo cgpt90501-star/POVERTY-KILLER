@@ -26,10 +26,12 @@ class RobotBackgroundService : Service() {
     private var handler: Handler? = null
     private var wakeLock: PowerManager.WakeLock? = null
     @Volatile private var stopping = false
+    @Volatile private var running = false
 
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
         createNotificationChannel()
         thread = HandlerThread("PK-Robot-Background").also { it.start() }
         handler = Handler(thread!!.looper)
@@ -47,6 +49,7 @@ class RobotBackgroundService : Service() {
             return START_NOT_STICKY
         }
         startAsForeground()
+        running = true
         acquireBoundedWakeLock()
         PovertyKillerRuntime.host?.onRobotRuntimeState(true, "Robot background service started by user.")
         // Robot actions are dispatched immediately from validated Gemini responses.
@@ -133,6 +136,7 @@ class RobotBackgroundService : Service() {
 
     private fun stopSafely() {
         stopping = true
+        running = false
         handler?.removeCallbacksAndMessages(null)
         try {
             if (wakeLock?.isHeld == true) wakeLock?.release()
@@ -148,6 +152,7 @@ class RobotBackgroundService : Service() {
 
     override fun onDestroy() {
         stopSafely()
+        if (activeInstance === this) activeInstance = null
         thread?.quitSafely()
         thread = null
         handler = null
@@ -157,6 +162,10 @@ class RobotBackgroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        @Volatile private var activeInstance: RobotBackgroundService? = null
+
+        fun isRunning(): Boolean = activeInstance?.running == true
+
         const val ACTION_START = "com.povertykiller.runtime.START_ROBOT_BACKGROUND"
         const val ACTION_STOP = "com.povertykiller.runtime.STOP_ROBOT_BACKGROUND"
         private const val CHANNEL_ID = "pk_robot_runtime"
