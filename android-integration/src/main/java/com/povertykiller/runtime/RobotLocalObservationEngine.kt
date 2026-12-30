@@ -46,14 +46,17 @@ object RobotLocalObservationEngine {
                 val unchanged = old != null &&
                     old.optString("type") == condition.type &&
                     old.optDouble("value", Double.NaN) == condition.value
-                array.put(JSONObject()
+                val next = JSONObject()
                     .put("id", condition.id)
                     .put("type", condition.type)
                     .put("value", condition.value)
                     .put("reason", condition.reason.take(120))
                     .put("triggered", unchanged && old?.optBoolean("triggered", false) == true)
                     .put("triggeredAtEpochMs", if (unchanged) old?.optLong("triggeredAtEpochMs", 0L) ?: 0L else 0L)
-                    .put("observedPrice", if (unchanged) old?.optDouble("observedPrice", Double.NaN) ?: Double.NaN else Double.NaN))
+                if (unchanged && old?.has("observedPrice") == true) {
+                    next.put("observedPrice", old.optDouble("observedPrice"))
+                }
+                array.put(next)
             }
         }
         prefs.edit().putString(KEY_CONDITIONS, array.toString()).commit()
