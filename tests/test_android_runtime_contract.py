@@ -11,7 +11,7 @@ def source(path: str) -> str:
 
 def test_application_wires_gemini_vision_and_screen_robot():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
-    assert "val gemini = GeminiVisionFrameProcessor(GeminiApiKeyStore(this), GeminiGuidanceMemory(this))" in app
+    assert "val gemini = GeminiVisionFrameProcessor(GeminiApiKeyStore(this), GeminiGuidanceMemory(this), RobotExecutionLedger(this))" in app
     assert "vision = gemini" in app
     assert "robot = GeminiScreenRobotRunner(this)" in app
     assert "robot = null" not in app
@@ -272,7 +272,7 @@ def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
     assert "fun approveMindset(instruction: String)" in memory
     assert "fun readApprovedMindset()" in memory
     assert "approved_mindset_version" in memory
-    assert "APPROVED AS MINDSET" in source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    assert "APPROVE AS MINDSET" in source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     assert "APPROVED SHARED INSTRUCTION ROOM" in brain
     assert "Only the versioned, explicitly user-approved mindset" in brain
     assert "saveLatestMarketContext(marketSnapshot)" in brain
