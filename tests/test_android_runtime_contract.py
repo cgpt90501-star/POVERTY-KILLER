@@ -407,7 +407,11 @@ def test_local_price_watcher_is_symbol_agnostic_and_never_blocks_gemini():
     accessibility = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     assert "PRICE_ABOVE" in observer and "PRICE_BELOW" in observer
-    assert "labelledPrices.singleOrNull()" in observer
+    assert "explicitPrices.singleOrNull()" in observer
+    assert "bidValues.size == 1 && askValues.isEmpty()" in observer
+    assert "askValues.size == 1 && bidValues.isEmpty()" in observer
+    assert "LOCAL_WATCHDOG_INTERVAL_MS" in accessibility
+    assert "can_execute_orders" in observer
     assert "EURUSD" not in observer
     assert "condition.value > 0.0" in observer
     assert "visible MT5 text and the selected chart" in brain
