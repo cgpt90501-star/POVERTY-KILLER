@@ -117,6 +117,29 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
             }
         }
 
+
+    private fun clickVisibleText(query: String): Boolean {
+        val needle = query.trim()
+        if (needle.isBlank() || needle.length > 80) return false
+        val root = rootInActiveWindow ?: return false
+        val pending = ArrayDeque<AccessibilityNodeInfo>()
+        pending.add(root)
+        var match: AccessibilityNodeInfo? = null
+        while (pending.isNotEmpty() && match == null) {
+            val node = pending.removeLast()
+            val text = node.text?.toString().orEmpty()
+            val description = node.contentDescription?.toString().orEmpty()
+            if (text.contains(needle, ignoreCase = true) || description.contains(needle, ignoreCase = true)) {
+                match = node
+                break
+            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let(pending::add)
+        }
+        var target = match
+        while (target != null && !target.isClickable) target = target.parent
+        return target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    }
+
     private fun setFocusedText(text: String): Boolean {
         if (text.isBlank() || text.length > 120 || text.any { it.isISOControl() }) return false
         val root = rootInActiveWindow ?: return false
@@ -181,6 +204,9 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
         /** Dispatches a tap only when an enabled service instance is connected. */
         fun tap(x: Float, y: Float, onComplete: ((Boolean) -> Unit)? = null): Boolean =
             activeService?.dispatchTap(x, y, onComplete) ?: false
+
+        /** Clicks the first visible clickable Accessibility node matching a label. */
+        fun clickText(query: String): Boolean = activeService?.clickVisibleText(query) ?: false
 
         /** Sets text only in the currently focused editable field of the visible app. */
         fun setFocusedText(text: String): Boolean =
