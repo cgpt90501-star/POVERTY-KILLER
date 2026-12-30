@@ -1,7 +1,6 @@
 package com.povertykiller.runtime
 
 import android.content.Context
-import java.util.LinkedHashSet
 
 /**
  * Validates Gemini's short-lived visible-screen instructions before forwarding
@@ -45,7 +44,7 @@ class RobotInstructionRouter(
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     private val appContext = context.applicationContext
-    private val seenIds = LinkedHashSet<String>()
+    private val ledger = RobotExecutionLedger(appContext)
 
     @Synchronized
     fun execute(
@@ -57,35 +56,48 @@ class RobotInstructionRouter(
             !instruction.id.matches(Regex("[A-Za-z0-9._:-]+"))
         ) return reject(instruction, "Invalid instruction identifier.")
 
+        if (ledger.hasSeen(instruction.id)) {
+            return RobotInstructionResult(
+                instruction.id, RobotInstructionStatus.DUPLICATE,
+                "This instruction has already been received; duplicate action blocked."
+            )
+        }
+        if (!ledger.record(instruction.id, "RECEIVED", "Command received for validation.", now)) {
+            return reject(instruction, "Command ledger could not persist this instruction.")
+        }
+
         if (instruction.issuedAtEpochMs <= 0L ||
             instruction.expiresAtEpochMs <= instruction.issuedAtEpochMs ||
             instruction.issuedAtEpochMs > now + MAX_FUTURE_SKEW_MS ||
             now - instruction.issuedAtEpochMs > MAX_INSTRUCTION_AGE_MS ||
             instruction.expiresAtEpochMs < now ||
             instruction.expiresAtEpochMs - instruction.issuedAtEpochMs > MAX_INSTRUCTION_LIFETIME_MS
-        ) return reject(instruction, "Instruction is stale, expired or has an invalid lifetime.")
+        ) {
+            ledger.record(instruction.id, "EXPIRED", "Instruction was stale, expired or had an invalid lifetime.", now)
+            return reject(instruction, "Instruction is stale, expired or has an invalid lifetime.")
+        }
 
         if (instruction.targetPackage != MT5_PACKAGE) {
+            ledger.record(instruction.id, "REJECTED", "Target package was not the approved MT5 app.", now)
             return reject(instruction, "Instruction target is not the approved MT5 Android app.")
         }
         if (!Mt5RobotAccessibilityService.isEnabled(appContext) ||
             !Mt5RobotAccessibilityService.isConnected()
-        ) return RobotInstructionResult(
-            instruction.id, RobotInstructionStatus.SERVICE_UNAVAILABLE,
-            "Android Robot Accessibility service is not connected."
-        )
-        if (Mt5RobotAccessibilityService.activePackage() != MT5_PACKAGE) {
-            return reject(instruction, "MT5 is not the active target window.")
-        }
-        if (seenIds.contains(instruction.id)) {
+        ) {
+            ledger.record(instruction.id, "BLOCKED", "Android Accessibility service was unavailable.", now)
             return RobotInstructionResult(
-                instruction.id, RobotInstructionStatus.DUPLICATE,
-                "This instruction has already been received; duplicate action blocked."
+                instruction.id, RobotInstructionStatus.SERVICE_UNAVAILABLE,
+                "Android Robot Accessibility service is not connected."
             )
         }
+        if (Mt5RobotAccessibilityService.activePackage() != MT5_PACKAGE) {
+            ledger.record(instruction.id, "BLOCKED", "MT5 was not the active target window.", now)
+            return reject(instruction, "MT5 is not the active target window.")
+        }
+        ledger.record(instruction.id, "VALIDATED", "Target, freshness and Accessibility checks passed.", now)
 
         if (instruction.action == RobotActionType.WAIT) {
-            remember(instruction.id)
+            ledger.record(instruction.id, "WAIT", "Gemini explicitly requested no screen action.", now)
             return RobotInstructionResult(
                 instruction.id, RobotInstructionStatus.WAIT,
                 "AI requested WAIT; no screen gesture was sent."
@@ -95,16 +107,25 @@ class RobotInstructionRouter(
         if (instruction.action == RobotActionType.TYPE_TEXT) {
             if (instruction.text.isBlank() || instruction.text.length > 120 ||
                 instruction.text.any { it.isISOControl() }
-            ) return reject(instruction, "Robot text input is empty or invalid.")
+            ) {
+                ledger.record(instruction.id, "REJECTED", "Text input was empty or invalid.", now)
+                return reject(instruction, "Robot text input is empty or invalid.")
+            }
         } else {
             val values = listOf(instruction.x, instruction.y, instruction.endX, instruction.endY)
             if (values.any { !it.isFinite() || it < 0f || it > 1f }) {
+                ledger.record(instruction.id, "REJECTED", "Gesture coordinates were outside the normalized screen.", now)
                 return reject(instruction, "Gesture coordinates must be normalized between 0 and 1.")
             }
         }
 
-        // Consume the ID before dispatch so a retry cannot double-tap.
-        remember(instruction.id)
+        // Persist before dispatch so a process restart or network retry cannot repeat a tap.
+        if (!ledger.record(instruction.id, "DISPATCHING", "Command passed validation and is being sent to Android.", now)) {
+            return RobotInstructionResult(
+                instruction.id, RobotInstructionStatus.SERVICE_UNAVAILABLE,
+                "Command ledger could not persist dispatch state; no gesture was sent."
+            )
+        }
         val width = appContext.resources.displayMetrics.widthPixels.toFloat()
         val height = appContext.resources.displayMetrics.heightPixels.toFloat()
         val accepted = when (instruction.action) {
@@ -120,22 +141,17 @@ class RobotInstructionRouter(
             RobotActionType.WAIT -> false
         }
         return if (accepted) {
+            ledger.record(instruction.id, "AWAITING_FRESH_EVIDENCE", "Android accepted the gesture; MT5 result is not yet verified.")
             RobotInstructionResult(
                 instruction.id, RobotInstructionStatus.EXECUTION_ACCEPTED,
                 "Android accepted the gesture request. MT5 outcome still requires independent confirmation."
             )
         } else {
+            ledger.record(instruction.id, "FAILED", "Android did not accept the gesture; no MT5 outcome is assumed.")
             RobotInstructionResult(
                 instruction.id, RobotInstructionStatus.SERVICE_UNAVAILABLE,
                 "Android did not accept the gesture. No MT5 outcome is assumed."
             )
-        }
-    }
-
-    private fun remember(id: String) {
-        seenIds.add(id)
-        while (seenIds.size > MAX_REMEMBERED_IDS) {
-            seenIds.iterator().run { if (hasNext()) { next(); remove() } }
         }
     }
 
@@ -151,6 +167,5 @@ class RobotInstructionRouter(
         private const val MAX_INSTRUCTION_AGE_MS = 5_000L
         private const val MAX_INSTRUCTION_LIFETIME_MS = 10_000L
         private const val MAX_FUTURE_SKEW_MS = 2_000L
-        private const val MAX_REMEMBERED_IDS = 512
     }
 }
