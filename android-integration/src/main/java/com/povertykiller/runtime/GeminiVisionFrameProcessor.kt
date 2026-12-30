@@ -148,7 +148,10 @@ class GeminiVisionFrameProcessor(
             next_observation (CONTINUE,REQUEST_TIMEFRAME,WAIT_FOR_CHANGE,NEED_CLEARER_SCREEN),
             next_capture_delay_ms (integer 1000..120000; your chosen delay until the next screenshot),
             requested_timeframe (supported timeframe or empty), watch_for (short string),
-            invalidation (short string), setup_strength (weak,moderate,strong,unknown),
+            watch_conditions (array of up to 8 objects with id, type, value, reason; supported
+            type is PRICE_ABOVE or PRICE_BELOW; include only explicit numeric EUR/USD price
+            levels; otherwise return an empty array), invalidation (short string),
+            setup_strength (weak,moderate,strong,unknown),
             account_mode (DEMO,REAL,UNKNOWN), next_action (WAIT,TAP,SWIPE,TYPE_TEXT),
             action_x (number 0..1), action_y (number 0..1), action_end_x (number 0..1),
             action_end_y (number 0..1), action_text (short string),
