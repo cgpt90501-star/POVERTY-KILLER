@@ -10,6 +10,12 @@ data class ApprovedMindset(
     val instruction: String
 )
 
+data class PendingGuidanceTask(
+    val id: String,
+    val createdAtEpochMs: Long,
+    val instruction: String
+)
+
 /** Shared local Instruction Room; only explicit approval creates a new mindset version. */
 class GeminiGuidanceMemory(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -52,6 +58,46 @@ class GeminiGuidanceMemory(context: Context) {
     }
 
     @Synchronized
+    /** An explicit user request from Gemini Guidance Chat for visible Robot/monitoring work. */
+    @Synchronized
+    fun saveGuidanceTask(instruction: String): PendingGuidanceTask {
+        val clean = instruction.trim().take(MAX_GUIDANCE_TASK_CHARS)
+        require(clean.isNotBlank()) { "A guidance task cannot be empty." }
+        val now = System.currentTimeMillis()
+        val task = PendingGuidanceTask(
+            id = "chat-task-$now-${(0..9999).random()}",
+            createdAtEpochMs = now,
+            instruction = clean
+        )
+        val saved = prefs.edit().putString(KEY_PENDING_GUIDANCE_TASK, JSONObject()
+            .put("id", task.id)
+            .put("createdAtEpochMs", task.createdAtEpochMs)
+            .put("instruction", task.instruction).toString()).commit()
+        check(saved) { "The Robot guidance task could not be saved." }
+        return task
+    }
+
+    @Synchronized
+    fun readPendingGuidanceTask(): PendingGuidanceTask? {
+        val raw = prefs.getString(KEY_PENDING_GUIDANCE_TASK, null) ?: return null
+        return try {
+            val item = JSONObject(raw)
+            PendingGuidanceTask(
+                item.optString("id"),
+                item.optLong("createdAtEpochMs"),
+                item.optString("instruction").take(MAX_GUIDANCE_TASK_CHARS)
+            ).takeIf { it.id.isNotBlank() && it.instruction.isNotBlank() }
+        } catch (_: Exception) { null }
+    }
+
+    @Synchronized
+    fun clearGuidanceTask(taskId: String): Boolean {
+        if (taskId.isBlank()) return false
+        val current = readPendingGuidanceTask() ?: return false
+        if (current.id != taskId) return false
+        return prefs.edit().remove(KEY_PENDING_GUIDANCE_TASK).commit()
+    }
+
     fun readApprovedMindset(): ApprovedMindset? {
         val raw = prefs.getString(KEY_APPROVED_MINDSET, null) ?: return null
         return try {
@@ -132,6 +178,7 @@ class GeminiGuidanceMemory(context: Context) {
         private const val PREFS = "pk_gemini_guidance"
         private const val KEY_NOTES = "advisory_notes"
         private const val KEY_MARKET_CONTEXT = "latest_market_context"
+        private const val KEY_PENDING_GUIDANCE_TASK = "pending_guidance_task"
         private const val KEY_MINDSET_VERSION = "approved_mindset_version"
         private const val KEY_APPROVED_MINDSET = "approved_mindset_current"
         private const val KEY_MINDSET_HISTORY = "approved_mindset_history"
@@ -140,6 +187,7 @@ class GeminiGuidanceMemory(context: Context) {
         private const val MAX_NOTE_CHARS = 700
         private const val MAX_TOTAL_CHARS = 3200
         private const val MAX_MINDSET_CHARS = 1200
+        private const val MAX_GUIDANCE_TASK_CHARS = 700
         private const val MAX_MINDSET_VERSIONS = 20
         private const val MAX_VERIFIED_PROCEDURES = 30
         private const val MAX_PROCEDURE_CONTEXT_CHARS = 3600
