@@ -53,7 +53,7 @@ object RobotLocalObservationEngine {
                     .put("reason", condition.reason.take(120))
                     .put("triggered", unchanged && old?.optBoolean("triggered", false) == true)
                     .put("triggeredAtEpochMs", if (unchanged) old?.optLong("triggeredAtEpochMs", 0L) ?: 0L else 0L)
-                if (unchanged && old?.has("observedPrice") == true) {
+                if (unchanged && old != null && old.has("observedPrice")) {
                     next.put("observedPrice", old.optDouble("observedPrice"))
                 }
                 array.put(next)
