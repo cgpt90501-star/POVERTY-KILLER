@@ -21,7 +21,7 @@ class GeminiVisionFrameProcessor(
     private var rateLimitBackoffMs = 15_000L
 
     @Synchronized
-    fun retryAfterMs(): Long = (nextRequestAllowedAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
+    override fun retryAfterMs(): Long = (nextRequestAllowedAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
 
     @Synchronized fun resetSession() {
         sessionHistory.clear()
