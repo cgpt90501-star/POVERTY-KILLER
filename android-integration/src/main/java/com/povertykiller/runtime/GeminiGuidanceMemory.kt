@@ -21,7 +21,8 @@ data class PendingGuidanceTask(
 
 /** Shared local Instruction Room; only explicit approval creates a new mindset version. */
 class GeminiGuidanceMemory(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     @Synchronized
     fun saveNote(note: String) {
@@ -92,9 +93,9 @@ class GeminiGuidanceMemory(context: Context) {
     /** Exact owner instruction is durable and is never paraphrased before being sent to Gemini. */
     @Synchronized
     fun saveOwnerInstruction(instruction: String): String {
-        val exact = instruction.trim()
+        val exact = instruction
         require(exact.isNotBlank()) { "Owner instruction cannot be empty." }
-        check(prefs.edit().putString(KEY_OWNER_INSTRUCTION, exact.take(MAX_OWNER_INSTRUCTION_CHARS)).commit()) {
+        check(prefs.edit().putString(KEY_OWNER_INSTRUCTION, exact).commit()) {
             "Owner instruction could not be saved."
         }
         return prefs.getString(KEY_OWNER_INSTRUCTION, "").orEmpty()
@@ -121,6 +122,8 @@ class GeminiGuidanceMemory(context: Context) {
                     .put("expires_at_epoch_ms", it.expiresAtEpochMs)
             } ?: JSONObject.NULL)
             .put("latest_mt5_observation", readLatestMarketContext())
+            .put("local_watch_state", RobotLocalObservationEngine.snapshotJson(appContext))
+            .put("execution_journal_latest", RobotExecutionLedger(appContext).latest() ?: JSONObject.NULL)
             .put("verified_procedures", readVerifiedProcedureHistoryJson())
             .put("conversation_history", JSONArray().also { array ->
                 readConversationHistory().forEach { (role, content) ->
@@ -136,13 +139,17 @@ class GeminiGuidanceMemory(context: Context) {
         val clean = instruction.trim().take(MAX_GUIDANCE_TASK_CHARS)
         require(clean.isNotBlank()) { "A guidance task cannot be empty." }
         val normalizedKind = kind.uppercase()
-        require(normalizedKind in setOf("MT5_CONTROL", "MONITORING")) { "Unsupported Robot guidance task kind." }
+        require(normalizedKind in setOf("MT5_CONTROL", "MONITORING", "EXECUTE_ORDER")) { "Unsupported Robot guidance task kind." }
         val now = System.currentTimeMillis()
         val task = PendingGuidanceTask(
             id = "chat-task-${UUID.randomUUID()}",
             createdAtEpochMs = now,
             kind = normalizedKind,
-            expiresAtEpochMs = if (normalizedKind == "MT5_CONTROL") now + MAX_GUIDANCE_TASK_LIFETIME_MS else 0L,
+            expiresAtEpochMs = when (normalizedKind) {
+                "MT5_CONTROL" -> now + MAX_GUIDANCE_TASK_LIFETIME_MS
+                "EXECUTE_ORDER" -> now + MAX_ORDER_TASK_LIFETIME_MS
+                else -> 0L
+            },
             instruction = clean
         )
         val saved = prefs.edit().putString(KEY_PENDING_GUIDANCE_TASK, JSONObject()
@@ -168,7 +175,7 @@ class GeminiGuidanceMemory(context: Context) {
                 item.optString("instruction").take(MAX_GUIDANCE_TASK_CHARS)
             ).takeIf {
                 val valid = it.id.isNotBlank() && it.instruction.isNotBlank() &&
-                    it.kind in setOf("MT5_CONTROL", "MONITORING")
+                    it.kind in setOf("MT5_CONTROL", "MONITORING", "EXECUTE_ORDER")
                 if (valid && it.expiresAtEpochMs > 0L && System.currentTimeMillis() > it.expiresAtEpochMs) {
                     prefs.edit().remove(KEY_PENDING_GUIDANCE_TASK).apply()
                     false
@@ -283,6 +290,7 @@ class GeminiGuidanceMemory(context: Context) {
         private const val MAX_CONVERSATION_TURNS = 8
         private const val MAX_CONVERSATION_TURN_CHARS = 1800
         private const val MAX_GUIDANCE_TASK_LIFETIME_MS = 10 * 60 * 1000L
+        private const val MAX_ORDER_TASK_LIFETIME_MS = 60 * 1000L
         private const val MAX_MINDSET_VERSIONS = 20
         private const val MAX_VERIFIED_PROCEDURES = 30
         private const val MAX_PROCEDURE_CONTEXT_CHARS = 3600

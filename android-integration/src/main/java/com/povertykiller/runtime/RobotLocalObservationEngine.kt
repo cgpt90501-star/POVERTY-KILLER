@@ -39,8 +39,8 @@ object RobotLocalObservationEngine {
         val array = JSONArray()
         conditions.take(MAX_CONDITIONS).forEach { condition ->
             if (condition.id.matches(Regex("[A-Za-z0-9._:-]{1,64}")) &&
-                condition.type in setOf("PRICE_ABOVE", "PRICE_BELOW") &&
-                condition.value.isFinite() && condition.value > 0.0
+                condition.type in setOf("PRICE_ABOVE", "PRICE_BELOW", "CANDLE_CLOSE", "TIME_AT", "PNL_ABOVE", "PNL_BELOW", "SPREAD_ABOVE", "SPREAD_BELOW") &&
+                condition.value.isFinite() && (condition.type in setOf("PNL_ABOVE", "PNL_BELOW") || condition.value > 0.0)
             ) {
                 val old = previousById[condition.id]
                 val unchanged = old != null &&
@@ -71,6 +71,10 @@ object RobotLocalObservationEngine {
             .findAll(text).mapNotNull { it.groupValues.getOrNull(1)?.toDoubleOrNull() }
             .filter { it.isFinite() && it > 0.0 }.distinct().toList()
         val price = labelledPrices.singleOrNull()
+        val pnl = Regex("(?:PROFIT|P/L|FLOATING\\s+P/L)\\D{0,16}(-?[0-9]+(?:\\.[0-9]+)?)", RegexOption.IGNORE_CASE)
+            .find(text)?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.takeIf { it.isFinite() }
+        val spread = Regex("SPREAD\\D{0,16}([0-9]+(?:\\.[0-9]+)?)", RegexOption.IGNORE_CASE)
+            .find(text)?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.takeIf { it.isFinite() }
         val symbol = Regex("\\b[A-Z]{3,8}[A-Z0-9._-]{0,8}\\b")
             .find(text.uppercase())?.value.orEmpty()
         val timeframe = Regex("\\b(?:M|H|D|W|MN)[0-9]{1,2}\\b", RegexOption.IGNORE_CASE)
@@ -86,12 +90,12 @@ object RobotLocalObservationEngine {
             .put("symbol", symbol)
             .put("timeframe", timeframe)
             .put("price", price ?: JSONObject.NULL)
+            .put("pnl", pnl ?: JSONObject.NULL)
+            .put("spread", spread ?: JSONObject.NULL)
             .put("accountMode", accountMode)
             .put("priceConfidence", if (price != null) "UNIQUE_VISIBLE_TEXT_VALUE" else "UNKNOWN")
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_LAST_OBSERVATION, snapshot.toString()).apply()
-        if (price == null) return false
-
         val raw = prefs.getString(KEY_CONDITIONS, null) ?: return false
         val conditions = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
         var triggered = false
@@ -100,22 +104,44 @@ object RobotLocalObservationEngine {
             if (item.optBoolean("triggered", false)) continue
             val target = item.optDouble("value", Double.NaN)
             val type = item.optString("type")
+            val observed = when (type) {
+                "PRICE_ABOVE", "PRICE_BELOW" -> price
+                "PNL_ABOVE", "PNL_BELOW" -> pnl
+                "SPREAD_ABOVE", "SPREAD_BELOW" -> spread
+                else -> null
+            }
+            val timeframeSeconds = Regex("\\b(M|H|D|W)([0-9]{1,2})\\b", RegexOption.IGNORE_CASE).find(timeframe)
+                ?.let { match ->
+                    val n = match.groupValues[2].toLongOrNull() ?: 0L
+                    when (match.groupValues[1].uppercase()) { "M" -> n * 60L; "H" -> n * 3600L; "D" -> n * 86400L; "W" -> n * 604800L; else -> 0L }
+                } ?: 0L
             val met = when (type) {
-                "PRICE_ABOVE" -> price >= target
-                "PRICE_BELOW" -> price <= target
+                "PRICE_ABOVE", "PNL_ABOVE", "SPREAD_ABOVE" -> observed != null && observed >= target
+                "PRICE_BELOW", "PNL_BELOW", "SPREAD_BELOW" -> observed != null && observed <= target
+                "TIME_AT" -> now.toDouble() >= target
+                "CANDLE_CLOSE" -> target >= 1.0 && (now / (target.toLong() * 1000L)) >
+                    ((now - 1_000L) / (target.toLong() * 1000L))
                 else -> false
             }
             if (met && target.isFinite()) {
-                item.put("triggered", true).put("triggeredAtEpochMs", now).put("observedPrice", price)
+                item.put("triggered", true).put("triggeredAtEpochMs", now)
+                if (observed != null) item.put("observedValue", observed)
                 triggered = true
                 GeminiRobotActivityLog.record(
                     "IN", "LOCAL WATCH TRIGGERED",
-                    "${item.optString("id")} $type ${target}; unique labelled MT5 price=$price. Gemini will reassess."
+                    "${item.optString("id")} $type ${target}; observed=${observed ?: "time/candle event"}. Gemini will reassess."
                 )
             }
         }
         if (triggered) prefs.edit().putString(KEY_CONDITIONS, conditions.toString()).commit()
         return triggered
+    }
+
+    fun snapshotJson(context: Context): JSONObject {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val conditions = try { JSONArray(prefs.getString(KEY_CONDITIONS, "[]")) } catch (_: Exception) { JSONArray() }
+        val observation = lastObservation(context) ?: JSONObject()
+        return JSONObject().put("conditions", conditions).put("last_observation", observation)
     }
 
     fun lastObservation(context: Context): JSONObject? = try {

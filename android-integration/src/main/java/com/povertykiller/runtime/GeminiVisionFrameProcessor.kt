@@ -146,8 +146,13 @@ class GeminiVisionFrameProcessor(
 
             ACTIVE USER-AUTHORIZED GEMINI CHAT TASK:
             $guidanceTaskContext
-            If a task is active, treat it as a real user instruction for MT5 screen navigation or
-            monitoring. Use the current screenshot to plan the next single action. For example,
+            If a task is active, treat it as a real owner-authorized Robot command. For EXECUTE_ORDER,
+            parse the exact action, symbol, lot, SL and TP from the JSON task; navigate the visible
+            MT5 ticket and order/position screens as needed. Use one visible action per fresh frame.
+            Preserve the requested symbol and parameters, verify the ticket before submission, and
+            verify the resulting position/order on a later screenshot. For CLOSE or MODIFY, locate
+            the matching visible position first. Never claim completion from a tap alone. For other
+            task kinds, handle chart navigation or monitoring. Use the current screenshot to plan the next single action. For example,
             a timeframe request may require opening the timeframe menu, selecting the requested
             timeframe, then verifying the chart label on a later screenshot. For a MONITORING task,
             remain ACTIVE until the user cancels or replaces it; do not complete it after one frame.
@@ -321,9 +326,12 @@ class GeminiVisionFrameProcessor(
         val taskCompletionEvidenceOk = accepted &&
             guidanceTaskStatus == "COMPLETED" &&
             activeGuidanceTask != null &&
-            activeGuidanceTask.kind == "MT5_CONTROL" &&
+            activeGuidanceTask.kind in setOf("MT5_CONTROL", "EXECUTE_ORDER") &&
             guidanceTaskId == activeGuidanceTask.id &&
             guidanceTaskEvidence.isNotBlank() &&
+            (activeGuidanceTask.kind != "EXECUTE_ORDER" ||
+                (executionVerification == "VERIFIED" && verifiedCommandId.isNotBlank() &&
+                    orderState in setOf("OPEN", "CLOSED"))) &&
             robotAction == "WAIT" &&
             (pendingExecutionRecord == null ||
                 (verifiedCommandId == pendingExecutionRecord.optString("id") &&

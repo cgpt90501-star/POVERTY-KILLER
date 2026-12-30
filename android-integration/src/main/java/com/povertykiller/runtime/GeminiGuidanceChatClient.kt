@@ -47,7 +47,7 @@ class GeminiGuidanceChatClient(
             ROBOT TASK: {"kind":"MT5_CONTROL","instruction":"short complete user-authorized task"}
             For an ongoing request such as "keep watching the candles", use kind MONITORING instead:
             ROBOT TASK: {"kind":"MONITORING","instruction":"continue monitoring the current user-selected chart"}
-            One-shot MT5_CONTROL tasks expire after ten minutes; MONITORING remains active until the user cancels or replaces it.
+            One-shot MT5_CONTROL tasks expire after ten minutes; EXECUTE_ORDER tasks expire after one minute; MONITORING remains active until the user cancels or replaces it.
             Examples include changing the visible chart timeframe, opening the timeframe selector,
             switching chart display/indicator visibility, returning to the chart, watching candles,
             or adjusting the requested observation cadence. Preserve the user's actual intent.
@@ -114,12 +114,25 @@ class GeminiGuidanceChatClient(
                 val task = JSONObject(taskLine.trim().substringAfter(':').trim())
                 val kind = task.optString("kind").uppercase()
                 when (kind) {
-                    "MT5_CONTROL", "MONITORING" -> {
-                        val instruction = task.optString("instruction").trim()
+                    "MT5_CONTROL", "MONITORING", "EXECUTE_ORDER" -> {
+                        val instruction = if (kind == "EXECUTE_ORDER") {
+                            val action = task.optString("action").uppercase()
+                            val symbol = task.optString("symbol").trim()
+                            val lot = task.optDouble("lot", Double.NaN)
+                            val sl = task.optDouble("sl", 0.0)
+                            val tp = task.optDouble("tp", 0.0)
+                            require(action in setOf("BUY", "SELL", "CLOSE", "MODIFY"))
+                            require(symbol.isNotBlank() && symbol.length <= 32)
+                            require(lot.isFinite() && lot > 0.0)
+                            require(sl.isFinite() && tp.isFinite())
+                            JSONObject().put("action", action).put("symbol", symbol)
+                                .put("lot", lot).put("sl", sl).put("tp", tp)
+                                .put("instruction", task.optString("instruction").take(300)).toString()
+                        } else task.optString("instruction").trim()
                         require(instruction.isNotBlank() && instruction.length <= 700)
                         val queued = guidanceMemory.saveGuidanceTask(instruction, kind)
                         GeminiRobotActivityLog.record("OUT", "CHAT → ROBOT TASK", "Queued " + queued.id + ": " + queued.instruction.take(180))
-                        displayAnswer += "\n\nROBOT TASK QUEUED: " + queued.instruction
+                        displayAnswer += if (kind == "EXECUTE_ORDER") "\n\nGEMINI ORDER COMMAND SAVED: " + queued.id + " · " + instruction else "\n\nROBOT TASK QUEUED: " + queued.instruction
                         Mt5VisionCaptureService.requestImmediateCapture()
                     }
                     "CLEAR" -> {

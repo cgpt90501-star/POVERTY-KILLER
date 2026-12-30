@@ -531,10 +531,14 @@ class OverlayControlService : Service() {
 
     private fun extractMindsetProposal(reply: String): String {
         val marker = "MINDSET PROPOSAL:"
-        val proposalLine = reply.lineSequence()
-            .firstOrNull { it.trim().startsWith(marker, ignoreCase = true) }
-            ?: return ""
-        return proposalLine.trim().substringAfter(':').trim().take(1200)
+        val start = reply.indexOf(marker, ignoreCase = true)
+        if (start < 0) return ""
+        val raw = reply.substring(start + marker.length)
+            .lineSequence().takeWhile { line ->
+                val value = line.trim()
+                value.isNotEmpty() && !value.startsWith("ROBOT TASK:", ignoreCase = true)
+            }.joinToString(" ").trim()
+        return raw.removeSurrounding("[", "]").take(1200)
     }
 
     private fun appendGuidanceLine(line: String) {
