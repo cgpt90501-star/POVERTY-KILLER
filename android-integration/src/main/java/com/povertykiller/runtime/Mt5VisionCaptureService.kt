@@ -228,7 +228,7 @@ class Mt5VisionCaptureService : Service() {
         val openApp = PendingIntent.getActivity(this, 102, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val voicePending = PendingIntent.getActivity(this, 103,
-            Intent(this, VoiceConversationActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(this, VoicePermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return builder
             .setSmallIcon(R.drawable.ic_stat_pk)
