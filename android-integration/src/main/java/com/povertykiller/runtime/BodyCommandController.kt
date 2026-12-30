@@ -36,6 +36,17 @@ object BodyCommandController {
         }
 
 
+
+        val openAppName = when {
+            normalized.startsWith("find and open ") -> command.substringAfter("find and open ", "")
+            normalized.startsWith("find ") && normalized.contains(" and open it") -> command.substringAfter("find ", "").substringBefore(" and open it")
+            normalized.startsWith("open ") -> command.substringAfter("open ", "")
+            normalized.startsWith("launch ") -> command.substringAfter("launch ", "")
+            normalized.startsWith("start ") -> command.substringAfter("start ", "")
+            else -> ""
+        }.trim()
+        if (openAppName.isNotBlank()) return launchInstalledApp(app, openAppName)
+
         if (normalized.matches(Regex("^(tap|click)(?: at)?\\s+[0-9.]+[, ]+[0-9.]+%?$"))) {
             val values = Regex("[0-9]+(?:\\.[0-9]+)?").findAll(normalized).mapNotNull { it.value.toFloatOrNull() }.toList()
             if (values.size == 2) {
@@ -43,6 +54,16 @@ object BodyCommandController {
                 val y = if (values[1] > 1f) values[1] / 100f else values[1]
                 return dispatch(app, RobotActionType.TAP, x, y)
             }
+        }
+
+
+        if (normalized.startsWith("click ") || normalized.startsWith("tap button ") || normalized.startsWith("press button ")) {
+            val label = when {
+                normalized.startsWith("tap button ") -> command.substringAfter("tap button ", "")
+                normalized.startsWith("press button ") -> command.substringAfter("press button ", "")
+                else -> command.substringAfter("click ", "")
+            }.trim()
+            if (label.isNotBlank()) return dispatch(app, RobotActionType.CLICK_TEXT, text = label)
         }
 
         if (normalized.matches(Regex("^swipe\\s+[0-9.]+[, ]+[0-9.]+\\s+to\\s+[0-9.]+[, ]+[0-9.]+$"))) {
@@ -146,10 +167,10 @@ object BodyCommandController {
         }
         BodyMemoryStore.add(context, "TASK", "${action.name}: ${result.message}", "LOCAL_BODY", result.status.name)
         if (result.status == RobotInstructionStatus.EXECUTION_ACCEPTED) {
-            if (action == RobotActionType.TYPE_TEXT) {
+            if (action == RobotActionType.TYPE_TEXT || action == RobotActionType.CLICK_TEXT) {
                 Handler(Looper.getMainLooper()).postDelayed({
                     val afterText = Mt5RobotAccessibilityService.readVisibleText(3000)
-                    val visible = text.isNotBlank() && afterText.contains(text, ignoreCase = true)
+                    val visible = if (action == RobotActionType.TYPE_TEXT) text.isNotBlank() && afterText.contains(text, ignoreCase = true) else afterText.isNotBlank() && afterText != beforeText
                     ledger.record(
                         instruction.id,
                         if (visible) "TEXT_VISIBLE_AFTER_ENTRY" else "TEXT_ENTRY_NOT_VISUALLY_CONFIRMED",
@@ -168,6 +189,38 @@ object BodyCommandController {
             return "Android accepted the ${action.name.lowercase(Locale.ROOT)} request. The body is checking the screen result; acceptance alone is not proof of success."
         }
         return result.message
+    }
+
+    private fun launchInstalledApp(context: Context, requestedName: String): String {
+        val query = requestedName.trim().removeSuffix(" app").trim()
+        if (query.isBlank() || query.length > 80) return "Tell me the name of the app to open."
+        val packageManager = context.packageManager
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val matches = try { packageManager.queryIntentActivities(launcherIntent, 0) } catch (_: Exception) { emptyList() }
+        val exact = matches.firstOrNull { info ->
+            info.loadLabel(packageManager).toString().equals(query, ignoreCase = true)
+        }
+        val partialMatches = if (exact == null) matches.filter { info ->
+            info.loadLabel(packageManager).toString().contains(query, ignoreCase = true)
+        } else emptyList()
+        val selected = exact ?: partialMatches.singleOrNull()
+        if (selected == null) {
+            val choices = partialMatches.take(4).joinToString { it.loadLabel(packageManager).toString() }
+            return if (choices.isNotBlank()) "I found more than one matching app: $choices. Say the exact app name."
+            else "I could not find an installed app named $query."
+        }
+        val packageName = selected.activityInfo.packageName
+        val label = selected.loadLabel(packageManager).toString()
+        val launch = packageManager.getLaunchIntentForPackage(packageName)
+            ?: return "Android did not provide a launch action for $label."
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            context.startActivity(launch)
+            BodyMemoryStore.add(context, "TASK", "Open app: $label ($packageName)", "LOCAL_BODY", "ACTION_DISPATCHED")
+            "Opening $label. I will check the active screen when Android reports it."
+        } catch (error: Exception) {
+            "Android could not open $label: ${error.javaClass.simpleName}."
+        }
     }
 
 }
