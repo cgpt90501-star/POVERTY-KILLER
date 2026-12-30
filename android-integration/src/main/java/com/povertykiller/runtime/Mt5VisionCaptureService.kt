@@ -30,7 +30,8 @@ import java.io.ByteArrayOutputStream
  * 1) Robot: continuous, bounded rolling screen recording in BodyScreenRecordingBuffer.
  * 2) Gemini: occasional still screenshots requested by the AI scheduler.
  *
- * Robot recording is independent of Gemini response timing and is never written
+ * Robot recording is independent of Gemini response timing; Gemini still screenshots
+ * then follow the next-observation delay selected by Gemini. Recording is never written
  * to Gallery or uploaded. The rolling buffer is kept in phone memory only.
  */
 class Mt5VisionCaptureService : Service() {
@@ -49,6 +50,11 @@ class Mt5VisionCaptureService : Service() {
         override fun run() {
             if (projection == null) return
             immediateCaptureRequested = false
+            // Hide optional floating panels only for the Gemini still; Robot recording remains continuous.
+            if (OverlayControlService.hidePanelsForCapture()) {
+                handler?.postDelayed(this, PANEL_HIDE_SETTLE_MS)
+                return
+            }
             val latest = BodyScreenRecordingBuffer.latest()
             if (latest == null || System.currentTimeMillis() - latest.capturedAtEpochMs > MAX_GEMINI_FRAME_AGE_MS) {
                 latest?.jpeg?.fill(0)
@@ -64,6 +70,7 @@ class Mt5VisionCaptureService : Service() {
             }
             try {
                 // Gemini receives a still JPEG only when its scheduler requests one.
+                GeminiRobotActivityLog.record("OUT", "SCREEN CAPTURE", "Fresh still screenshot selected for Gemini; Robot rolling recording remains independent.")
                 host.onVisionFrame(latest.jpeg, latest.capturedAtEpochMs)
             } catch (error: Exception) {
                 latest.jpeg.fill(0)
@@ -179,14 +186,16 @@ class Mt5VisionCaptureService : Service() {
             }
             val sequence = BodyScreenRecordingBuffer.append(bytes, now)
             if (sequence != null) {
+                if (sequence % 5L == 0L) GeminiRobotActivityLog.record("IN", "ROBOT SCREEN RECORDING", "Robot rolling frame sequence $sequence captured at ${now}.")
                 BodyScreenFrameCache.store(bytes, now)
                 RuntimeRecoveryManager.recordSuccess("ROBOT_RECORDING")
             }
             bytes.fill(0)
         } catch (error: Exception) {
             RuntimeRecoveryManager.recordFailure("ROBOT_RECORDING")
+            val retryDelay = RuntimeRecoveryManager.nextRetryDelayMs("ROBOT_RECORDING")
             GeminiRobotActivityLog.record("IN", "ROBOT RECORDING ERROR",
-                "${error.javaClass.simpleName}: ${(error.message ?: "no details").take(140)}")
+                "${error.javaClass.simpleName}: ${(error.message ?: "no details").take(120)}; stream retry remains active (backoff reference ${retryDelay}ms).")
         } finally {
             if (cropped != null && cropped !== bitmap) cropped?.recycle()
             bitmap?.recycle()
@@ -290,6 +299,7 @@ class Mt5VisionCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "projection_result_data"
         private const val CHANNEL_ID = "pk_robot_recording"
         private const val NOTIFICATION_ID = 4101
+        private const val PANEL_HIDE_SETTLE_MS = 220L
         private const val MAX_CAPTURE_WIDTH = 1280
         private const val MAX_CAPTURE_HEIGHT = 720
         private const val INITIAL_GEMINI_DELAY_MS = 1_000L
