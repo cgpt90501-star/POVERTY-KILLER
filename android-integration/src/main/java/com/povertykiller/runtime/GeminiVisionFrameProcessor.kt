@@ -10,6 +10,35 @@ import java.security.MessageDigest
 import java.util.ArrayDeque
 
 /** Stateful Gemini agent adapter with bounded session memory and no broker execution. */
+/** In-memory latest MT5 frame shared by chat and autonomous Gemini calls; never written to disk. */
+object LatestMt5FrameCache {
+    private const val MAX_AGE_MS = 45_000L
+    @Volatile private var latestJpeg: ByteArray? = null
+    @Volatile private var capturedAtEpochMs: Long = 0L
+
+    @Synchronized
+    fun update(jpeg: ByteArray, capturedAt: Long) {
+        latestJpeg?.fill(0)
+        latestJpeg = jpeg.copyOf()
+        capturedAtEpochMs = capturedAt
+    }
+
+    @Synchronized
+    fun snapshot(now: Long = System.currentTimeMillis()): Pair<ByteArray, Long>? {
+        val current = latestJpeg ?: return null
+        val age = now - capturedAtEpochMs
+        if (age !in 0L..MAX_AGE_MS) return null
+        return current.copyOf() to capturedAtEpochMs
+    }
+
+    @Synchronized
+    fun clear() {
+        latestJpeg?.fill(0)
+        latestJpeg = null
+        capturedAtEpochMs = 0L
+    }
+}
+
 class GeminiVisionFrameProcessor(
     private val keyStore: GeminiApiKeyStore,
     private val guidanceMemory: GeminiGuidanceMemory? = null,
@@ -45,6 +74,7 @@ class GeminiVisionFrameProcessor(
         if (capturedAtEpochMs <= 0L || System.currentTimeMillis() - capturedAtEpochMs > MAX_FRAME_AGE_MS) {
             throw IllegalArgumentException("The MT5 screen frame is stale. AI must WAIT.")
         }
+        LatestMt5FrameCache.update(jpeg, capturedAtEpochMs)
         frameNumber += 1
         GeminiRobotActivityLog.record("OUT", "FRAME → GEMINI", "Sending fresh MT5 screen frame #$frameNumber (${jpeg.size} bytes, captured ${capturedAtEpochMs}). Image stays in memory; no screenshot is saved by the monitor.")
         val prior = sessionHistory.joinToString("\n") { "- $it" }.ifBlank { "No previous observations in this session." }
@@ -164,8 +194,10 @@ class GeminiVisionFrameProcessor(
             detail without taking a risky action. When the requested visible state is confirmed,
             set guidance_task_status=COMPLETED for this exact task ID. Never claim completion merely
             because a gesture was dispatched. A user cancellation removes the task before this prompt.
-            Do not let a chat task directly submit/close/modify trades, change account mode or lot size,
-            or bypass the existing trade-evidence and execution-verification rules.
+            A chat EXECUTE_ORDER task is an explicit owner-authorized instruction to carry out the
+            requested BUY, SELL, CLOSE or MODIFY through the visible MT5 UI. It does not bypass
+            ticket validation, duplicate protection, fresh-frame checks or independent visual
+            execution verification. Never report success from a gesture alone.
 
             PENDING ROBOT EXECUTION:
             $pendingExecution
@@ -208,11 +240,12 @@ class GeminiVisionFrameProcessor(
             next_capture_delay_ms (integer 1000..120000; your chosen delay until the next screenshot),
             requested_timeframe (exact timeframe string or empty), watch_for (short string),
             watch_conditions (array of up to 8 objects with id, type, value, reason; supported
-            type is PRICE_ABOVE or PRICE_BELOW; include only explicit positive price levels for
-            the currently visible symbol; otherwise return an empty array). Local price watches
-            are optional helpers: if local text cannot identify one unique price, continue Gemini
-            screenshot analysis at the chosen delay instead of blocking or waiting indefinitely,
-            and never require a local watch trigger for a screenshot-based trading decision.
+            types: PRICE_ABOVE, PRICE_BELOW, CANDLE_CLOSE, TIME_AT, PNL_ABOVE, PNL_BELOW,
+            SPREAD_ABOVE, SPREAD_BELOW. PRICE values are exact visible price levels; CANDLE_CLOSE
+            value is candle duration in seconds; TIME_AT value is Unix epoch milliseconds; PNL and
+            SPREAD values are thresholds in the visible MT5 units. Use only conditions supported by
+            visible MT5 text and the selected chart; do not invent hidden feed data. If a condition
+            cannot be monitored locally, request a sensible next observation time instead.)
             invalidation (short string),
             setup_strength (weak,moderate,strong,unknown),
             account_mode (DEMO,REAL,UNKNOWN), next_action (WAIT,TAP,SWIPE,TYPE_TEXT),
@@ -252,6 +285,11 @@ class GeminiVisionFrameProcessor(
         val nextObservation = parsed.optString("next_observation", "CONTINUE").uppercase()
         val requestedTimeframe = parsed.optString("requested_timeframe", "").uppercase()
         val nextCaptureDelayMs = parsed.optLong("next_capture_delay_ms", 5_000L).coerceIn(1_000L, 120_000L)
+        guidanceMemory?.saveNextWake(
+            capturedAtEpochMs + nextCaptureDelayMs,
+            nextCaptureDelayMs,
+            parsed.optString("next_observation", "CONTINUE")
+        )
         val watchFor = parsed.optString("watch_for", "").take(120)
         val watchConditions = parsed.optJSONArray("watch_conditions")?.let { array ->
             (0 until minOf(array.length(), 8)).mapNotNull { index ->
@@ -259,8 +297,8 @@ class GeminiVisionFrameProcessor(
                 val id = item.optString("id", "").trim().take(64)
                 val type = item.optString("type", "").uppercase()
                 val value = item.optDouble("value", Double.NaN)
-                if (id.isBlank() || type !in setOf("PRICE_ABOVE", "PRICE_BELOW") ||
-                    !value.isFinite() || value <= 0.0
+                if (id.isBlank() || type !in setOf("PRICE_ABOVE", "PRICE_BELOW", "CANDLE_CLOSE", "TIME_AT", "PNL_ABOVE", "PNL_BELOW", "SPREAD_ABOVE", "SPREAD_BELOW") ||
+                    !value.isFinite() || (type !in setOf("PNL_ABOVE", "PNL_BELOW") && value <= 0.0)
                 ) null else RobotWatchCondition(id, type, value, item.optString("reason", "").take(120))
             }
         }.orEmpty()
@@ -426,6 +464,7 @@ class GeminiVisionFrameProcessor(
                         ?: parseGeminiRetryDelayMs(responseText)
                         ?: rateLimitBackoffMs
                     nextRequestAllowedAtMs = System.currentTimeMillis() + retryDelayMs
+                    guidanceMemory?.saveQuotaState(nextRequestAllowedAtMs, "HTTP $status")
                     rateLimitBackoffMs = (retryDelayMs * 2L).coerceAtMost(MAX_RATE_LIMIT_BACKOFF_MS)
                     GeminiRobotActivityLog.record(
                         "IN", "GEMINI RETRY SCHEDULED",
@@ -438,6 +477,7 @@ class GeminiVisionFrameProcessor(
                     if (!detail.isNullOrBlank()) ": " + detail.take(220) else ".")
             }
             nextRequestAllowedAtMs = 0L
+            guidanceMemory?.saveQuotaState(0L, "CLEAR")
             rateLimitBackoffMs = 15_000L
             return JSONObject(responseText)
         } catch (error: SocketTimeoutException) {

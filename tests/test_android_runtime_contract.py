@@ -83,7 +83,7 @@ def test_gemini_voice_conversation_uses_the_same_robot_guidance_task_bridge():
     assert "guidanceExecutor.execute" in voice
     assert "guidanceExecutor.shutdownNow()" in voice
     assert "fun saveGuidanceTask(instruction: String, kind: String = \"MT5_CONTROL\")" in source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
-    assert "ROBOT TASK:" in chat
+    assert "ROBOT TASK:" in chat and "EXECUTE_ORDER" in chat
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     assert "Intent(this, VoicePermissionActivity::class.java)" in capture
     assert "Intent(this, VoiceConversationActivity::class.java)" not in capture
@@ -246,7 +246,7 @@ def test_gemini_robot_activity_trace_records_real_pipeline_events_without_secret
 
 
 
-def test_activity_monitor_pauses_capture_to_prevent_self_observation():
+def test_large_overlay_panels_auto_hide_before_mt5_capture():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     assert "activityMonitorVisible = true" in overlay
@@ -257,7 +257,7 @@ def test_activity_monitor_pauses_capture_to_prevent_self_observation():
 
 
 
-def test_swipe_right_opens_open_ended_market_conversation_separate_from_robot():
+def test_swipe_right_opens_gemini_boss_chat_with_structured_robot_order_commands():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
     assert "if (dx < 0) showActivityMonitor() else showGuidanceChat()" in overlay
@@ -265,13 +265,13 @@ def test_swipe_right_opens_open_ended_market_conversation_separate_from_robot():
     assert "SEND TO GEMINI" in overlay
     assert "guidanceExecutor.execute" in overlay
     assert "Clear requests to change the MT5 chart or monitoring are sent to Robot as tasks." in overlay
-    assert "You are Gemini, the user's conversational trading partner" in chat
+    assert "boss/main controller trader" in chat
     assert "preferred lot size" in chat
     assert "CONVERSATIONAL ROBOT CONTROL" in chat
     assert "ROBOT TASK:" in chat
-    assert "vision brain will" in chat and "fresh MT5 screenshot" in chat
+    assert "fresh screenshot" in chat and "verified" in chat
     assert "systemInstruction" in chat
-    assert "RobotInstruction(" not in chat
+    assert "guidanceMemory.saveGuidanceTask(instruction, kind)" in chat
 
 
 def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
@@ -471,7 +471,7 @@ def test_chat_tasks_are_executed_only_from_fresh_screenshot_guidance_and_verifie
     assert 'guidanceTaskId == activeGuidanceTask.id' in brain
     assert 'guidanceMemory?.clearGuidanceTask(activeGuidanceTask.id)' in brain
     assert 'guidance_task_evidence' in brain
-    assert 'activeGuidanceTask.kind == "MT5_CONTROL"' in brain
+    assert 'activeGuidanceTask.kind in setOf("MT5_CONTROL", "EXECUTE_ORDER")' in brain
     assert 'robotAction == "WAIT"' in brain
     assert 'executionVerification == "VERIFIED"' in brain
     assert 'MONITORING TASK RETAINED' in brain
@@ -481,15 +481,14 @@ def test_chat_tasks_are_executed_only_from_fresh_screenshot_guidance_and_verifie
     assert 'ledger.hasSeen(instruction.id)' in router
 
 
-def test_conversational_robot_tasks_do_not_bypass_trade_or_security_controls():
+def test_owner_authorized_order_tasks_require_visual_ticket_and_execution_verification():
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
-    assert 'not use it to directly submit BUY/SELL orders' in chat
-    assert 'change lot size' in chat
-    assert 'alter Android/app security settings' in chat
-    assert 'Do not let a chat task directly submit/close/modify trades' in brain
+    assert '"kind":"EXECUTE_ORDER"' in chat
+    assert 'action in setOf("BUY", "SELL", "CLOSE", "MODIFY")' in chat
+    assert 'ticket validation' in brain
+    assert 'execution verification' in brain
     assert 'APPROVE AS MINDSET' in chat
-
 
 
 def test_active_chat_task_can_authorize_chart_timeframe_changes_without_being_overridden_by_default_guidance():
