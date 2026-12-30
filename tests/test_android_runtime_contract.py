@@ -254,10 +254,12 @@ def test_swipe_right_opens_open_ended_market_conversation_separate_from_robot():
     assert "MESSAGE GEMINI" in overlay
     assert "SEND TO GEMINI" in overlay
     assert "guidanceExecutor.execute" in overlay
-    assert "Talk to me naturally about the market" in overlay
+    assert "Clear requests to change the MT5 chart or monitoring are sent to Robot as tasks." in overlay
     assert "You are Gemini, the user's conversational trading partner" in chat
     assert "preferred lot size" in chat
-    assert "this conversation is not the Robot control channel".lower() in chat.lower()
+    assert "CONVERSATIONAL ROBOT CONTROL" in chat
+    assert "ROBOT TASK:" in chat
+    assert "The vision brain will inspect a fresh MT5 screenshot" in chat
     assert "systemInstruction" in chat
     assert "RobotInstruction(" not in chat
 
@@ -271,6 +273,14 @@ def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
     assert "fun readApprovedMindset()" in memory
     assert "approved_mindset_version" in memory
     assert "APPROVE AS MINDSET" in source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    assert "fun saveGuidanceTask(instruction: String)" in memory
+    assert "fun readPendingGuidanceTask()" in memory
+    assert "fun clearGuidanceTask(taskId: String)" in memory
+    assert "guidanceMemory.saveGuidanceTask(instruction)" in chat
+    assert "Mt5VisionCaptureService.requestImmediateCapture()" in chat
+    assert "ACTIVE USER-AUTHORIZED GEMINI CHAT TASK" in brain
+    assert "guidance_task_status" in brain
+    assert "clearGuidanceTask(activeGuidanceTask.id)" in brain
     assert "APPROVED SHARED INSTRUCTION ROOM" in brain
     assert "Only the versioned, explicitly user-approved mindset" in brain
     assert "saveLatestMarketContext(marketSnapshot)" in brain
@@ -419,3 +429,46 @@ def test_verified_robot_procedure_memory_is_written_only_after_fresh_verified_re
     assert "saveVerifiedProcedure(" in runner
     assert "VERIFIED ROBOT PROCEDURE EXPERIENCE" in brain
     assert "Never assume old coordinates still point to the same control." in brain
+
+
+
+def test_gemini_chat_can_queue_clear_and_wake_robot_tasks_without_direct_gestures():
+    chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
+    memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    assert '"kind":"MT5_CONTROL"' in chat
+    assert '"kind":"CLEAR"' in chat
+    assert 'when (kind)' in chat
+    assert 'guidanceMemory.saveGuidanceTask(instruction)' in chat
+    assert 'guidanceMemory.clearGuidanceTask(active.id)' in chat
+    assert 'Mt5VisionCaptureService.requestImmediateCapture()' in chat
+    assert 'ROBOT TASK:' in chat
+    assert 'private fun extractMindsetProposal(reply: String)' in overlay
+    assert 'fun saveGuidanceTask(instruction: String)' in memory
+    assert 'fun readPendingGuidanceTask()' in memory
+
+
+def test_chat_tasks_are_executed_only_from_fresh_screenshot_guidance_and_verified_completion():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    router = source("android-integration/src/main/java/com/povertykiller/runtime/RobotInstructionRouter.kt")
+    assert 'ACTIVE USER-AUTHORIZED GEMINI CHAT TASK' in brain
+    assert 'Do not guess coordinates' in brain
+    assert 'guidance_task_status (ACTIVE,COMPLETED,NEEDS_USER,NOT_APPLICABLE)' in brain
+    assert 'guidanceTaskStatus == "COMPLETED"' in brain
+    assert 'guidanceTaskId == activeGuidanceTask.id' in brain
+    assert 'guidanceMemory?.clearGuidanceTask(activeGuidanceTask.id)' in brain
+    assert 'RobotBackgroundService.isRunning()' in runner
+    assert 'RobotInstructionRouter.MT5_PACKAGE' in runner
+    assert 'MAX_INSTRUCTION_AGE_MS' in router
+    assert 'ledger.hasSeen(instruction.id)' in router
+
+
+def test_conversational_robot_tasks_do_not_bypass_trade_or_security_controls():
+    chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert 'Do not use it to directly submit BUY/SELL orders' in chat
+    assert 'change lot size' in chat
+    assert 'alter Android/app security settings' in chat
+    assert 'Do not let a chat task directly submit/close/modify trades' in brain
+    assert 'APPROVE AS MINDSET' in chat
