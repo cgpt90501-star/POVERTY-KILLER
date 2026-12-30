@@ -20,6 +20,9 @@ class GeminiVisionFrameProcessor(
     private var nextRequestAllowedAtMs = 0L
     private var rateLimitBackoffMs = 15_000L
 
+    @Synchronized
+    fun retryAfterMs(): Long = (nextRequestAllowedAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
+
     @Synchronized fun resetSession() {
         sessionHistory.clear()
         frameNumber = 0
@@ -296,8 +299,15 @@ class GeminiVisionFrameProcessor(
             if (status !in 200..299) {
                 GeminiRobotActivityLog.record("IN", "GEMINI HTTP ERROR", "HTTP $status · response body withheld from activity log to avoid exposing sensitive content.")
                 if (status == 429 || status == 503) {
-                    nextRequestAllowedAtMs = System.currentTimeMillis() + rateLimitBackoffMs
-                    rateLimitBackoffMs = (rateLimitBackoffMs * 2L).coerceAtMost(MAX_RATE_LIMIT_BACKOFF_MS)
+                    val retryDelayMs = parseRetryAfterMs(connection.getHeaderField("Retry-After"))
+                        ?: parseGeminiRetryDelayMs(responseText)
+                        ?: rateLimitBackoffMs
+                    nextRequestAllowedAtMs = System.currentTimeMillis() + retryDelayMs
+                    rateLimitBackoffMs = (retryDelayMs * 2L).coerceAtMost(MAX_RATE_LIMIT_BACKOFF_MS)
+                    GeminiRobotActivityLog.record(
+                        "IN", "GEMINI RETRY SCHEDULED",
+                        "HTTP $status · next request held for at least ${retryDelayMs / 1000L}s. Server retry guidance is used when supplied."
+                    )
                 }
                 val detail = try { JSONObject(responseText).optJSONObject("error")?.optString("message") }
                     catch (_: Exception) { null }
@@ -311,6 +321,43 @@ class GeminiVisionFrameProcessor(
             GeminiRobotActivityLog.record("IN", "GEMINI TIMEOUT", "Timed out while sending or receiving analysis. No Robot action was authorised.")
             throw IllegalStateException("Gemini connection timed out while sending or receiving the screen analysis. Check the internet connection and try again; no Robot action was authorised.", error)
         } finally { connection.disconnect() }
+    }
+
+    private fun parseRetryAfterMs(header: String?): Long? {
+        val value = header?.trim().orEmpty()
+        if (value.isBlank()) return null
+        value.toLongOrNull()?.let { seconds ->
+            if (seconds >= 0L) return (seconds * 1000L).coerceAtLeast(1_000L)
+        }
+        return try {
+            val date = java.text.SimpleDateFormat(
+                "EEE, dd MMM yyyy HH:mm:ss z", java.util.Locale.US
+            ).parse(value)?.time ?: return null
+            (date - System.currentTimeMillis()).coerceAtLeast(1_000L)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun parseGeminiRetryDelayMs(responseText: String): Long? {
+        return try {
+            val details = JSONObject(responseText).optJSONObject("error")?.optJSONArray("details")
+                ?: return null
+            for (index in 0 until details.length()) {
+                val detail = details.optJSONObject(index) ?: continue
+                if (detail.optString("@type").endsWith("RetryInfo")) {
+                    val raw = detail.optString("retryDelay", "")
+                    val seconds = Regex("^([0-9]+(?:\\.[0-9]+)?)s$").matchEntire(raw)
+                        ?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+                    if (seconds != null && seconds.isFinite() && seconds >= 0.0) {
+                        return (seconds * 1000.0).toLong().coerceAtLeast(1_000L)
+                    }
+                }
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun extractText(response: JSONObject): String {
