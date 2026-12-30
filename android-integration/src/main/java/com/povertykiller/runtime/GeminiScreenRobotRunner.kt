@@ -74,7 +74,7 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             }
         }
         val instruction = RobotInstruction(
-            id = UUID.randomUUID().toString(),
+            id = result.commandId.ifBlank { "gemini-frame-${result.capturedAtEpochMs}" },
             issuedAtEpochMs = now,
             expiresAtEpochMs = now + 4_000L,
             targetPackage = RobotInstructionRouter.MT5_PACKAGE,
