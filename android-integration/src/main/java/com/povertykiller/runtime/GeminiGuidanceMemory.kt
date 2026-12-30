@@ -27,8 +27,7 @@ class GeminiGuidanceMemory(context: Context) {
     @Synchronized
     fun readNotes(): String = prefs.getString(KEY_NOTES, "").orEmpty()
 
-    @Synchronized
-    fun approveMindset(instruction: String): ApprovedMindset {
+    fun approveMindset(instruction: String): ApprovedMindset = synchronized(APPROVAL_LOCK) {
         val clean = instruction.trim().take(MAX_MINDSET_CHARS)
         require(clean.isNotBlank()) { "An approved mindset instruction cannot be empty." }
         val version = prefs.getLong(KEY_MINDSET_VERSION, 0L) + 1L
@@ -49,7 +48,7 @@ class GeminiGuidanceMemory(context: Context) {
             .putString(KEY_MINDSET_HISTORY, history.toString())
             .commit()
         check(saved) { "The approved mindset could not be saved to the Instruction Room." }
-        return approved
+        approved
     }
 
     @Synchronized
@@ -84,6 +83,7 @@ class GeminiGuidanceMemory(context: Context) {
     }
 
     companion object {
+        private val APPROVAL_LOCK = Any()
         private const val PREFS = "pk_gemini_guidance"
         private const val KEY_NOTES = "advisory_notes"
         private const val KEY_MARKET_CONTEXT = "latest_market_context"
