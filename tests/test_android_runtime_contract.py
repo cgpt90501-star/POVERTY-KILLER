@@ -115,19 +115,21 @@ def test_capture_loop_is_repeated_and_gemini_readiness_expires_if_frames_stop():
     assert "System.currentTimeMillis() - lastVisionAtEpochMs" in status
 
 
-def test_robot_execution_is_not_gated_by_account_identity():
+def test_robot_execution_requires_visible_demo_and_active_robot_service():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     router = source("android-integration/src/main/java/com/povertykiller/runtime/RobotInstructionRouter.kt")
     runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    service = source("android-integration/src/main/java/com/povertykiller/runtime/RobotBackgroundService.kt")
     assert "robot = GeminiScreenRobotRunner(this)" in app
     assert "robot = null" not in app
-    assert "DemoAccountProof" not in router
-    assert "Independent DEMO account verification is required." not in router
-    assert "DEMO/Practice account is not visibly verified" not in runner
-    assert "Account identity is informational" in runner
-    assert "never block analysis or Robot operation because of account type" in brain
     assert "MT5 outcome still requires independent confirmation." in router
+    assert "RobotBackgroundService.isRunning()" in runner
+    assert 'result.accountMode != "DEMO"' in runner
+    assert "DEMO NOT VERIFIED" in runner
+    assert "This project is DEMO-only." in brain
+    assert "Never infer DEMO from a balance or account number." in brain
+    assert "fun isRunning(): Boolean = activeInstance?.running == true" in service
 
 
 def test_gemini_network_work_runs_off_the_capture_sampling_thread():
@@ -357,3 +359,10 @@ def test_execution_verification_requires_a_new_frame_after_dispatch():
     assert "freshEvidenceForPending" in runner
     assert "result.capturedAtEpochMs > pending.optLong(\"updatedAt\", 0L)" in runner
     assert "result.verifiedCommandId == pending.optString(\"id\")" in runner
+
+def test_stopping_robot_service_prevents_further_screen_actions():
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    service = source("android-integration/src/main/java/com/povertykiller/runtime/RobotBackgroundService.kt")
+    assert "Robot is stopped. Start Automatic to allow Robot actions." in runner
+    assert "running = false" in service
+    assert "if (activeInstance === this) activeInstance = null" in service
