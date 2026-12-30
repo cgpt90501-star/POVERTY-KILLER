@@ -123,7 +123,11 @@ class RobotInstructionRouter(
         }
 
         // Persist before dispatch so a process restart or network retry cannot repeat a tap.
-        if (!ledger.record(instruction.id, "DISPATCHING", "Command passed validation and is being sent to Android.", now)) {
+        if (!ledger.record(
+                instruction.id, "DISPATCHING",
+                "Dispatching ${instruction.action.name}; reason=${instruction.reason.take(160)}. Result must be checked on a later MT5 frame.",
+                now
+            )) {
             return RobotInstructionResult(
                 instruction.id, RobotInstructionStatus.SERVICE_UNAVAILABLE,
                 "Command ledger could not persist dispatch state; no gesture was sent."
