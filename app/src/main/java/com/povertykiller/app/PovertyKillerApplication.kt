@@ -13,6 +13,7 @@ class PovertyKillerApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.povertykiller.runtime.BodyStrategyLibrary.ensureOwnerStrategy(this)
 
         val gemini = GeminiVisionFrameProcessor(GeminiApiKeyStore(this), GeminiGuidanceMemory(this), RobotExecutionLedger(this))
         PovertyKillerRuntimeInstaller.install(
