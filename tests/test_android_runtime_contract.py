@@ -393,3 +393,11 @@ def test_local_robot_observer_watches_gemini_conditions_without_making_trade_dec
     assert "requestImmediateCapture()" in accessibility
     assert "immediateCaptureRequested" in capture
     assert "fun requestImmediateCapture()" in capture
+
+def test_local_watch_conditions_preserve_trigger_state_without_invalid_json_numbers():
+    observer = source("android-integration/src/main/java/com/povertykiller/runtime/RobotLocalObservationEngine.kt")
+    assert "previousById" in observer
+    assert "val unchanged = old != null" in observer
+    assert '.put("triggered", unchanged && old?.optBoolean("triggered", false) == true)' in observer
+    assert 'if (unchanged && old != null && old.has("observedPrice"))' in observer
+    assert 'next.put("observedPrice", old.optDouble("observedPrice"))' in observer
