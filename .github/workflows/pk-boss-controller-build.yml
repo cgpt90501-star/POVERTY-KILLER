@@ -1,7 +1,7 @@
 name: POVERTY KILLER Boss Controller Build
 on:
   push:
-    branches: ["ai-controlled-mt5-split-screen-dev-2026-12-29"]
+    branches: ["ai-controlled-mt5-split-screen-dev-2026-12-29", "mt5-demo-press-test-2026-12-30"]
   workflow_dispatch:
 permissions:
   contents: read
