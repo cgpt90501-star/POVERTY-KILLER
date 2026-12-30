@@ -97,10 +97,14 @@ object RobotLocalObservationEngine {
             askValues.size == 1 && bidValues.isEmpty() -> askValues.single()
             else -> null
         }
-        val pnl = Regex("(?:PROFIT|P/L|FLOATING\\s+P/L)\\D{0,16}(-?[0-9]+(?:\\.[0-9]+)?)", RegexOption.IGNORE_CASE)
-            .find(text)?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.takeIf { it.isFinite() }
-        val spread = Regex("SPREAD\\D{0,16}([0-9]+(?:\\.[0-9]+)?)", RegexOption.IGNORE_CASE)
-            .find(text)?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.takeIf { it.isFinite() }
+        val pnlValues = Regex("(?:PROFIT|P/L|FLOATING\\s+P/L)\\D{0,16}(-?[0-9]+(?:\\.[0-9]+)?)", RegexOption.IGNORE_CASE)
+            .findAll(text).mapNotNull { it.groupValues.getOrNull(1)?.toDoubleOrNull() }
+            .filter { it.isFinite() }.distinct().toList()
+        val pnl = pnlValues.singleOrNull()
+        val spreadValues = Regex("SPREAD\\D{0,16}([0-9]+(?:\\.[0-9]+)?)", RegexOption.IGNORE_CASE)
+            .findAll(text).mapNotNull { it.groupValues.getOrNull(1)?.toDoubleOrNull() }
+            .filter { it.isFinite() && it >= 0.0 }.distinct().toList()
+        val spread = spreadValues.singleOrNull()
         val symbol = Regex("\\b[A-Z]{3,8}[A-Z0-9._-]{0,8}\\b")
             .find(text.uppercase())?.value.orEmpty()
         val timeframe = Regex("\\b(?:M|H|D|W|MN)[0-9]{1,2}\\b", RegexOption.IGNORE_CASE)
