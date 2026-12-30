@@ -239,9 +239,11 @@ class GeminiVisionFrameProcessor(
             next_observation (CONTINUE,REQUEST_TIMEFRAME,WAIT_FOR_CHANGE,NEED_CLEARER_SCREEN),
             next_capture_delay_ms (integer 1000..120000; your chosen delay until the next screenshot),
             requested_timeframe (exact timeframe string or empty), watch_for (short string),
-            watch_conditions (array of up to 8 objects with id, type, value, reason; supported
+            watch_conditions (array of up to 8 objects with id, type, value, reason, and optional match string; supported
             types: PRICE_ABOVE, PRICE_BELOW, CANDLE_CLOSE, TIME_AT, PNL_ABOVE, PNL_BELOW,
-            SPREAD_ABOVE, SPREAD_BELOW. PRICE values are exact visible price levels; CANDLE_CLOSE
+            SPREAD_ABOVE, SPREAD_BELOW, TEXT_CONTAINS. For TEXT_CONTAINS provide a match string
+            containing exact visible MT5 text such as an indicator label/value; local watcher
+            triggers only when that text appears in the visible MT5 accessibility text. PRICE values are exact visible price levels; CANDLE_CLOSE
             value is candle duration in seconds; TIME_AT value is Unix epoch milliseconds; PNL and
             SPREAD values are thresholds in the visible MT5 units. Use only conditions supported by
             visible MT5 text and the selected chart; do not invent hidden feed data. If a condition
@@ -297,8 +299,9 @@ class GeminiVisionFrameProcessor(
                 val id = item.optString("id", "").trim().take(64)
                 val type = item.optString("type", "").uppercase()
                 val value = item.optDouble("value", Double.NaN)
-                if (id.isBlank() || type !in setOf("PRICE_ABOVE", "PRICE_BELOW", "CANDLE_CLOSE", "TIME_AT", "PNL_ABOVE", "PNL_BELOW", "SPREAD_ABOVE", "SPREAD_BELOW") ||
-                    !value.isFinite() || (type !in setOf("PNL_ABOVE", "PNL_BELOW") && value <= 0.0)
+                if (id.isBlank() || type !in setOf("PRICE_ABOVE", "PRICE_BELOW", "CANDLE_CLOSE", "TIME_AT", "PNL_ABOVE", "PNL_BELOW", "SPREAD_ABOVE", "SPREAD_BELOW", "TEXT_CONTAINS") ||
+                    !value.isFinite() || (type !in setOf("PNL_ABOVE", "PNL_BELOW", "TEXT_CONTAINS") && value <= 0.0) ||
+                    (type == "TEXT_CONTAINS" && item.optString("match").isBlank())
                 ) null else RobotWatchCondition(id, type, value, item.optString("reason", "").take(120))
             }
         }.orEmpty()
@@ -324,7 +327,7 @@ class GeminiVisionFrameProcessor(
             .put("watch_conditions", JSONArray().also { array ->
                 watchConditions.forEach { condition ->
                     array.put(JSONObject().put("id", condition.id).put("type", condition.type)
-                        .put("value", condition.value).put("reason", condition.reason))
+                        .put("value", condition.value).put("reason", condition.reason).put("match", condition.match))
                 }
             })
             .put("next_wake_at_epoch_ms", capturedAtEpochMs + nextCaptureDelayMs)
