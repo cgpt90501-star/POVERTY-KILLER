@@ -331,3 +331,17 @@ def test_boss_control_centre_shows_mindset_confidence_and_command_stage():
     assert "MINDSET v" in overlay
     assert "confidence" in overlay
     assert "commandStage" in overlay
+
+def test_runtime_recovery_uses_bounded_backoff_and_never_replays_commands():
+    recovery = source("android-integration/src/main/java/com/povertykiller/runtime/RuntimeRecoveryManager.kt")
+    host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
+    capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
+    router = source("android-integration/src/main/java/com/povertykiller/runtime/RobotInstructionRouter.kt")
+    assert "MAX_RETRY_MS = 120_000L" in recovery
+    assert "serverRetryAfterMs" in recovery
+    assert "recordSuccess" in recovery
+    assert 'recordFailure("GEMINI")' in host
+    assert 'nextRetryDelayMs("CAPTURE")' in capture
+    assert 'recordFailure("ACCESSIBILITY")' in router
+    assert "DISPATCHING" in router
+    assert "no gesture was sent" in router
