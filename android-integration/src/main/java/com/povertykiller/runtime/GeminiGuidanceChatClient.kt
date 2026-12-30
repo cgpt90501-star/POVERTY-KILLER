@@ -72,10 +72,16 @@ class GeminiGuidanceChatClient(
             This is only a proposal; it is not saved unless the user deliberately approves it in the app.
         """.trimIndent()
         val marketContext = guidanceMemory.readLatestMarketContext()
+        val mindsetContext = guidanceMemory.readApprovedMindset()?.let { "Approved mindset v${it.version}: ${it.instruction}" }
+            ?: "No approved mindset is saved."
+        val activeTaskContext = guidanceMemory.readPendingGuidanceTask()?.let { "Active Robot task: ${it.instruction}" }
+            ?: "No active Robot task."
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system +
                 "\n\nRECENT MT5 OBSERVATION (may be stale):\n" +
-                marketContext.ifBlank { "No recent MT5 observation is available." }))))
+                marketContext.ifBlank { "No recent MT5 observation is available." } +
+                "\n\nCURRENT APPROVED MINDSET:\n" + mindsetContext +
+                "\n\nCURRENT ROBOT TASK:\n" + activeTaskContext))))
             .put("contents", contents)
             .put("generationConfig", JSONObject().put("temperature", 0.65).put("maxOutputTokens", 420))
         val connection = URL("$API_ROOT/$MODEL:generateContent").openConnection() as HttpURLConnection
@@ -104,7 +110,7 @@ class GeminiGuidanceChatClient(
             connection.disconnect()
         }
         val taskLine = answer.lineSequence().firstOrNull { it.trim().startsWith("ROBOT TASK:", ignoreCase = true) }
-        val displayAnswer = answer.lineSequence()
+        var displayAnswer = answer.lineSequence()
             .filterNot { it.trim().startsWith("ROBOT TASK:", ignoreCase = true) }
             .joinToString("\n").trim()
         if (taskLine != null) {
@@ -117,12 +123,14 @@ class GeminiGuidanceChatClient(
                         require(instruction.isNotBlank() && instruction.length <= 700)
                         val queued = guidanceMemory.saveGuidanceTask(instruction)
                         GeminiRobotActivityLog.record("OUT", "CHAT → ROBOT TASK", "Queued " + queued.id + ": " + queued.instruction.take(180))
+                        displayAnswer += "\n\nROBOT TASK QUEUED: " + queued.instruction
                         Mt5VisionCaptureService.requestImmediateCapture()
                     }
                     "CLEAR" -> {
                         val active = guidanceMemory.readPendingGuidanceTask()
                         if (active != null && guidanceMemory.clearGuidanceTask(active.id)) {
                             GeminiRobotActivityLog.record("OUT", "CHAT → CLEAR ROBOT TASK", "Cancelled active task " + active.id + ".")
+                            displayAnswer += "\n\nROBOT TASK CANCELLED."
                         }
                     }
                 }
