@@ -33,7 +33,23 @@ object BodyStrategyCatalog {
         BodyStrategyTemplate("FAILED_BREAKOUT", "Breakout", "Evaluate failed breaks that return into the prior range.", listOf("range boundary", "failed close", "reversal confirmation")),
         BodyStrategyTemplate("TREND_EXHAUSTION", "Reversal", "Identify possible exhaustion; never use an oscillator alone.", listOf("trend context", "momentum divergence", "structure shift")),
         BodyStrategyTemplate("VOLATILITY_CONTRACTION", "Volatility", "Track compression and wait for a confirmed release.", listOf("volatility history", "compression range", "breakout close")),
-        BodyStrategyTemplate("NEWS_AND_EVENT_FILTER", "Risk filter", "Block entries around configured high-impact events.", listOf("trusted event schedule", "event time", "spread"))
+        BodyStrategyTemplate("NEWS_AND_EVENT_FILTER", "Risk filter", "Block entries around configured high-impact events.", listOf("trusted event schedule", "event time", "spread")),
+        BodyStrategyTemplate("TRENDLINE_BREAKOUT", "Structure", "Evaluate confirmed breaks of validated trendlines.", listOf("multiple swing points", "close beyond line", "retest")),
+        BodyStrategyTemplate("CHANNEL_BREAKOUT", "Structure", "Evaluate confirmed price-channel breaks.", listOf("channel boundaries", "completed close", "spread")),
+        BodyStrategyTemplate("MOVING_AVERAGE_PULLBACK", "Trend", "Evaluate pullbacks toward a moving average in a confirmed trend.", listOf("EMA/SMA state", "pullback", "rejection candle")),
+        BodyStrategyTemplate("MACD_CROSSOVER", "Momentum", "Use MACD crossover only with price-structure confirmation.", listOf("MACD line", "signal line", "structure context")),
+        BodyStrategyTemplate("BOLLINGER_SQUEEZE", "Volatility", "Evaluate a volatility squeeze and confirmed release.", listOf("band width history", "breakout close", "volume or momentum")),
+        BodyStrategyTemplate("ICHIMOKU_TREND", "Trend", "Evaluate cloud direction and conversion/base-line alignment.", listOf("cloud state", "tenkan/kijun", "timeframe confirmation")),
+        BodyStrategyTemplate("ADX_TREND_STRENGTH", "Trend", "Use ADX to classify trend strength, not direction alone.", listOf("ADX value", "DI direction", "price structure")),
+        BodyStrategyTemplate("FIBONACCI_RETRACEMENT", "Structure", "Evaluate retracements at measured swing levels.", listOf("confirmed swing high/low", "retracement zone", "reversal trigger")),
+        BodyStrategyTemplate("PIVOT_POINT_REACTION", "Structure", "Evaluate reactions at calculated daily or weekly pivots.", listOf("prior period OHLC", "pivot levels", "rejection evidence")),
+        BodyStrategyTemplate("VWAP_MEAN_REVERSION", "Range", "Evaluate VWAP deviations only when market regime is ranging.", listOf("session VWAP", "deviation", "range regime")),
+        BodyStrategyTemplate("STOCHASTIC_REVERSAL", "Momentum", "Use stochastic extremes with structure and reversal evidence.", listOf("stochastic K/D", "structure zone", "candle confirmation")),
+        BodyStrategyTemplate("RSI_DIVERGENCE", "Momentum", "Evaluate RSI divergence with a confirmed swing structure shift.", listOf("RSI series", "swing points", "structure break")),
+        BodyStrategyTemplate("MACD_DIVERGENCE", "Momentum", "Evaluate MACD divergence with price confirmation.", listOf("MACD series", "price swings", "confirmation close")),
+        BodyStrategyTemplate("VOLUME_PROFILE_REJECTION", "Volume", "Evaluate rejection at a trusted volume-profile level.", listOf("volume profile", "level provenance", "rejection candle")),
+        BodyStrategyTemplate("ORDER_BLOCK_RETEST", "Liquidity", "Evaluate a retest of a clearly defined order-block zone.", listOf("impulse leg", "base zone", "retest and invalidation"))
+
     )
 
     fun ensureSeeded(context: Context) {
