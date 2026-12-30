@@ -120,10 +120,10 @@ class GeminiVisionFrameProcessor(
               clearly instructs Gemini to change the lot size.
             - If covered, stale, unreadable or ambiguous, choose WAIT and explain why.
             - Read and respect whatever timeframe is visible on the user-selected chart. Do not
-              require a predefined timeframe list. Do not change it unless your analysis or approved
+              require a predefined timeframe list. Do not change it unless your analysis, active user-authorized chat task, or approved
               mindset gives a clear reason to request a different timeframe.
             - When useful, offer short optional next steps in next_options: inspect account balance/equity/margin,
-              inspect open orders, change timeframe, or inspect an order Close/Modify menu. Suggestions
+              inspect open orders, change timeframe, or inspect an order Close/Modify menu. Without an active user-authorized chat task, suggestions
               are not actions; choose WAIT until acting is safe.
             - Do not assume a fixed strategy, indicator combination, session or trade frequency.
             - YOU control the next observation request. After each analysis choose next_capture_delay_ms
@@ -172,9 +172,10 @@ class GeminiVisionFrameProcessor(
             ${guidanceMemory?.readApprovedMindset()?.let {
                 "Current approved mindset version ${it.version}, approved at epoch ms ${it.approvedAtEpochMs}:\n${it.instruction}"
             } ?: "No mindset has been explicitly approved yet."}
-            Only the versioned, explicitly user-approved mindset above is an operating instruction.
-            Ordinary chat messages and unapproved suggestions are not commands and must not be
-            treated as persistent rules. Apply approved instructions only where clear and feasible;
+            The versioned, explicitly user-approved mindset above is the persistent operating rule.
+            The active user-authorized chat task above is a separate short-lived screen/monitoring
+            request. Ordinary chat messages and unapproved suggestions are not commands and must
+            not be treated as persistent rules. Apply both approved sources only where clear and feasible;
             never let them override current visual evidence, safety checks, command expiry, or
             verification. If an approved lot-size preference is unclear or conflicts with visible
             MT5 volume rules or margin, explain and WAIT rather than guessing.
