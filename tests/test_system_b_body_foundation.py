@@ -19,7 +19,7 @@ def test_system_b_is_installed_without_starting_gemini_worker():
 def test_strategy_catalog_is_disabled_and_unvalidated_by_default():
     source = (RUNTIME / "BodyStrategyCatalog.kt").read_text(encoding="utf-8")
     assert "val templates = listOf(" in source
-    assert source.count("BodyStrategyTemplate(") >= 16
+    assert source.count("BodyStrategyTemplate(") >= 31
     assert '.put("enabled", false)' in source
     assert '.put("validation", "NOT_VALIDATED")' in source
     assert "requiredEvidence" in source
