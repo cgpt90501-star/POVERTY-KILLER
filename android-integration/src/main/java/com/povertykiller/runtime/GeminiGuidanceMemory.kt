@@ -1,12 +1,16 @@
 package com.povertykiller.runtime
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 
-/**
- * Bounded local store for the user's market conversation and latest MT5 observation.
- * User preferences/instructions inform Gemini's next market analysis; they never become
- * direct Robot commands.
- */
+data class ApprovedMindset(
+    val version: Long,
+    val approvedAtEpochMs: Long,
+    val instruction: String
+)
+
+/** Shared local Instruction Room; only explicit approval creates a new mindset version. */
 class GeminiGuidanceMemory(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -16,13 +20,55 @@ class GeminiGuidanceMemory(context: Context) {
         if (clean.isBlank()) return
         val notes = readNotes().lineSequence().filter { it.isNotBlank() }.toMutableList()
         notes.add(clean)
-        val bounded = notes.takeLast(MAX_NOTES).joinToString("\n")
-            .takeLast(MAX_TOTAL_CHARS)
+        val bounded = notes.takeLast(MAX_NOTES).joinToString("\n").takeLast(MAX_TOTAL_CHARS)
         prefs.edit().putString(KEY_NOTES, bounded).apply()
     }
 
     @Synchronized
     fun readNotes(): String = prefs.getString(KEY_NOTES, "").orEmpty()
+
+    @Synchronized
+    fun approveMindset(instruction: String): ApprovedMindset {
+        val clean = instruction.trim().take(MAX_MINDSET_CHARS)
+        require(clean.isNotBlank()) { "An approved mindset instruction cannot be empty." }
+        val version = prefs.getLong(KEY_MINDSET_VERSION, 0L) + 1L
+        val now = System.currentTimeMillis()
+        val approved = ApprovedMindset(version, now, clean)
+        val history = readMindsetHistory()
+        history.put(JSONObject()
+            .put("version", version)
+            .put("approvedAtEpochMs", now)
+            .put("instruction", clean))
+        while (history.length() > MAX_MINDSET_VERSIONS) history.remove(0)
+        val saved = prefs.edit()
+            .putLong(KEY_MINDSET_VERSION, version)
+            .putString(KEY_APPROVED_MINDSET, JSONObject()
+                .put("version", version)
+                .put("approvedAtEpochMs", now)
+                .put("instruction", clean).toString())
+            .putString(KEY_MINDSET_HISTORY, history.toString())
+            .commit()
+        check(saved) { "The approved mindset could not be saved to the Instruction Room." }
+        return approved
+    }
+
+    @Synchronized
+    fun readApprovedMindset(): ApprovedMindset? {
+        val raw = prefs.getString(KEY_APPROVED_MINDSET, null) ?: return null
+        return try {
+            val item = JSONObject(raw)
+            ApprovedMindset(
+                item.optLong("version", 0L),
+                item.optLong("approvedAtEpochMs", 0L),
+                item.optString("instruction", "").take(MAX_MINDSET_CHARS)
+            ).takeIf { it.version > 0L && it.instruction.isNotBlank() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    @Synchronized
+    fun readMindsetHistoryJson(): String = readMindsetHistory().toString()
 
     @Synchronized
     fun saveLatestMarketContext(context: String) {
@@ -32,12 +78,22 @@ class GeminiGuidanceMemory(context: Context) {
     @Synchronized
     fun readLatestMarketContext(): String = prefs.getString(KEY_MARKET_CONTEXT, "").orEmpty()
 
+    private fun readMindsetHistory(): JSONArray {
+        val raw = prefs.getString(KEY_MINDSET_HISTORY, null) ?: return JSONArray()
+        return try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+    }
+
     companion object {
         private const val PREFS = "pk_gemini_guidance"
         private const val KEY_NOTES = "advisory_notes"
         private const val KEY_MARKET_CONTEXT = "latest_market_context"
+        private const val KEY_MINDSET_VERSION = "approved_mindset_version"
+        private const val KEY_APPROVED_MINDSET = "approved_mindset_current"
+        private const val KEY_MINDSET_HISTORY = "approved_mindset_history"
         private const val MAX_NOTES = 12
         private const val MAX_NOTE_CHARS = 700
         private const val MAX_TOTAL_CHARS = 3200
+        private const val MAX_MINDSET_CHARS = 1200
+        private const val MAX_MINDSET_VERSIONS = 20
     }
 }
