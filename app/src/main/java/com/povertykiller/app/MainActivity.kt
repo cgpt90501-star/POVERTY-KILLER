@@ -360,13 +360,8 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun connectEverything(): String {
-            if (!geminiKeyStore.hasKey()) {
-                return JSONObject().put("ok", false).put("connected", false)
-                    .put("message", "Add your Gemini API key in Settings before connecting MT5.").toString()
-            }
             val state = PovertyKillerRuntimeStatus.snapshot()
-
-            if (state.visionProcessorConfigured && !state.captureActive) {
+            if (!state.captureActive) {
                 runOnUiThread {
                     try {
                         visionPermissionFlow.request()
@@ -374,19 +369,18 @@ class MainActivity : ComponentActivity() {
                         publishDashboardEvent(
                             "pk:connection-error",
                             JSONObject()
-                                .put("message", "Could not request MT5 screen permission: \${error.javaClass.simpleName}")
+                                .put("message", "Could not request Android screen permission: ${error.javaClass.simpleName}")
                                 .toString()
                         )
                     }
                 }
             }
-
             val updated = PovertyKillerRuntimeStatus.snapshot()
-            val blockers = updated.blockers()
+            val bodyConnected = updated.captureActive && com.povertykiller.runtime.Mt5RobotAccessibilityService.isConnected()
             return JSONObject()
                 .put("ok", true)
-                .put("connected", blockers.isEmpty())
-                .put("message", if (blockers.isEmpty()) "All required components are ready." else blockers.joinToString(" "))
+                .put("connected", bodyConnected)
+                .put("message", if (bodyConnected) "System B body eyes and hands are connected. Gemini worker remains separate." else "Approve screen capture and enable the Poverty Killer Accessibility service. Gemini is not required for the body.")
                 .put("status", runtimeJson())
                 .toString()
         }
@@ -395,10 +389,13 @@ class MainActivity : ComponentActivity() {
         fun startAutomatic(): String {
             val state = PovertyKillerRuntimeStatus.snapshot()
             if (!state.canStartAutomatic) {
+                val bodyBlockers = mutableListOf<String>()
+                if (!state.captureActive) bodyBlockers += "Start Android screen capture first."
+                if (!com.povertykiller.runtime.Mt5RobotAccessibilityService.isConnected()) bodyBlockers += "Enable and connect the Poverty Killer Accessibility service."
                 return JSONObject()
                     .put("ok", false)
                     .put("running", false)
-                    .put("message", state.blockers().joinToString(" "))
+                    .put("message", bodyBlockers.joinToString(" "))
                     .toString()
             }
 
@@ -414,13 +411,13 @@ class MainActivity : ComponentActivity() {
                 JSONObject()
                     .put("ok", true)
                     .put("running", false)
-                    .put("message", "Robot start request accepted. Waiting for the service to confirm its running state.")
+                    .put("message", "System B body start request accepted. Local eyes and hands will run without Gemini; no trading orders are enabled in this body-only phase.")
                     .toString()
             } catch (error: Exception) {
                 JSONObject()
                     .put("ok", false)
                     .put("running", false)
-                    .put("message", "Robot service could not start: \${error.javaClass.simpleName}")
+                    .put("message", "Robot service could not start: ${error.javaClass.simpleName}")
                     .toString()
             }
         }
