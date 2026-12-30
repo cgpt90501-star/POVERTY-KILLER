@@ -184,6 +184,17 @@ class GeminiVisionFrameProcessor(
         val requestedTimeframe = parsed.optString("requested_timeframe", "").uppercase()
         val nextCaptureDelayMs = parsed.optLong("next_capture_delay_ms", 5_000L).coerceIn(1_000L, 120_000L)
         val watchFor = parsed.optString("watch_for", "").take(120)
+        val watchConditions = parsed.optJSONArray("watch_conditions")?.let { array ->
+            (0 until minOf(array.length(), 8)).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("id", "").trim().take(64)
+                val type = item.optString("type", "").uppercase()
+                val value = item.optDouble("value", Double.NaN)
+                if (id.isBlank() || type !in setOf("PRICE_ABOVE", "PRICE_BELOW") ||
+                    !value.isFinite() || value !in 0.5..2.0
+                ) null else RobotWatchCondition(id, type, value, item.optString("reason", "").take(120))
+            }
+        }.orEmpty()
         val invalidation = parsed.optString("invalidation", "").take(120)
         val accountMode = parsed.optString("account_mode", "UNKNOWN").uppercase()
         val robotAction = parsed.optString("next_action", "WAIT").uppercase()
@@ -241,6 +252,7 @@ class GeminiVisionFrameProcessor(
             val marketSnapshot = "MT5=${if (mt5ScreenVisible) "foreground" else "unverified"}; symbol=${symbol.ifBlank { "unknown" }}; timeframe=${timeframe.ifBlank { "unknown" }}; decision=$decision; confidence=${if (confidence.isFinite()) (confidence * 100).toInt() else 0}%; setup=$context; rationale=$rationale; plan=$plan; account=$accountMode"
             guidanceMemory?.saveLatestMarketContext(marketSnapshot)
             sessionHistory.addLast("Frame $frameNumber: $timeframe $decision (${(confidence * 100).toInt()}%). $rationale Next: $plan".take(340))
+            if (watchFor.isNotBlank()) sessionHistory.addLast("Watch condition: $watchFor".take(220))
             while (sessionHistory.size > MAX_MEMORY_NOTES) sessionHistory.removeFirst()
         }
         return VisionFrameResult(
@@ -269,6 +281,7 @@ class GeminiVisionFrameProcessor(
             actionText = if (accepted) actionText else "",
             actionReason = if (accepted) actionReason else "AI response was not validated.",
             visibleOrderState = if (accepted) orderState else "UNKNOWN",
+            watchConditions = if (accepted) watchConditions else emptyList(),
             nextCaptureDelayMs = nextCaptureDelayMs
         )
     }
