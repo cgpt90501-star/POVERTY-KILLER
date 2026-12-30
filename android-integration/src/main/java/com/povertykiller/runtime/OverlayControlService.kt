@@ -306,7 +306,12 @@ class OverlayControlService : Service() {
             popup?.dismiss()
             showOwnerInstructionEditor()
         }
-        root.addView(ownerInstructionButton, LinearLayout.LayoutParams(-1, dp(39)))
+        root.addView(ownerInstructionButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
+        val demoTestButton = menuButton("MT5 DEMO PRESS TEST", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
+            popup?.dismiss()
+            showDemoPressTest()
+        }
+        root.addView(demoTestButton, LinearLayout.LayoutParams(-1, dp(39)))
         val window = PopupWindow(root, dp(226), WindowManager.LayoutParams.WRAP_CONTENT, false).apply {
             setBackgroundDrawable(rounded(0xFF17130C.toInt(), GOLD, 19))
             isOutsideTouchable = true
@@ -360,6 +365,99 @@ class OverlayControlService : Service() {
             "●  ROBOT RUNNING" + if (commandStage.isNotBlank()) " · ${commandStage.replace('_', ' ')}" else ""
         } else "●  ROBOT STOPPED" + if (commandStage.isNotBlank()) " · LAST ${commandStage.replace('_', ' ')}" else ""
         robotIndicator?.setTextColor(if (state.robotRunning) 0xFF70D69A.toInt() else 0xFFFF6666.toInt())
+    }
+
+    private var demoTestPopup: PopupWindow? = null
+
+    private fun showDemoPressTest() {
+        if (demoTestPopup?.isShowing == true) return
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(12))
+            background = rounded(0xFF10151B.toInt(), GOLD, 18)
+            elevation = dp(18).toFloat()
+        }
+        val heading = TextView(this).apply {
+            text = "MT5 DEMO PRESS TEST"
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(0xFFFFE7B5.toInt())
+        }
+        val hint = TextView(this).apply {
+            text = "Manual button test only · EURUSD · 0.01 lot · no strategy or watch conditions"
+            textSize = 9f
+            setTextColor(0xFFB9C4CF.toInt())
+            setPadding(0, dp(5), 0, dp(10))
+        }
+        fun queueTest(action: String) {
+            val runtime = PovertyKillerRuntimeStatus.snapshot()
+            if (!runtime.captureActive || !RobotBackgroundService.isRunning() ||
+                !Mt5RobotAccessibilityService.isConnected()
+            ) {
+                android.widget.Toast.makeText(
+                    this,
+                    "Start screen capture and Robot first. Keep MT5 open.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+            val instruction = JSONObject()
+                .put("action", action)
+                .put("symbol", "EURUSD")
+                .put("lot", 0.01)
+                .put("sl", JSONObject.NULL)
+                .put("tp", JSONObject.NULL)
+                .put("ticket", "")
+                .put("instruction", "OWNER DEMO PRESS TEST ONLY: perform exactly one $action test on the visible EURUSD DEMO account at 0.01 lot. Do not analyse the market, choose a strategy, add monitoring, or perform any other trade. Confirm DEMO account identity from the screenshot before any order submission. Use one visible action per screenshot and require a later screenshot proving the exact result. For CLOSE, close only the matching EURUSD 0.01 lot test position.")
+                .toString()
+            try {
+                val task = GeminiGuidanceMemory(applicationContext).saveGuidanceTask(instruction, "EXECUTE_ORDER")
+                GeminiRobotActivityLog.record(
+                    "OUT", "DEMO PRESS TEST QUEUED",
+                    "TEST $action 0.01 · task=${task.id} · waiting for screenshot-guided visible MT5 control."
+                )
+                demoTestPopup?.dismiss()
+                Mt5VisionCaptureService.requestImmediateCapture()
+                android.widget.Toast.makeText(
+                    this,
+                    "TEST $action 0.01 queued. Waiting for screenshot verification.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            } catch (error: Exception) {
+                GeminiRobotActivityLog.record("FAILED", "DEMO TEST QUEUE FAILED", "TEST $action 0.01: ${error.message ?: error.javaClass.simpleName}")
+                android.widget.Toast.makeText(this, "TEST $action failed to queue.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+        root.addView(heading)
+        root.addView(hint)
+        root.addView(menuButton("1 · TEST BUY 0.01", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
+            queueTest("BUY")
+        }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
+        root.addView(menuButton("2 · TEST CLOSE BUY", 0xFF35221B.toInt(), 0xFFFFD1A5.toInt()) {
+            queueTest("CLOSE")
+        }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
+        root.addView(menuButton("3 · TEST SELL 0.01", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
+            queueTest("SELL")
+        }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
+        root.addView(menuButton("4 · TEST CLOSE SELL", 0xFF35221B.toInt(), 0xFFFFD1A5.toInt()) {
+            queueTest("CLOSE")
+        }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
+        root.addView(menuButton("CLOSE TEST PANEL", 0xFF29231A.toInt(), 0xFFFFE7B5.toInt()) {
+            demoTestPopup?.dismiss()
+        }, LinearLayout.LayoutParams(-1, dp(36)))
+        val width = min(dp(350), resources.displayMetrics.widthPixels - dp(16)).coerceAtLeast(dp(220))
+        val height = min(dp(360), resources.displayMetrics.heightPixels - dp(70)).coerceAtLeast(dp(300))
+        val window = PopupWindow(root, width, height, false).apply {
+            isFocusable = false
+            isTouchable = true
+            isOutsideTouchable = true
+            setBackgroundDrawable(rounded(0xFF10151B.toInt(), GOLD, 18))
+            setClippingEnabled(true)
+            if (Build.VERSION.SDK_INT >= 23) setWindowLayoutType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            setOnDismissListener { demoTestPopup = null }
+        }
+        demoTestPopup = window
+        window.showAtLocation(bubble, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42))
     }
 
     private fun showActivityMonitor() {
@@ -702,13 +800,14 @@ class OverlayControlService : Service() {
             val service = activeInstance ?: return false
             val visible = service.monitorPopup?.isShowing == true ||
                 service.guidancePopup?.isShowing == true || service.ownerPopup?.isShowing == true ||
-                service.popup?.isShowing == true
+                service.popup?.isShowing == true || service.demoTestPopup?.isShowing == true
             if (!visible) return false
             service.handler.post {
                 try { service.monitorPopup?.dismiss() } catch (_: Exception) { }
                 try { service.guidancePopup?.dismiss() } catch (_: Exception) { }
                 try { service.ownerPopup?.dismiss() } catch (_: Exception) { }
                 try { service.popup?.dismiss() } catch (_: Exception) { }
+                try { service.demoTestPopup?.dismiss() } catch (_: Exception) { }
             }
             return true
         }
