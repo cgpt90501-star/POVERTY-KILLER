@@ -251,8 +251,9 @@ def test_activity_monitor_pauses_capture_to_prevent_self_observation():
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     assert "activityMonitorVisible = true" in overlay
     assert "activityMonitorVisible = false" in overlay
-    assert "isActivityMonitorVisible()" in capture
-    assert "Screen reading pauses while this panel is open" in overlay
+    assert "hidePanelsForCapture()" in capture
+    assert "PANEL_HIDE_SETTLE_MS" in capture
+    assert "panel auto-hides during MT5 capture" in overlay
 
 
 
