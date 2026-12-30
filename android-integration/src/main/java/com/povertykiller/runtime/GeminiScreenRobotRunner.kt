@@ -83,7 +83,8 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             y = result.actionY.toFloat(),
             endX = result.actionEndX.toFloat(),
             endY = result.actionEndY.toFloat(),
-            text = result.actionText
+            text = result.actionText,
+            reason = result.actionReason
         )
         GeminiRobotActivityLog.record("OUT", "ROBOT ACTION", "Sending ${action.name} to visible MT5 · x=${result.actionX} y=${result.actionY} · ${result.actionReason.take(120)}")
         val outcome = router.execute(instruction)
