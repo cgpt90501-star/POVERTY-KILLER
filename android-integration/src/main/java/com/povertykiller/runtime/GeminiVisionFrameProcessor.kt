@@ -93,8 +93,10 @@ class GeminiVisionFrameProcessor(
               TAP and SWIPE coordinates are normalized 0..1 relative to the full screenshot.
               TYPE_TEXT is allowed only when the intended input field is visibly focused.
               Never enter passwords, API keys or account credentials.
-            - Do not tap BUY or SELL until the visible trade ticket is open and instrument, direction,
-              volume, stop-loss and take-profit fields are understood. If unclear, WAIT or inspect.
+            - Before submitting a trade, confirm the visible ticket matches the symbol and direction
+              you intend and preserve the user-set volume. Do not impose fixed indicator, session,
+              strategy, stop-loss or take-profit values; use only what the approved mindset requests
+              and what the current visible evidence supports.
             - After an apparent order-submit tap, wait for a later screenshot and inspect the visible
               result. A tap is not proof of an order; report only what MT5 visibly confirms.
             - Identify whether this is a visible MetaTrader 5 screen even when it is NOT a chart.
@@ -286,7 +288,7 @@ class GeminiVisionFrameProcessor(
             verifiedCommandId = if (accepted) verifiedCommandId else "",
             executionVerification = if (accepted) executionVerification else "NOT_APPLICABLE",
             executionVerificationDetail = if (accepted) executionVerificationDetail else "",
-            chartIdentityVerified = identityOk && timeframeOk,
+            chartIdentityVerified = identityOk,
             mt5ScreenVerified = accepted,
             nextOptions = if (accepted) nextOptions else "",
             symbol = symbol,
