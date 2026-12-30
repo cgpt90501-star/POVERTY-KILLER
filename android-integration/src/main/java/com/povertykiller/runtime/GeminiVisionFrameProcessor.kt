@@ -202,9 +202,20 @@ class GeminiVisionFrameProcessor(
             set guidance_task_status=COMPLETED for this exact task ID. Never claim completion merely
             because a gesture was dispatched. A user cancellation removes the task before this prompt.
             A chat EXECUTE_ORDER task is an explicit owner-authorized instruction to carry out the
-            requested BUY, SELL, CLOSE or MODIFY through the visible MT5 UI. It does not bypass
-            ticket validation, duplicate protection, fresh-frame checks or independent visual
-            execution verification. Never report success from a gesture alone.
+            requested BUY, SELL, CLOSE or MODIFY through the visible MT5 UI. Read the structured
+            JSON fields exactly: action, symbol, lot, sl, tp, ticket and instruction. A null field
+            means the owner did not supply that parameter; never replace null with an invented value.
+            For BUY/SELL, visually confirm symbol, direction and requested lot on the ticket before
+            submitting. For CLOSE, match the requested symbol and ticket or volume to the visible
+            open position before closing. For MODIFY, change only supplied SL/TP fields on the
+            matching visible position and preserve every other field. It does not bypass ticket
+            validation, duplicate protection, fresh-frame checks or independent visual execution
+            verification. After submission, require a later screenshot: BUY/SELL must show the new
+            position/order and its visible symbol/side/volume; CLOSE must show the matching position
+            absent or visibly closed; MODIFY must show the same position with the requested SL/TP
+            values visibly applied. Put the exact evidence in execution_verification_detail and
+            guidance_task_evidence. If the screenshot cannot prove the exact outcome, use UNCERTAIN
+            or FAILED and do not say it succeeded. Never report success from a gesture alone.
 
             PENDING ROBOT EXECUTION:
             $pendingExecution
