@@ -1,7 +1,6 @@
 package com.povertykiller.runtime
 
 import android.content.Context
-import java.util.UUID
 
 /**
  * Connects Gemini's latest visual plan to Android's visible-screen hands.
@@ -65,7 +64,7 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             return
         }
         val unresolved = ledger.latest()?.takeIf {
-            it.optString("stage") in setOf("AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN")
+            it.optString("stage") in setOf("DISPATCHING", "AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN")
         }
         if (unresolved != null) {
             PovertyKillerRuntimeStatus.setRobotRunning(
