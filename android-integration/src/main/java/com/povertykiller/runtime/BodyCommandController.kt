@@ -36,8 +36,8 @@ object BodyCommandController {
         }
 
 
-        if (normalized.matches(Regex("^(tap|click)(?: at)?\\\\s+[0-9.]+[, ]+[0-9.]+%?$"))) {
-            val values = Regex("[0-9]+(?:\\\\.[0-9]+)?").findAll(normalized).mapNotNull { it.value.toFloatOrNull() }.toList()
+        if (normalized.matches(Regex("^(tap|click)(?: at)?\\s+[0-9.]+[, ]+[0-9.]+%?$"))) {
+            val values = Regex("[0-9]+(?:\\.[0-9]+)?").findAll(normalized).mapNotNull { it.value.toFloatOrNull() }.toList()
             if (values.size == 2) {
                 val x = if (values[0] > 1f) values[0] / 100f else values[0]
                 val y = if (values[1] > 1f) values[1] / 100f else values[1]
@@ -45,8 +45,8 @@ object BodyCommandController {
             }
         }
 
-        if (normalized.matches(Regex("^swipe\\\\s+[0-9.]+[, ]+[0-9.]+\\\\s+to\\\\s+[0-9.]+[, ]+[0-9.]+$"))) {
-            val values = Regex("[0-9]+(?:\\\\.[0-9]+)?").findAll(normalized).mapNotNull { it.value.toFloatOrNull() }.toList()
+        if (normalized.matches(Regex("^swipe\\s+[0-9.]+[, ]+[0-9.]+\\s+to\\s+[0-9.]+[, ]+[0-9.]+$"))) {
+            val values = Regex("[0-9]+(?:\\.[0-9]+)?").findAll(normalized).mapNotNull { it.value.toFloatOrNull() }.toList()
             if (values.size == 4) {
                 val coords = values.map { if (it > 1f) it / 100f else it }
                 return dispatch(app, RobotActionType.SWIPE, coords[0], coords[1], coords[2], coords[3])
@@ -85,4 +85,32 @@ object BodyCommandController {
         BodyMemoryStore.add(app, "OWNER_MESSAGE", command, "VOICE", "STORED")
         return "I heard you and saved the message. I can open MetaTrader 5, save an owner instruction, and report body status. This command has not triggered a screen action."
     }
+    private fun dispatch(
+        context: Context,
+        action: RobotActionType,
+        x: Float = 0f,
+        y: Float = 0f,
+        endX: Float = 0f,
+        endY: Float = 0f,
+        text: String = ""
+    ): String {
+        val now = System.currentTimeMillis()
+        val instruction = RobotInstruction(
+            id = UUID.randomUUID().toString(),
+            issuedAtEpochMs = now,
+            expiresAtEpochMs = now + 5_000L,
+            targetPackage = MT5_PACKAGE,
+            action = action,
+            x = x,
+            y = y,
+            endX = endX,
+            endY = endY,
+            text = text,
+            reason = "Owner voice command"
+        )
+        val result = RobotInstructionRouter(context).execute(instruction)
+        BodyMemoryStore.add(context, "TASK", "${action.name}: ${result.message}", "LOCAL_BODY", result.status.name)
+        return result.message
+    }
+
 }
