@@ -132,12 +132,14 @@ object BodyCommandController {
         endY: Float = 0f,
         text: String = ""
     ): String {
+        val targetPackage = Mt5RobotAccessibilityService.activePackage()
+        if (targetPackage.isBlank()) return "Android has not reported an active app screen yet."
         val now = System.currentTimeMillis()
         val instruction = RobotInstruction(
             id = UUID.randomUUID().toString(),
             issuedAtEpochMs = now,
             expiresAtEpochMs = now + 5_000L,
-            targetPackage = MT5_PACKAGE,
+            targetPackage = targetPackage,
             action = action,
             x = x,
             y = y,
@@ -232,6 +234,16 @@ object BodyCommandController {
         return try {
             context.startActivity(launch)
             BodyMemoryStore.add(context, "TASK", "Open app: $label ($packageName)", "LOCAL_BODY", "ACTION_DISPATCHED")
+            Handler(Looper.getMainLooper()).postDelayed({
+                val foreground = Mt5RobotAccessibilityService.activePackage() == packageName
+                BodyMemoryStore.add(
+                    context,
+                    "TASK_RESULT",
+                    "Open $label: ${if (foreground) "verified in foreground" else "not yet verified by Accessibility"}",
+                    "LOCAL_BODY",
+                    if (foreground) "VERIFIED" else "AWAITING_OBSERVATION"
+                )
+            }, 1_200L)
             "Opening $label. I will check the active screen when Android reports it."
         } catch (error: Exception) {
             "Android could not open $label: ${error.javaClass.simpleName}."
