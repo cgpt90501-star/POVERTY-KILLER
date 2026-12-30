@@ -534,12 +534,16 @@ class OverlayControlService : Service() {
         val marker = "MINDSET PROPOSAL:"
         val start = reply.indexOf(marker, ignoreCase = true)
         if (start < 0) return ""
-        val raw = reply.substring(start + marker.length)
-            .lineSequence().takeWhile { line ->
-                val value = line.trim()
-                value.isNotEmpty() && !value.startsWith("ROBOT TASK:", ignoreCase = true)
-            }.joinToString(" ").trim()
-        return raw.removeSurrounding("[", "]").take(1200)
+        val tail = reply.substring(start + marker.length).trim()
+        // Prefer the complete bracketed proposal; tolerate blank lines and wrapped text.
+        val bracketed = Regex("(?s)^\\s*\\[(.*?)\\]").find(tail)
+            ?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        if (bracketed.isNotBlank()) return bracketed.take(1200)
+        val lines = tail.lineSequence().map { it.trim() }
+            .dropWhile { it.isBlank() }
+            .takeWhile { it.isNotBlank() && !it.startsWith("ROBOT TASK:", ignoreCase = true) }
+            .toList()
+        return lines.joinToString(" ").removePrefix("[").removeSuffix("]").trim().take(1200)
     }
 
     private fun appendGuidanceLine(line: String) {
