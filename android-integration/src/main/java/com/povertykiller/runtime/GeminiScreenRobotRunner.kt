@@ -5,8 +5,8 @@ import android.content.Context
 /**
  * Connects Gemini's latest visual plan to Android's visible-screen hands.
  * No broker API or external MT5 integration is used. Every action is limited
- * to the visible MT5 app. Account identity is informational and never blocks
- * the trading loop.
+ * to the visible MT5 app. Robot dispatch is permitted only while the explicitly
+ * started Robot service is running and DEMO is visibly identified.
  */
 class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResultConsumer {
     @Volatile private var latest: VisionFrameResult? = null
