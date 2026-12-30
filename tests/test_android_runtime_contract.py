@@ -411,7 +411,7 @@ def test_local_price_watcher_is_symbol_agnostic_and_never_blocks_gemini():
     assert "EURUSD" not in observer
     assert "condition.value > 0.0" in observer
     assert "visible MT5 text and the selected chart" in brain
-    assert "If a condition cannot be monitored locally" in brain
+    assert "SPREAD_ABOVE" in brain and "TIME_AT" in brain
     assert "RobotLocalObservationEngine.replaceWatchConditions(appContext, result.watchConditions)" in runner
     assert "RobotLocalObservationEngine.shouldSample()" in accessibility
     assert "RobotLocalObservationEngine.observe(applicationContext" in accessibility
