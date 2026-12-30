@@ -366,3 +366,13 @@ def test_stopping_robot_service_prevents_further_screen_actions():
     assert "Robot is stopped. Start Automatic to allow Robot actions." in runner
     assert "running = false" in service
     assert "if (activeInstance === this) activeInstance = null" in service
+
+def test_instruction_room_saves_only_gemini_proposal_after_explicit_approval():
+    chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    assert "MINDSET PROPOSAL:" in chat
+    assert "This is only a proposal; it is not saved unless the user deliberately approves it" in chat
+    assert 'lastGuidanceMessage = if (reply.second) extractMindsetProposal(answer) else ""' in overlay
+    assert "guidanceApprove?.isEnabled = lastGuidanceMessage.isNotBlank()" in overlay
+    assert "private fun extractMindsetProposal(reply: String): String" in overlay
+    assert 'val instruction = lastGuidanceMessage.trim()' in overlay
