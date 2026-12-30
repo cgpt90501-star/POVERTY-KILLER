@@ -79,6 +79,22 @@ class GeminiVisionFrameProcessor(
         GeminiRobotActivityLog.record("OUT", "FRAME → GEMINI", "Sending fresh MT5 screen frame #$frameNumber (${jpeg.size} bytes, captured ${capturedAtEpochMs}). Image stays in memory; no screenshot is saved by the monitor.")
         val prior = sessionHistory.joinToString("\n") { "- $it" }.ifBlank { "No previous observations in this session." }
         val activeGuidanceTask = guidanceMemory?.readPendingGuidanceTask()
+        val failedTestRecord = if (activeGuidanceTask?.kind == "EXECUTE_ORDER") {
+            executionLedger?.latest()?.takeIf {
+                it.optString("stage") == "FAILED" &&
+                    it.optLong("updatedAt", 0L) >= activeGuidanceTask.createdAtEpochMs
+            }
+        } else null
+        if (failedTestRecord != null) {
+            val screenshotPath = executionLedger?.attachFailureScreenshot(failedTestRecord.optString("id"), jpeg)
+            val failedAction = try { JSONObject(activeGuidanceTask!!.instruction).optString("action") } catch (_: Exception) { "TEST" }
+            GeminiRobotActivityLog.record(
+                if (screenshotPath != null) "FAILED" else "BLOCKED",
+                "TEST $failedAction FAILURE SCREENSHOT",
+                if (screenshotPath != null) "Exact failed step screenshot saved and linked in journal: $screenshotPath"
+                else "TEST $failedAction failed; screenshot could not be saved."
+            )
+        }
         val guidanceTaskContext = activeGuidanceTask?.let {
             "Task ID: ${it.id}\nTask kind: ${it.kind}\nUser-authorized task: ${it.instruction}\nCreated at: ${it.createdAtEpochMs}\nExpires at: ${if (it.expiresAtEpochMs > 0L) it.expiresAtEpochMs else "until user cancels or replaces it"}"
         } ?: "No active conversational Robot task."
@@ -98,6 +114,12 @@ class GeminiVisionFrameProcessor(
             Mt5RobotAccessibilityService.readVisibleText(3_000).take(3_000)
         } else ""
         val prompt = """
+            MANUAL DEMO PRESS-TEST MODE IS ACTIVE. Do not perform market analysis, generate a trading
+            strategy, select a trade, or create monitoring/watch conditions. The only permitted Robot
+            action is the exact active EXECUTE_ORDER test task. If there is no active test task, choose
+            WAIT and do nothing. Require positive visual DEMO account identification before any order.
+            This is a mechanical BUY/SELL/CLOSE button test, not a strategy session.
+
             You are GEMINI, the independent trading brain of POVERTY KILLER.
             You operate the visible MetaTrader 5 Android application like a careful human trader:
             your eyes are this screenshot, your brain makes market decisions, and Android Robot
@@ -321,19 +343,7 @@ class GeminiVisionFrameProcessor(
             parsed.optString("next_observation", "CONTINUE")
         )
         val watchFor = parsed.optString("watch_for", "").take(120)
-        val watchConditions = if (activeGuidanceTask?.kind == "EXECUTE_ORDER") emptyList() else
-            parsed.optJSONArray("watch_conditions")?.let { array ->
-            (0 until minOf(array.length(), 8)).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                val id = item.optString("id", "").trim().take(64)
-                val type = item.optString("type", "").uppercase()
-                val value = item.optDouble("value", Double.NaN)
-                if (id.isBlank() || type !in setOf("PRICE_ABOVE", "PRICE_BELOW", "CANDLE_CLOSE", "TIME_AT", "PNL_ABOVE", "PNL_BELOW", "SPREAD_ABOVE", "SPREAD_BELOW", "TEXT_CONTAINS") ||
-                    !value.isFinite() || (type !in setOf("PNL_ABOVE", "PNL_BELOW", "TEXT_CONTAINS") && value <= 0.0) ||
-                    (type == "TEXT_CONTAINS" && item.optString("match").isBlank())
-                ) null else RobotWatchCondition(id, type, value, item.optString("reason", "").take(120), item.optString("match", "").take(80))
-            }
-        }.orEmpty()
+        val watchConditions = emptyList<RobotWatchCondition>()
         guidanceMemory?.saveRuntimeState("trade", JSONObject()
             .put("symbol", symbol)
             .put("timeframe", timeframe)
