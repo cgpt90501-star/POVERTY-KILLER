@@ -62,6 +62,17 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running and waiting for MT5 to be in the foreground.")
             return
         }
+        val unresolved = ledger.latest()?.takeIf {
+            it.optString("stage") in setOf("AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN")
+        }
+        if (unresolved != null) {
+            PovertyKillerRuntimeStatus.setRobotRunning(
+                true,
+                "Robot is holding new actions because command ${unresolved.optString("id")} is not yet visually verified."
+            )
+            GeminiRobotActivityLog.record("BLOCKED", "UNRESOLVED COMMAND", "No new Robot action dispatched while the previous command remains uncertain.")
+            return
+        }
         val action = when (result.robotAction) {
             "TAP" -> RobotActionType.TAP
             "SWIPE" -> RobotActionType.SWIPE
