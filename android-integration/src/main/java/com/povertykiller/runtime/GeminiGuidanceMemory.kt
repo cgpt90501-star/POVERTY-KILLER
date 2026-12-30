@@ -36,6 +36,35 @@ class GeminiGuidanceMemory(context: Context) {
     @Synchronized
     fun readNotes(): String = prefs.getString(KEY_NOTES, "").orEmpty()
 
+    /** Shared bounded conversation history used by both typed chat and background voice. */
+    fun readConversationHistory(): List<Pair<String, String>> = synchronized(CONVERSATION_LOCK) {
+        val raw = prefs.getString(KEY_CONVERSATION_HISTORY, null) ?: return@synchronized emptyList()
+        try {
+            val items = JSONArray(raw)
+            (0 until items.length()).mapNotNull { index ->
+                val item = items.optJSONObject(index) ?: return@mapNotNull null
+                val role = item.optString("role")
+                val text = item.optString("text").take(MAX_CONVERSATION_TURN_CHARS)
+                if (role in setOf("user", "model") && text.isNotBlank()) role to text else null
+            }.takeLast(MAX_CONVERSATION_TURNS)
+        } catch (_: Exception) { emptyList() }
+    }
+
+    fun appendConversationTurn(role: String, text: String) = synchronized(CONVERSATION_LOCK) {
+        val normalizedRole = role.trim().lowercase()
+        val clean = text.trim().take(MAX_CONVERSATION_TURN_CHARS)
+        require(normalizedRole in setOf("user", "model") && clean.isNotBlank())
+        val items = JSONArray()
+        readConversationHistory().forEach { (savedRole, savedText) ->
+            items.put(JSONObject().put("role", savedRole).put("text", savedText))
+        }
+        items.put(JSONObject().put("role", normalizedRole).put("text", clean))
+        while (items.length() > MAX_CONVERSATION_TURNS) items.remove(0)
+        check(prefs.edit().putString(KEY_CONVERSATION_HISTORY, items.toString()).commit()) {
+            "Gemini conversation history could not be saved."
+        }
+    }
+
     fun approveMindset(instruction: String): ApprovedMindset = synchronized(APPROVAL_LOCK) {
         val clean = instruction.trim().take(MAX_MINDSET_CHARS)
         require(clean.isNotBlank()) { "An approved mindset instruction cannot be empty." }
@@ -193,10 +222,12 @@ class GeminiGuidanceMemory(context: Context) {
 
     companion object {
         private val APPROVAL_LOCK = Any()
+        private val CONVERSATION_LOCK = Any()
         private const val PREFS = "pk_gemini_guidance"
         private const val KEY_NOTES = "advisory_notes"
         private const val KEY_MARKET_CONTEXT = "latest_market_context"
         private const val KEY_PENDING_GUIDANCE_TASK = "pending_guidance_task"
+        private const val KEY_CONVERSATION_HISTORY = "conversation_history"
         private const val KEY_MINDSET_VERSION = "approved_mindset_version"
         private const val KEY_APPROVED_MINDSET = "approved_mindset_current"
         private const val KEY_MINDSET_HISTORY = "approved_mindset_history"
@@ -206,6 +237,8 @@ class GeminiGuidanceMemory(context: Context) {
         private const val MAX_TOTAL_CHARS = 3200
         private const val MAX_MINDSET_CHARS = 1200
         private const val MAX_GUIDANCE_TASK_CHARS = 700
+        private const val MAX_CONVERSATION_TURNS = 8
+        private const val MAX_CONVERSATION_TURN_CHARS = 1800
         private const val MAX_GUIDANCE_TASK_LIFETIME_MS = 10 * 60 * 1000L
         private const val MAX_MINDSET_VERSIONS = 20
         private const val MAX_VERIFIED_PROCEDURES = 30
