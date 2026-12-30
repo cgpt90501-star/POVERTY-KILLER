@@ -26,6 +26,14 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         lastWindowPackage = event?.packageName?.toString().orEmpty()
+        if (lastWindowPackage == RobotInstructionRouter.MT5_PACKAGE &&
+            RobotLocalObservationEngine.shouldSample()
+        ) {
+            val visibleText = readActiveWindowText(6000)
+            if (RobotLocalObservationEngine.observe(applicationContext, lastWindowPackage, visibleText)) {
+                Mt5VisionCaptureService.requestImmediateCapture()
+            }
+        }
     }
 
     override fun onInterrupt() {
