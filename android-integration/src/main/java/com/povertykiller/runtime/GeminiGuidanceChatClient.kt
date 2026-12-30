@@ -48,6 +48,12 @@ class GeminiGuidanceChatClient(
             The trading brain must still verify visible MT5 fields and use its own market judgement;
             a broad request to trade frequently is not a command to force low-quality entries.
             Keep replies natural, direct, and useful.
+            If the user asks to change a persistent operating rule, evaluate the request and explain
+            your view naturally. Only when you agree that a clear, safe, self-contained rule should
+            be proposed, add exactly one final line in this format:
+            MINDSET PROPOSAL: [complete operating instruction]
+            Do not add this line for ordinary discussion, questions, or requests you do not endorse.
+            This is only a proposal; it is not saved unless the user deliberately approves it in the app.
         """.trimIndent()
         val marketContext = guidanceMemory.readLatestMarketContext()
         val body = JSONObject()
