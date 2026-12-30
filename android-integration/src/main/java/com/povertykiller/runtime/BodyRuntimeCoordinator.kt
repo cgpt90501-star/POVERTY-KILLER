@@ -23,9 +23,10 @@ object BodyRuntimeCoordinator {
     fun status(context: Context): String {
         val lessons = BodyLearningEngine.recentLessons(context, 100).size
         val strategies = BodyStrategyCatalog.snapshot(context).length()
+        val hands = if (Mt5RobotAccessibilityService.isConnected()) "connected" else "not connected"
+        val voice = if (VoiceConversationService.isRunning()) "active" else "not active"
         return "System B body is active. Rolling screen buffer: " + BodyScreenRecordingBuffer.status() +
-            ". Android hands: " + if (Mt5RobotAccessibilityService.isConnected()) "connected" else "not connected" +
-            ". Voice: " + if (VoiceConversationService.isRunning()) "active" else "not active" +
+            ". Android hands: " + hands + ". Voice: " + voice +
             ". Strategy templates: " + strategies + " (research-only until validated). Stored recent lessons: " + lessons + "."
     }
 }
