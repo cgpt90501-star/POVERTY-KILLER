@@ -256,6 +256,7 @@ class Mt5VisionCaptureService : Service() {
     }
 
     private fun stopCapture() {
+        LatestMt5FrameCache.clear()
         // The floating control is an independent user preference; stopping
         // screen capture must not remove the user's AssistiveTouch bubble.
         handler?.removeCallbacksAndMessages(null)
