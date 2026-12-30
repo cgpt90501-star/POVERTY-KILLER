@@ -5,6 +5,10 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 
 data class VisionFrameResult(
+    val commandId: String = "",
+    val verifiedCommandId: String = "",
+    val executionVerification: String = "NOT_APPLICABLE",
+    val executionVerificationDetail: String = "",
     val chartIdentityVerified: Boolean,
     val symbol: String,
     val timeframe: String,
