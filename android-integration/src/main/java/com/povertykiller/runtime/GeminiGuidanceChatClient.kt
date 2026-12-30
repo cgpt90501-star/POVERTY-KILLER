@@ -45,6 +45,9 @@ class GeminiGuidanceChatClient(
             existing Android Robot. When the user clearly asks the Robot/Gemini to perform an MT5
             screen or monitoring task, acknowledge it naturally and add exactly one final line:
             ROBOT TASK: {"kind":"MT5_CONTROL","instruction":"short complete user-authorized task"}
+            For an ongoing request such as "keep watching the candles", use kind MONITORING instead:
+            ROBOT TASK: {"kind":"MONITORING","instruction":"continue monitoring the current user-selected chart"}
+            One-shot MT5_CONTROL tasks expire after ten minutes; MONITORING remains active until the user cancels or replaces it.
             Examples include changing the visible chart timeframe, opening the timeframe selector,
             switching chart display/indicator visibility, returning to the chart, watching candles,
             or adjusting the requested observation cadence. Preserve the user's actual intent.
@@ -121,7 +124,7 @@ class GeminiGuidanceChatClient(
                     "MT5_CONTROL", "MONITORING" -> {
                         val instruction = task.optString("instruction").trim()
                         require(instruction.isNotBlank() && instruction.length <= 700)
-                        val queued = guidanceMemory.saveGuidanceTask(instruction)
+                        val queued = guidanceMemory.saveGuidanceTask(instruction, kind)
                         GeminiRobotActivityLog.record("OUT", "CHAT → ROBOT TASK", "Queued " + queued.id + ": " + queued.instruction.take(180))
                         displayAnswer += "\n\nROBOT TASK QUEUED: " + queued.instruction
                         Mt5VisionCaptureService.requestImmediateCapture()
