@@ -24,7 +24,7 @@ class Mt5VisionPermissionFlow(
         waitingForCaptureConsent = false
         val data = result.data
         if (result.resultCode != Activity.RESULT_OK || data == null) {
-            onStatus(false, "Screen-reading permission was declined. AI remains stopped.")
+            onStatus(false, "Screen-recording permission was declined. Robot eyes remain stopped.")
             return@registerForActivityResult
         }
         val serviceIntent = Intent(activity, Mt5VisionCaptureService::class.java).apply {
@@ -34,7 +34,7 @@ class Mt5VisionPermissionFlow(
         try {
             if (Build.VERSION.SDK_INT >= 26) activity.startForegroundService(serviceIntent)
             else activity.startService(serviceIntent)
-            onStatus(true, "Screen-reading permission granted; starting AI chart capture.")
+            onStatus(true, "Screen-recording permission granted; Robot rolling recording is starting. Gemini still screenshots are optional.")
         } catch (error: Exception) {
             onStatus(false, "Could not start AI screen reading: ${error.javaClass.simpleName}")
         }
@@ -43,13 +43,7 @@ class Mt5VisionPermissionFlow(
     /** Call only after the user taps the single Start control. */
     fun request() {
         if (waitingForCaptureConsent) return
-        if (!PovertyKillerRuntimeStatus.snapshot().visionProcessorConfigured) {
-            val message = "AI vision service is not connected. Screen capture was not started."
-            PovertyKillerRuntimeStatus.clearVision(message)
-            onStatus(false, message)
-            com.povertykiller.app.MainActivity.dispatchFromRuntime()
-            return
-        }
+        // Robot screen recording must work even when Gemini is not configured.
         launchCaptureConsent()
     }
 
@@ -64,6 +58,6 @@ class Mt5VisionPermissionFlow(
         activity.stopService(Intent(activity, Mt5VisionCaptureService::class.java).apply {
             action = Mt5VisionCaptureService.ACTION_STOP
         })
-        onStatus(false, "AI MT5 screen reading stop requested.")
+        onStatus(false, "Robot screen recording stop requested.")
     }
 }
