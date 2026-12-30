@@ -189,11 +189,12 @@ class Mt5VisionCaptureService : Service() {
                 host.onVisionFrame(bytes, System.currentTimeMillis())
             }
         } catch (error: Exception) {
+            RuntimeRecoveryManager.recordFailure("CAPTURE")
             GeminiRobotActivityLog.record("IN", "FRAME PROCESSING ERROR", "${error.javaClass.simpleName}: ${(error.message ?: "no details").take(180)}")
             PovertyKillerRuntime.host?.onVisionUnavailable(
                 "Frame processing failed: ${error.javaClass.simpleName}; AI must WAIT."
             )
-            scheduleNextCapture(RETRY_CAPTURE_DELAY_MS)
+            scheduleNextCapture(RuntimeRecoveryManager.nextRetryDelayMs("CAPTURE"))
         } finally {
             if (cropped != null && cropped !== bitmap) cropped?.recycle()
             bitmap?.recycle()
