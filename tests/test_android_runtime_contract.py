@@ -130,7 +130,8 @@ def test_robot_execution_respects_owner_selected_account_and_requires_mt5_foregr
     runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     service = source("android-integration/src/main/java/com/povertykiller/runtime/RobotBackgroundService.kt")
-    assert "robot = GeminiScreenRobotRunner(this)" in app
+    assert "robot = null" in app
+    assert "GeminiScreenRobotRunner(this)" not in app
     assert "MT5 outcome still requires independent confirmation." in router
     assert "RobotBackgroundService.isRunning()" in runner
     assert "result.accountMode != \"DEMO\"" not in runner
@@ -176,7 +177,8 @@ def test_gemini_visual_plan_reaches_accessibility_robot_hands():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
     hands = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
-    assert "GeminiScreenRobotRunner(this)" in app
+    assert "robot = null" in app
+    assert "GeminiScreenRobotRunner(this)" not in app
     assert "VisionResultConsumer" in host and "onVisionResult(result)" in host
     assert "next_action" in brain and "account_mode" in brain
     assert "mt5_screen_visible" in brain and "next_options" in brain
