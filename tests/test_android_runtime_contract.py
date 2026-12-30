@@ -288,7 +288,8 @@ def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
     assert "guidance_task_status" in brain
     assert "clearGuidanceTask(activeGuidanceTask.id)" in brain
     assert "APPROVED SHARED INSTRUCTION ROOM" in brain
-    assert "Only the versioned, explicitly user-approved mindset" in brain
+    assert "The versioned, explicitly user-approved mindset above is the persistent operating rule." in brain
+    assert "The active user-authorized chat task above is a separate short-lived screen/monitoring" in brain
     assert "saveLatestMarketContext(marketSnapshot)" in brain
 
 
@@ -478,3 +479,13 @@ def test_conversational_robot_tasks_do_not_bypass_trade_or_security_controls():
     assert 'alter Android/app security settings' in chat
     assert 'Do not let a chat task directly submit/close/modify trades' in brain
     assert 'APPROVE AS MINDSET' in chat
+
+
+
+def test_active_chat_task_can_authorize_chart_timeframe_changes_without_being_overridden_by_default_guidance():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "active user-authorized chat task" in brain
+    assert "Without an active user-authorized chat task, suggestions" in brain
+    assert "short-lived screen/monitoring" in brain
+    assert "guidanceTaskContext" in brain
+    assert "expiresAtEpochMs" in brain
