@@ -50,7 +50,7 @@ class GeminiVisionFrameProcessor(
         val prior = sessionHistory.joinToString("\n") { "- $it" }.ifBlank { "No previous observations in this session." }
         val activeGuidanceTask = guidanceMemory?.readPendingGuidanceTask()
         val guidanceTaskContext = activeGuidanceTask?.let {
-            "Task ID: ${it.id}\nUser-authorized task: ${it.instruction}\nCreated at: ${it.createdAtEpochMs}"
+            "Task ID: ${it.id}\nTask kind: ${it.kind}\nUser-authorized task: ${it.instruction}\nCreated at: ${it.createdAtEpochMs}\nExpires at: ${if (it.expiresAtEpochMs > 0L) it.expiresAtEpochMs else "until user cancels or replaces it"}"
         } ?: "No active conversational Robot task."
         val foregroundPackage = Mt5RobotAccessibilityService.activePackage()
         val pendingExecution = executionLedger?.latest()?.takeIf {
@@ -311,7 +311,9 @@ class GeminiVisionFrameProcessor(
         if (accepted && guidanceTaskStatus == "NEEDS_USER" && activeGuidanceTask != null &&
             guidanceTaskId == activeGuidanceTask.id
         ) {
-            GeminiRobotActivityLog.record("IN", "CHAT TASK NEEDS USER", "Gemini needs clarification for " + activeGuidanceTask.id + ".")
+            if (guidanceMemory?.clearGuidanceTask(activeGuidanceTask.id) == true) {
+                GeminiRobotActivityLog.record("IN", "CHAT TASK NEEDS USER", "Gemini needs clarification for " + activeGuidanceTask.id + "; task cleared to prevent repeated actions.")
+            }
         }
         if (accepted) {
             val marketSnapshot = "MT5=${if (mt5ScreenVisible) "foreground" else "unverified"}; symbol=${symbol.ifBlank { "unknown" }}; timeframe=${timeframe.ifBlank { "unknown" }}; decision=$decision; confidence=${if (confidence.isFinite()) (confidence * 100).toInt() else 0}%; setup=$context; rationale=$rationale; plan=$plan; account=$accountMode"
