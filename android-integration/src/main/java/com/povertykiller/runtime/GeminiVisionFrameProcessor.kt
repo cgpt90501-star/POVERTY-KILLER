@@ -76,9 +76,13 @@ class GeminiVisionFrameProcessor(
             - If the package does not match, do not claim MT5 is foreground and do not direct Robot actions.
 
             EVIDENCE RULES:
-            - Account type is informational only. Read DEMO, REAL/live, or UNKNOWN when visible,
-              but never block analysis or Robot operation because of account type or account identity.
-              Do not spend screen actions verifying the account. Focus on chart evidence and trade quality.
+            - This project is DEMO-only. Read the account type only when it is clearly visible on the
+              current MT5 screen. Return account_mode=DEMO only when the visible UI clearly identifies
+              a demo/practice account. If it says REAL/live, return REAL. If it is absent, covered or
+              ambiguous, return UNKNOWN. Never infer DEMO from a balance or account number.
+            - Robot must not perform any MT5 action unless account_mode is DEMO. Do not navigate away
+              from the chart just to verify the account; when the account type is not visible, choose
+              WAIT and explain that DEMO is not verified.
             - You control only the visible MT5 screen through Android accessibility. Never invent hidden
               broker data or claim a tap succeeded.
             - Request exactly ONE next UI action per screenshot: WAIT, TAP, SWIPE, or TYPE_TEXT.
