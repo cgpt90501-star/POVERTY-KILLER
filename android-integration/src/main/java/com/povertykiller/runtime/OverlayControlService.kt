@@ -42,6 +42,7 @@ class OverlayControlService : Service() {
     private var monitorPopup: PopupWindow? = null
     private var monitorText: TextView? = null
     private var guidancePopup: PopupWindow? = null
+    private var ownerPopup: PopupWindow? = null
     private var guidanceTranscript: TextView? = null
     private var guidanceInput: EditText? = null
     private var guidanceSend: TextView? = null
@@ -300,7 +301,12 @@ class OverlayControlService : Service() {
             popup?.dismiss()
             showGuidanceChat()
         }
-        root.addView(guidanceButton, LinearLayout.LayoutParams(-1, dp(39)))
+        root.addView(guidanceButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
+        val ownerInstructionButton = menuButton("OWNER INSTRUCTION", 0xFF2B2417.toInt(), 0xFFFFD88A.toInt()) {
+            popup?.dismiss()
+            showOwnerInstructionEditor()
+        }
+        root.addView(ownerInstructionButton, LinearLayout.LayoutParams(-1, dp(39)))
         val window = PopupWindow(root, dp(226), WindowManager.LayoutParams.WRAP_CONTENT, false).apply {
             setBackgroundDrawable(rounded(0xFF17130C.toInt(), GOLD, 19))
             isOutsideTouchable = true
@@ -412,6 +418,70 @@ class OverlayControlService : Service() {
         refreshMonitorText()
         window.showAtLocation(bubble, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42))
         handler.post(monitorRefresh)
+    }
+
+    private fun showOwnerInstructionEditor() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(12))
+            background = rounded(0xFF10151B.toInt(), GOLD, 18)
+        }
+        val heading = TextView(this).apply {
+            text = "OWNER INSTRUCTION — HIGHEST AUTHORITY"
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(0xFFFFE7B5.toInt())
+        }
+        val hint = TextView(this).apply {
+            text = "Saved exactly as written and included in every Gemini request."
+            textSize = 10f
+            setTextColor(0xFFB9C4CF.toInt())
+            setPadding(0, dp(5), 0, dp(9))
+        }
+        val editor = EditText(this).apply {
+            setText(GeminiGuidanceMemory(applicationContext).readOwnerInstruction())
+            setTextColor(0xFFFFF4D9.toInt())
+            setHintTextColor(0xFF9B927F.toInt())
+            hint = "Write your exact permanent owner instruction..."
+            minLines = 5
+            maxLines = 10
+            setPadding(dp(10), dp(9), dp(10), dp(9))
+            setBackground(rounded(0xFF1A1B1C.toInt(), 0xFF9A7942.toInt(), 10))
+        }
+        val save = menuButton("SAVE EXACT OWNER INSTRUCTION", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
+            val exact = editor.text?.toString().orEmpty()
+            try {
+                if (exact.isBlank()) {
+                    android.widget.Toast.makeText(this, "Owner instruction cannot be blank.", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    val saved = GeminiGuidanceMemory(applicationContext).saveOwnerInstruction(exact)
+                    GeminiRobotActivityLog.record("IN", "OWNER INSTRUCTION SAVED", "Exact owner instruction saved and read back (${saved.length} characters).")
+                    android.widget.Toast.makeText(this, "Owner instruction saved exactly.", android.widget.Toast.LENGTH_SHORT).show()
+                    ownerPopup?.dismiss()
+                }
+            } catch (error: Exception) {
+                android.widget.Toast.makeText(this, "Save failed: ${error.message ?: "storage error"}", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+        val close = menuButton("CLOSE", 0xFF29231A.toInt(), 0xFFFFE7B5.toInt()) { ownerPopup?.dismiss() }
+        root.addView(heading)
+        root.addView(hint)
+        root.addView(editor, LinearLayout.LayoutParams(-1, dp(180)).apply { bottomMargin = dp(8) })
+        root.addView(save, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(6) })
+        root.addView(close, LinearLayout.LayoutParams(-1, dp(36)))
+        val width = min(dp(350), resources.displayMetrics.widthPixels - dp(16)).coerceAtLeast(dp(220))
+        val height = min(dp(390), resources.displayMetrics.heightPixels - dp(70)).coerceAtLeast(dp(300))
+        val window = PopupWindow(root, width, height, false).apply {
+            isFocusable = true
+            isTouchable = true
+            isOutsideTouchable = false
+            setBackgroundDrawable(rounded(0xFF10151B.toInt(), GOLD, 18))
+            setClippingEnabled(true)
+            if (Build.VERSION.SDK_INT >= 23) setWindowLayoutType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            setOnDismissListener { ownerPopup = null }
+        }
+        ownerPopup = window
+        window.showAtLocation(bubble, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42))
     }
 
     private fun showGuidanceChat() {
