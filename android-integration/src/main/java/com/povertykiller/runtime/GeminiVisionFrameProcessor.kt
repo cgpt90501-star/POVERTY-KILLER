@@ -231,6 +231,10 @@ class GeminiVisionFrameProcessor(
             while (sessionHistory.size > MAX_MEMORY_NOTES) sessionHistory.removeFirst()
         }
         return VisionFrameResult(
+            commandId = commandId,
+            verifiedCommandId = if (accepted) verifiedCommandId else "",
+            executionVerification = if (accepted) executionVerification else "NOT_APPLICABLE",
+            executionVerificationDetail = if (accepted) executionVerificationDetail else "",
             chartIdentityVerified = identityOk && timeframeOk,
             mt5ScreenVerified = accepted,
             nextOptions = if (accepted) nextOptions else "",
