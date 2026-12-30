@@ -83,10 +83,15 @@ class GeminiGuidanceChatClient(
         }
         history.addLast("user" to clean)
         history.addLast("model" to answer)
-        guidanceMemory.saveNote(clean)
         while (history.size > 8) history.removeFirst()
         return answer.take(1800)
     }
+
+    /** Called only by the explicit user approval control, never by ordinary chat send. */
+    fun approveMindset(instruction: String): ApprovedMindset =
+        guidanceMemory.approveMindset(instruction)
+
+    fun currentApprovedMindset(): ApprovedMindset? = guidanceMemory.readApprovedMindset()
 
     companion object {
         private const val MODEL = "gemini-3.1-flash-lite"
