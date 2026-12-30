@@ -9,7 +9,8 @@ import org.json.JSONObject
  * it never stores screenshots, credentials, or order-ticket text.
  */
 class RobotExecutionLedger(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     @Synchronized
     fun hasSeen(commandId: String): Boolean =
@@ -31,11 +32,32 @@ class RobotExecutionLedger(context: Context) {
             .put("updatedAt", atEpochMs)
             .put("detail", detail.replace(Regex("[\\r\\n]+"), " ").take(240))
             .put("dispatchDetail", dispatchDetail.take(240))
+            .put("screenshotPath", previous?.optString("screenshotPath").orEmpty())
         if (existing >= 0) records[existing] = item else records.add(item)
         while (records.size > MAX_RECORDS) records.removeAt(0)
         val array = JSONArray()
         records.forEach { array.put(it) }
         return prefs.edit().putString(KEY_RECORDS, array.toString()).commit()
+    }
+
+
+    @Synchronized
+    fun attachFailureScreenshot(commandId: String, jpeg: ByteArray): String? {
+        if (jpeg.isEmpty() || commandId.isBlank()) return null
+        val records = readRecords()
+        val index = records.indexOfFirst { it.optString("id") == commandId }
+        if (index < 0) return null
+        return try {
+            val directory = java.io.File(appContext.filesDir, "mt5_test_failures")
+            if (!directory.exists() && !directory.mkdirs()) return null
+            val safeId = commandId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
+            val file = java.io.File(directory, "$safeId.jpg")
+            file.writeBytes(jpeg)
+            records[index].put("screenshotPath", file.absolutePath)
+            val array = JSONArray().also { values -> records.forEach { values.put(it) } }
+            if (!prefs.edit().putString(KEY_RECORDS, array.toString()).commit()) return null
+            file.absolutePath
+        } catch (_: Exception) { null }
     }
 
     @Synchronized
