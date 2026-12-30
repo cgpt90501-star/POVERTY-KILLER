@@ -30,6 +30,7 @@ data class VisionFrameResult(
     val visibleOrderState: String = "UNKNOWN",
     val mt5ScreenVerified: Boolean = false,
     val nextOptions: String = "",
+    val watchConditions: List<RobotWatchCondition> = emptyList(),
     /** Gemini-selected delay before the next requested screen observation. */
     val nextCaptureDelayMs: Long = 5_000L
 )
