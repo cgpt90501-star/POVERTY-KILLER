@@ -18,20 +18,22 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
     override fun onVisionResult(result: VisionFrameResult) {
         latest = result
         val pending = ledger.latest()
-        if (pending != null && pending.optString("stage") == "AWAITING_FRESH_EVIDENCE" &&
-            result.capturedAtEpochMs > pending.optLong("updatedAt", 0L)) {
+        val freshEvidenceForPending = pending != null &&
+            pending.optString("stage") in setOf("AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN") &&
+            result.capturedAtEpochMs > pending.optLong("updatedAt", 0L)
+        if (freshEvidenceForPending && pending != null) {
             ledger.record(pending.optString("id"), "FRESH_EVIDENCE_RECEIVED",
-                "New MT5 frame received after gesture. Visible order state=${result.visibleOrderState}; awaiting Gemini verification.")
+                "New MT5 frame captured after gesture. Visible order state=${result.visibleOrderState}; awaiting Gemini verification.")
         }
-        if (result.verifiedCommandId.isNotBlank()) {
+        if (freshEvidenceForPending && pending != null && result.verifiedCommandId == pending.optString("id")) {
             val verificationStage = when (result.executionVerification) {
                 "VERIFIED" -> "VERIFIED"
                 "FAILED" -> "FAILED"
                 "UNCERTAIN" -> "UNCERTAIN"
                 else -> ""
             }
-            if (verificationStage.isNotBlank() && ledger.get(result.verifiedCommandId) != null) {
-                ledger.record(result.verifiedCommandId, verificationStage,
+            if (verificationStage.isNotBlank()) {
+                ledger.record(pending.optString("id"), verificationStage,
                     result.executionVerificationDetail.ifBlank { "Gemini supplied a $verificationStage execution assessment." })
             }
         }
