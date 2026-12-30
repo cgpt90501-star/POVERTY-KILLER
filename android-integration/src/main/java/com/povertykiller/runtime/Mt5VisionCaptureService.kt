@@ -52,7 +52,7 @@ class Mt5VisionCaptureService : Service() {
             val latest = BodyScreenRecordingBuffer.latest()
             if (latest == null || System.currentTimeMillis() - latest.capturedAtEpochMs > MAX_GEMINI_FRAME_AGE_MS) {
                 latest?.jpeg?.fill(0)
-                handler?.postDelayed(this, FRAME_WAIT_RETRY_MS)
+                handler?.postDelayed(this, GEMINI_FRAME_WAIT_RETRY_MS)
                 return
             }
             val host = PovertyKillerRuntime.host
@@ -178,13 +178,11 @@ class Mt5VisionCaptureService : Service() {
                 throw IllegalStateException("Robot frame is empty or exceeds the recording buffer limit")
             }
             val sequence = BodyScreenRecordingBuffer.append(bytes, now)
-            bytes.fill(0)
             if (sequence != null) {
-                BodyScreenFrameCache.store(
-                    BodyScreenRecordingBuffer.latest()?.jpeg ?: ByteArray(0), now
-                )
+                BodyScreenFrameCache.store(bytes, now)
                 RuntimeRecoveryManager.recordSuccess("ROBOT_RECORDING")
             }
+            bytes.fill(0)
         } catch (error: Exception) {
             RuntimeRecoveryManager.recordFailure("ROBOT_RECORDING")
             GeminiRobotActivityLog.record("IN", "ROBOT RECORDING ERROR",
