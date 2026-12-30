@@ -83,7 +83,7 @@ def test_gemini_voice_conversation_uses_the_same_robot_guidance_task_bridge():
     assert "guidanceExecutor.execute" in voice
     assert "guidanceExecutor.shutdownNow()" in voice
     assert "fun saveGuidanceTask(instruction: String, kind: String = \"MT5_CONTROL\")" in source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
-    assert "ROBOT TASK:" in chat and "EXECUTE_ORDER" in chat
+    assert "ROBOT TASK:" in chat and "EXECUTE_ORDER" in chat and "EXECUTE_ORDER" in chat
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     assert "Intent(this, VoicePermissionActivity::class.java)" in capture
     assert "Intent(this, VoiceConversationActivity::class.java)" not in capture
