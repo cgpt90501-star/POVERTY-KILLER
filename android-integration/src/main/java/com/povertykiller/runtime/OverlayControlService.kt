@@ -401,7 +401,7 @@ class OverlayControlService : Service() {
                 val pending = GeminiGuidanceMemory(applicationContext).readPendingGuidanceTask()
                 val latest = RobotExecutionLedger(applicationContext).latest()
                 val queuedAt = testPrefs.getLong("queuedAt", 0L)
-                val previousVerified = pending == null && latest?.optString("stage") == "VERIFIED" && latest.optLong("updatedAt", 0L) >= queuedAt
+                val previousVerified = pending == null && latest != null && latest.optString("stage") == "VERIFIED" && latest.optLong("updatedAt", 0L) >= queuedAt
                 if (!previousVerified) {
                     val stage = latest?.optString("stage").orEmpty().ifBlank { "WAITING" }
                     val screenshot = latest?.optString("screenshotPath").orEmpty()
