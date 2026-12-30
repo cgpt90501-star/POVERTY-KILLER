@@ -25,7 +25,9 @@ data class BodyMarketEvidence(
     val dailyEquityChangePercent: Double,
     val dailyLosses: Int,
     val dailyEntries: Int,
-    val openPositions: Int
+    val openPositions: Int,
+    val plannedRiskPercent: Double = 1.0,
+    val martingaleActive: Boolean = false
 )
 
 data class BodyStrategyAssessment(
@@ -65,6 +67,10 @@ object BodyStrategyEvaluator {
         if (input.dailyLosses >= 2) return wait("Daily losing-trade limit reached.")
         if (input.dailyEntries >= 3) return wait("Daily entry limit reached.")
         if (input.openPositions >= 1) return wait("One-position limit is already in use.")
+        if (!input.plannedRiskPercent.isFinite() || input.plannedRiskPercent <= 0.0 || input.plannedRiskPercent > 1.0) {
+            return wait("Planned risk exceeds the owner's 1% ceiling or is invalid.")
+        }
+        if (input.martingaleActive) return wait("Martingale and loss-recovery size increases are prohibited.")
 
         val h4 = completed(input.h4)
         val h1 = completed(input.h1)
