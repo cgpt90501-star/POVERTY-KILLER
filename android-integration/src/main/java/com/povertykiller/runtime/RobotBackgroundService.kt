@@ -14,9 +14,11 @@ import android.os.IBinder
 import android.os.PowerManager
 
 /**
- * Independent, user-started Robot runtime.
+ * Independent, user-started Robot body runtime.
  *
- * It never receives MT5 screenshots and never invokes the AI host method.
+ * It never receives Gemini still screenshots and never invokes the AI host method.
+ * It does not poll for owner commands; it consumes the bounded Robot recording stream
+ * and runs local OCR while the independent voice command service remains available.
  * The Application adapter must obtain a fresh, validated RobotSnapshot and
  * pass it to Gemini's visible-screen Robot runner. Missing/stale screen
  * evidence or unavailable Android accessibility must produce WAIT.
