@@ -321,6 +321,8 @@ def test_gemini_command_identity_and_verification_are_tied_to_fresh_screenshots(
     assert "PENDING ROBOT EXECUTION:" in brain
     assert "$pendingExecution" in brain
     assert 'optString("dispatchDetail").ifBlank' in brain
+    assert "readVisibleText(3_000)" in brain
+    assert "Supplementary text exposed by this same visible MT5 window" in brain
 
 
 def test_quota_retry_uses_server_retry_after_and_host_does_not_retry_early():
