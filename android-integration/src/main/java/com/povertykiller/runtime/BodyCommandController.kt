@@ -2,11 +2,9 @@ package com.povertykiller.runtime
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import java.util.Locale
-import java.util.UUID
 
 /** Independent local command entry point. It does not require a remote AI service. */
 object BodyCommandController {
@@ -19,13 +17,13 @@ object BodyCommandController {
         BodyMemoryStore.add(app, "COMMAND", command, "OWNER", "RECEIVED")
         val normalized = command.lowercase(Locale.ROOT)
 
-        if (normalized.matches(Regex(".*\\b(open|launch|start)\\b.*\\b(meta ?trader ?5|mt5)\\b.*"))) {
+        if (normalized.matches(Regex(".*(?:\\b(open|launch|start|find)\\b.*\\b(meta ?trader ?5|mt5)\\b.*|\\b(meta ?trader ?5|mt5)\\b.*\\b(open|launch|start)\\b.*)"))) {
             val launch = try { app.packageManager.getLaunchIntentForPackage(MT5_PACKAGE) } catch (_: Exception) { null }
                 ?: return "MetaTrader 5 is not installed or Android did not provide its launch screen."
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             return try {
                 app.startActivity(launch)
-                val id = BodyMemoryStore.add(app, "TASK", "Open MetaTrader 5", "LOCAL_BODY", "ACTION_DISPATCHED")
+                BodyMemoryStore.add(app, "TASK", "Open MetaTrader 5", "LOCAL_BODY", "ACTION_DISPATCHED")
                 Handler(Looper.getMainLooper()).postDelayed({
                     val foreground = Mt5RobotAccessibilityService.activePackage() == MT5_PACKAGE
                     BodyMemoryStore.add(app, "TASK_RESULT", "Open MetaTrader 5: ${if (foreground) "verified in foreground" else "not yet verified by Accessibility screen observation"}", "LOCAL_BODY", if (foreground) "VERIFIED" else "AWAITING_OBSERVATION")
@@ -37,7 +35,7 @@ object BodyCommandController {
         }
 
         if (normalized.startsWith("remember ") || normalized.startsWith("save instruction ")) {
-            val instruction = command.substringAfter(' ').trim()
+            val instruction = if (normalized.startsWith("save instruction ")) command.substringAfter("save instruction ", "").trim() else command.substringAfter("remember ", "").trim()
             if (instruction.isBlank()) return "Tell me the instruction you want saved."
             return try {
                 BodyMemoryStore.add(app, "OWNER_INSTRUCTION", instruction, "OWNER", "OWNER_APPROVED")
