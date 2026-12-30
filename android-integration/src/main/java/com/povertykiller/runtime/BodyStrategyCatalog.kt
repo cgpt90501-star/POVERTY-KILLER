@@ -16,7 +16,7 @@ object BodyStrategyCatalog {
     private const val PREFS = "pk_system_b_body_memory"
     private const val KEY_VERSION = "body_strategy_catalog_version"
     private const val KEY_CATALOG = "body_strategy_catalog_json"
-    private const val VERSION = 1
+    private const val VERSION = 2
 
     val templates = listOf(
         BodyStrategyTemplate("TREND_FOLLOWING", "Trend", "Trade only with confirmed higher-timeframe direction.", listOf("H1/H4 trend", "EMA alignment", "completed candles")),
