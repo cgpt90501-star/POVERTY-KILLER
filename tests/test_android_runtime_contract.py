@@ -404,3 +404,17 @@ def test_local_watch_conditions_preserve_trigger_state_without_invalid_json_numb
     assert '.put("triggered", unchanged && old?.optBoolean("triggered", false) == true)' in observer
     assert 'if (unchanged && old != null && old.has("observedPrice"))' in observer
     assert 'next.put("observedPrice", old.optDouble("observedPrice"))' in observer
+
+def test_verified_robot_procedure_memory_is_written_only_after_fresh_verified_result():
+    memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
+    ledger = source("android-integration/src/main/java/com/povertykiller/runtime/RobotExecutionLedger.kt")
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "fun saveVerifiedProcedure(" in memory
+    assert "MAX_VERIFIED_PROCEDURES = 30" in memory
+    assert "readVerifiedProcedures()" in memory
+    assert 'if (stage == "DISPATCHING") detail' in ledger
+    assert 'if (verificationStage == "VERIFIED" && result.executionVerificationDetail.isNotBlank())' in runner
+    assert "saveVerifiedProcedure(" in runner
+    assert "VERIFIED ROBOT PROCEDURE EXPERIENCE" in brain
+    assert "Never assume old coordinates still point to the same control." in brain
