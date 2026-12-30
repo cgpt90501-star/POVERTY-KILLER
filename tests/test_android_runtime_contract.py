@@ -511,6 +511,8 @@ def test_owner_authorized_order_tasks_require_visual_ticket_and_execution_verifi
     assert 'owner_instruction_verbatim' in memory
     assert 'showOwnerInstructionEditor()' in overlay
     assert 'saveOwnerInstruction(exact)' in overlay
+    assert 'service.ownerPopup?.isShowing == true' in overlay
+    assert 'service.ownerPopup?.dismiss()' in overlay
     assert 'The exact owner_instruction_verbatim field in BOSS STATE' in brain
 
 
