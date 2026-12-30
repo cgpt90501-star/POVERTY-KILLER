@@ -141,11 +141,8 @@ class Mt5VisionCaptureService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 reader?.surface, null, handler
             ) ?: throw IllegalStateException("Virtual display could not be created")
-            PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen capture active; waiting for Gemini first fresh analysis.")
+            PovertyKillerRuntimeStatus.setCaptureActive(true, "System B screen observation is active; waiting for the first fresh frame.")
             com.povertykiller.app.MainActivity.dispatchFromRuntime()
-            PovertyKillerRuntime.host?.onVisionUnavailable(
-                "Capture active. Waiting for Gemini to inspect the current visible MT5 screen and choose its chart/timeframe."
-            )
             handler?.postDelayed(sampleRunnable, INITIAL_SAMPLE_DELAY_MS)
         } catch (error: Exception) {
             PovertyKillerRuntime.host?.onVisionUnavailable(
@@ -235,7 +232,7 @@ class Mt5VisionCaptureService : Service() {
             .setContentTitle("POVERTY KILLER  •  MT5 SESSION")
             .setContentText("Screen capture is active · AI status is shown in the app.")
             .setStyle(Notification.BigTextStyle().bigText(
-                "Your MT5 screen-reading session is active. Gemini analyses fresh MT5 observations; Robot actions require a verified MT5 foreground screen and connected Accessibility service."
+                "Your System B screen-observation session is active. The latest frame stays in temporary phone memory; visible app text is recorded when Android exposes it."
             ))
             .setContentIntent(openApp)
             .setCategory(Notification.CATEGORY_SERVICE)
@@ -256,7 +253,7 @@ class Mt5VisionCaptureService : Service() {
     }
 
     private fun stopCapture() {
-        LatestMt5FrameCache.clear()
+        BodyScreenFrameCache.clear()
         // The floating control is an independent user preference; stopping
         // screen capture must not remove the user's AssistiveTouch bubble.
         handler?.removeCallbacksAndMessages(null)
@@ -273,7 +270,7 @@ class Mt5VisionCaptureService : Service() {
         try {
             activeProjection?.stop()
         } catch (_: Exception) { }
-        PovertyKillerRuntimeStatus.setCaptureActive(false, "AI MT5 screen reading stopped.")
+        PovertyKillerRuntimeStatus.setCaptureActive(false, "System B screen observation stopped.")
         com.povertykiller.app.MainActivity.dispatchFromRuntime()
         PovertyKillerRuntime.host?.onVisionUnavailable("AI MT5 screen reading stopped.")
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
