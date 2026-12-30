@@ -53,10 +53,11 @@ class GeminiGuidanceChatClient(
             final line, with no extra machine lines:
             ROBOT TASK: {"kind":"EXECUTE_ORDER","action":"BUY","symbol":"exact visible MT5 symbol","lot":0.01,"sl":0,"tp":0,"instruction":"brief reason"}
             Use action BUY, SELL, CLOSE or MODIFY as appropriate. Use the exact symbol the owner
-            names or the latest verified MT5 chart/position shows. Preserve the owner-requested lot,
-            SL and TP; do not invent missing values. For CLOSE, use the visible position's symbol
-            and size. For MODIFY, include the requested new SL/TP. If a required detail is missing,
-            use ASK_USER instead of fabricating it.
+            names or the latest verified MT5 chart/position shows. BUY/SELL require an explicit
+            positive lot; preserve the owner-requested volume. CLOSE must identify the visible
+            position by ticket or explicit volume. MODIFY must include at least one explicitly
+            requested new SL or TP; encode only supplied fields. Do not invent missing values.
+            If required details are missing, ask the owner and do not emit a task.
             For chart navigation, use:
             ROBOT TASK: {"kind":"MT5_CONTROL","instruction":"short complete user-authorized task"}
             For ongoing observation, use:
@@ -128,14 +129,30 @@ class GeminiGuidanceChatClient(
                             val action = task.optString("action").uppercase()
                             val symbol = task.optString("symbol").trim()
                             val lot = task.optDouble("lot", Double.NaN)
-                            val sl = task.optDouble("sl", 0.0)
-                            val tp = task.optDouble("tp", 0.0)
+                            val sl = task.optDouble("sl", Double.NaN)
+                            val tp = task.optDouble("tp", Double.NaN)
+                            val ticket = task.optString("ticket", "").trim().take(40)
+                            val hasSl = task.has("sl") && !task.isNull("sl")
+                            val hasTp = task.has("tp") && !task.isNull("tp")
                             require(action in setOf("BUY", "SELL", "CLOSE", "MODIFY"))
                             require(symbol.isNotBlank() && symbol.length <= 32)
-                            require(lot.isFinite() && lot > 0.0)
-                            require(sl.isFinite() && tp.isFinite())
+                            require(action !in setOf("BUY", "SELL") || lot.isFinite() && lot > 0.0) {
+                                "BUY/SELL needs an explicit positive lot size."
+                            }
+                            require(action != "CLOSE" || ticket.isNotBlank() || lot.isFinite() && lot > 0.0) {
+                                "CLOSE needs a visible position ticket or explicit position volume."
+                            }
+                            require(action != "MODIFY" || hasSl || hasTp) {
+                                "MODIFY needs at least one explicit new SL or TP value."
+                            }
+                            require(!hasSl || sl.isFinite() && sl >= 0.0)
+                            require(!hasTp || tp.isFinite() && tp >= 0.0)
+                            require(ticket.isBlank() || ticket.matches(Regex("[A-Za-z0-9._:-]+")))
                             JSONObject().put("action", action).put("symbol", symbol)
-                                .put("lot", lot).put("sl", sl).put("tp", tp)
+                                .put("lot", if (lot.isFinite()) lot else JSONObject.NULL)
+                                .put("sl", if (hasSl) sl else JSONObject.NULL)
+                                .put("tp", if (hasTp) tp else JSONObject.NULL)
+                                .put("ticket", ticket)
                                 .put("instruction", task.optString("instruction").take(300)).toString()
                         } else task.optString("instruction").trim()
                         require(instruction.isNotBlank() && instruction.length <= 700)
