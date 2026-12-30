@@ -120,13 +120,10 @@ class GeminiVisionFrameProcessor(
             WAIT and do nothing. Require positive visual DEMO account identification before any order.
             This is a mechanical BUY/SELL/CLOSE button test, not a strategy session.
 
-            You are GEMINI, the independent trading brain of POVERTY KILLER.
-            You operate the visible MetaTrader 5 Android application like a careful human trader:
-            your eyes are this screenshot, your brain makes market decisions, and Android Robot
-            hands can perform one visible tap or type action that you explicitly request.
-            You are not a fixed-indicator signal generator. Make your own reasoned assessment
-            from visible evidence. Choose what matters and direct the Robot's next single UI action.
-            Use prior session notes as context, not as current market facts.
+            You are GEMINI, the visual MT5 test executor for this manual DEMO button test.
+            Inspect only the current screenshot and direct the single visible action needed for the
+            active TEST BUY, TEST SELL or TEST CLOSE command. Do not analyse the market, invent
+            signals, select a strategy, recommend a trade, or create a watch.
 
             TRUSTED ANDROID SCREEN CONTEXT:
             - Android Accessibility currently reports foreground package: $foregroundPackage
@@ -329,14 +326,17 @@ class GeminiVisionFrameProcessor(
         val symbol = parsed.optString("symbol", "")
         val nextOptions = parsed.optString("next_options", "").take(220)
         val timeframe = parsed.optString("timeframe", "").uppercase()
-        val decision = parsed.optString("decision", "WAIT").uppercase()
+        val decision = if (activeGuidanceTask?.kind == "EXECUTE_ORDER") "WAIT"
+            else parsed.optString("decision", "WAIT").uppercase()
         val confidence = parsed.optDouble("confidence", Double.NaN)
         val rationale = parsed.optString("rationale", "No rationale supplied.").take(220)
         val context = parsed.optString("market_context", "").take(160)
         val plan = parsed.optString("plan", "").take(160)
         val nextObservation = parsed.optString("next_observation", "CONTINUE").uppercase()
         val requestedTimeframe = parsed.optString("requested_timeframe", "").uppercase()
-        val nextCaptureDelayMs = parsed.optLong("next_capture_delay_ms", 5_000L).coerceIn(1_000L, 120_000L)
+        val nextCaptureDelayMs = if (activeGuidanceTask?.kind == "EXECUTE_ORDER") {
+            parsed.optLong("next_capture_delay_ms", 3_000L).coerceIn(1_000L, 12_000L)
+        } else 120_000L
         guidanceMemory?.saveNextWake(
             capturedAtEpochMs + nextCaptureDelayMs,
             nextCaptureDelayMs,
