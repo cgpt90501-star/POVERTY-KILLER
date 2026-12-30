@@ -428,13 +428,13 @@ class OverlayControlService : Service() {
             setTextColor(0xFFFFE7B5.toInt())
         }
         val hint = TextView(this).apply {
-            text = "MARKET CHAT · only approved instructions enter shared mindset"
+            text = "GEMINI CHAT · direct MT5 screen + monitoring instructions"
             textSize = 9f
             setTextColor(0xFFB9C4CF.toInt())
             setPadding(0, dp(4), 0, dp(8))
         }
         guidanceTranscript = TextView(this).apply {
-            text = "GEMINI: Talk to me naturally about the market, my analysis, decisions and preferences. Ordinary chat is conversation only. If you want a message to become a persistent operating instruction, send it and then deliberately tap APPROVE AS MINDSET. Each approval creates a new shared version for Gemini and Robot.\n\nI keep trading independently when this chat is closed. Chat messages never directly tap MT5."
+            text = "GEMINI: Talk to me naturally. Clear requests to change the MT5 chart or monitoring are sent to Robot as tasks. I inspect a fresh screenshot and guide one action at a time until the result is verified.\n\nFor persistent trading mindset changes, use APPROVE AS MINDSET. Chat tasks do not directly place or close trades, change lot size or account settings."
             textSize = 11f
             setTextColor(0xFFE0E7EF.toInt())
             setPadding(dp(9), dp(9), dp(9), dp(9))
@@ -442,7 +442,7 @@ class OverlayControlService : Service() {
         }
         val scroll = ScrollView(this).apply { addView(guidanceTranscript, android.view.ViewGroup.LayoutParams(-1, -2)) }
         guidanceInput = EditText(this).apply {
-            this.hint = "Type a reminder or suggestion for Gemini..."
+            this.hint = "Tell Gemini what you want Robot to change or watch..."
             textSize = 13f
             setTextColor(0xFFFFF4D9.toInt())
             setHintTextColor(0xFF9B927F.toInt())
@@ -463,7 +463,7 @@ class OverlayControlService : Service() {
                 guidanceInput?.isEnabled = false
                 guidanceSend?.isEnabled = false
                 guidanceSend?.text = "GEMINI IS THINKING..."
-                GeminiRobotActivityLog.record("OUT", "USER → GEMINI CHAT", "A separate guidance message was sent. It is not a Robot instruction.")
+                GeminiRobotActivityLog.record("OUT", "USER → GEMINI CHAT", "Gemini will classify this message and queue a Robot task only if it is a clear MT5 screen or monitoring request.")
                 guidanceExecutor.execute {
                     val reply = try { guidanceClient.send(message) to true }
                     catch (error: Exception) { ("I couldn't reply right now: ${error.message ?: error.javaClass.simpleName}") to false }
