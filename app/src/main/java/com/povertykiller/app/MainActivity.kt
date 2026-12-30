@@ -311,10 +311,6 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun startSession(): String {
-            if (!geminiKeyStore.hasKey()) {
-                return JSONObject().put("ok", false)
-                    .put("message", "Add your Gemini API key in Settings before starting MT5 AI reading.").toString()
-            }
             if (!com.povertykiller.runtime.Mt5RobotAccessibilityService.isEnabled(this@MainActivity)) {
                 return try {
                     runOnUiThread {
@@ -332,12 +328,12 @@ class MainActivity : ComponentActivity() {
             if (PovertyKillerRuntimeStatus.snapshot().captureActive) {
                 runOnUiThread { maybeStartPendingRobot() }
                 return JSONObject().put("ok", true).put("active", true)
-                    .put("message", "Screen observation is active; Robot start is being connected. Open MT5 after the Robot starts.").toString()
+                    .put("message", "Robot screen recording is active; local eyes and hands are being connected. Gemini is optional.").toString()
             }
             return try {
                 runOnUiThread { visionPermissionFlow.request() }
                 JSONObject().put("ok", true).put("pending", true)
-                    .put("message", "Approve screen capture. Robot will start automatically, then open MT5.").toString()
+                    .put("message", "Approve Android screen recording. The Robot body will start independently; Gemini screenshots are optional.").toString()
             } catch (error: Exception) {
                 JSONObject().put("ok", false)
                     .put("message", "Could not start observation: ${error.javaClass.simpleName}").toString()
@@ -355,7 +351,7 @@ class MainActivity : ComponentActivity() {
                         action = RobotBackgroundService.ACTION_STOP
                     })
                 }
-                JSONObject().put("ok", true).put("message", "Stop requested. Screen observation and Robot service are shutting down.").toString()
+                JSONObject().put("ok", true).put("message", "Stop requested. Robot screen recording and body service are shutting down.").toString()
             } catch (error: Exception) {
                 JSONObject().put("ok", false)
                     .put("message", "Could not stop the session: ${error.javaClass.simpleName}").toString()
