@@ -235,7 +235,7 @@ class OverlayControlService : Service() {
             setTextColor(0xFFFFE7B5.toInt())
         }
         val subtitle = TextView(this).apply {
-            text = "POVERTY KILLER  •  MT5 CONTROL  •  DEMO"
+            text = "POVERTY KILLER  •  MT5 CONTROL  •  USER-SELECTED ACCOUNT"
             textSize = 8f
             letterSpacing = .13f
             setTextColor(0xFFC3A56A.toInt())
