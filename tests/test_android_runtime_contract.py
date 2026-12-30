@@ -17,21 +17,17 @@ def test_application_wires_gemini_vision_and_screen_robot():
     assert "robot = null" not in app
 
 
-def test_robot_can_start_waiting_for_mt5_and_accepts_non_chart_mt5_screens():
+def test_robot_can_start_and_accepts_any_user_selected_mt5_chart():
     status = source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     assert "androidBridgeReady && visionProcessorConfigured" in status
     assert "captureActive && robotRunnerConfigured" in status
-    assert "chartIdentityVerified && symbol == \"EURUSD\"" in status
-    assert 'symbol == "EURUSD"' in status
-    assert "screenVerified" in status
-    assert "analysisAccepted = accepted && screenVerified" in status
-    assert "SUPPORTED_MT5_TIMEFRAMES" in status
-    assert all(period in status for period in ("M2", "M3", "M4", "M6", "M10", "M12", "M20", "H2", "H3", "H6", "H8", "H12"))
-    assert "normalizedInstrument" in status
-    assert "EURUSD" in status
-    assert "robotRunnerConfigured" in status
-    assert "visionReady" in status
-    assert "analysisAccepted" in status
+    assert "identityMatches = verified" in status
+    assert "normalizedInstrument == \"EURUSD\"" not in status
+    assert "SUPPORTED_MT5_TIMEFRAMES" not in status
+    assert "Analyse the chart and instrument currently selected by the user in MT5" in brain
+    assert "EURUSDm or XAUUSDm" in brain
+    assert "any timeframe MT5 presents" in brain
 
 
 def test_robot_interface_never_accepts_vision_frames():
@@ -115,23 +111,19 @@ def test_capture_loop_is_repeated_and_gemini_readiness_expires_if_frames_stop():
     assert "System.currentTimeMillis() - lastVisionAtEpochMs" in status
 
 
-def test_robot_execution_requires_visible_demo_and_active_robot_service():
+def test_robot_execution_respects_owner_selected_account_and_requires_mt5_foreground():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     router = source("android-integration/src/main/java/com/povertykiller/runtime/RobotInstructionRouter.kt")
     runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     service = source("android-integration/src/main/java/com/povertykiller/runtime/RobotBackgroundService.kt")
     assert "robot = GeminiScreenRobotRunner(this)" in app
-    assert "robot = null" not in app
     assert "MT5 outcome still requires independent confirmation." in router
     assert "RobotBackgroundService.isRunning()" in runner
-    assert 'result.accountMode != "DEMO"' in runner
-    assert "RobotLocalObservationEngine.lastObservation(appContext)" in runner
-    assert "localObservationFresh" in runner
-    assert 'localAccountMode != "DEMO"' in runner
-    assert "DEMO NOT VERIFIED" in runner
-    assert "This project is DEMO-only." in brain
-    assert "Never infer DEMO from a balance or account number." in brain
+    assert "result.accountMode != \"DEMO\"" not in runner
+    assert "DEMO NOT VERIFIED" not in runner
+    assert "The user selects the MT5 account" in brain
+    assert "Account mode is informational only" in brain
     assert "fun isRunning(): Boolean = activeInstance?.running == true" in service
 
 
@@ -199,16 +191,16 @@ def test_vision_loss_clears_pending_robot_action():
 
 
 
-def test_gemini_chooses_any_standard_mt5_timeframe_without_an_m15_lock():
+def test_gemini_accepts_any_visible_mt5_timeframe_without_allowlist():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     status = source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
-    capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
-    periods = ("M1", "M2", "M3", "M4", "M5", "M6", "M10", "M12", "M15", "M20", "M30",
-               "H1", "H2", "H3", "H4", "H6", "H8", "H12", "D1", "W1", "MN1")
-    assert all(period in brain for period in periods)
-    assert all(period in status for period in periods)
-    assert "Never assume M15 or any other fixed timeframe" in brain
-    assert "choose its chart/timeframe" in capture
+    host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
+    assert "Read and respect whatever timeframe is visible" in brain
+    assert "timeframe (exact visible timeframe string or empty)" in brain
+    assert "SUPPORTED_TIMEFRAMES" not in brain
+    assert "SUPPORTED_MT5_TIMEFRAMES" not in status
+    assert "SUPPORTED_TIMEFRAMES" not in host
+    assert "identityMatches = verified" in status
 
 
 def test_gemini_timeout_is_not_failed_after_only_35_seconds():
@@ -385,22 +377,25 @@ def test_instruction_room_saves_only_gemini_proposal_after_explicit_approval():
     assert "private fun extractMindsetProposal(reply: String): String" in overlay
     assert 'val instruction = lastGuidanceMessage.trim()' in overlay
 
-def test_local_robot_observer_watches_gemini_conditions_without_making_trade_decisions():
+def test_local_price_watcher_is_symbol_agnostic_and_never_blocks_gemini():
     observer = source("android-integration/src/main/java/com/povertykiller/runtime/RobotLocalObservationEngine.kt")
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
     accessibility = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     assert "PRICE_ABOVE" in observer and "PRICE_BELOW" in observer
-    assert "prices.size == 1" in observer
-    assert "triggered" in observer
-    assert "watch_conditions" in brain
+    assert "labelledPrices.singleOrNull()" in observer
+    assert "EURUSD" not in observer
+    assert "condition.value > 0.0" in observer
+    assert "currently visible symbol" in brain
+    assert "never require a local watch trigger" in brain
     assert "RobotLocalObservationEngine.replaceWatchConditions(appContext, result.watchConditions)" in runner
     assert "RobotLocalObservationEngine.shouldSample()" in accessibility
     assert "RobotLocalObservationEngine.observe(applicationContext" in accessibility
     assert "requestImmediateCapture()" in accessibility
     assert "immediateCaptureRequested" in capture
     assert "fun requestImmediateCapture()" in capture
+
 
 def test_local_watch_conditions_preserve_trigger_state_without_invalid_json_numbers():
     observer = source("android-integration/src/main/java/com/povertykiller/runtime/RobotLocalObservationEngine.kt")
