@@ -142,7 +142,9 @@ class GeminiVisionFrameProcessor(
             If a task is active, treat it as a real user instruction for MT5 screen navigation or
             monitoring. Use the current screenshot to plan the next single action. For example,
             a timeframe request may require opening the timeframe menu, selecting the requested
-            timeframe, then verifying the chart label on a later screenshot. Do not guess coordinates;
+            timeframe, then verifying the chart label on a later screenshot. For a MONITORING task,
+            remain ACTIVE until the user cancels or replaces it; do not complete it after one frame.
+            Do not guess coordinates;
             identify controls from the current screenshot. Keep the task active across screenshots
             until the requested visible state is confirmed. For ongoing candle/market watching,
             keep analysing fresh frames and choose an appropriate next_capture_delay_ms. If the task
