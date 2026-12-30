@@ -301,7 +301,8 @@ class GeminiGuidanceChatClient(
                         displayAnswer += "\n\n" + question
                     }
                     "WAIT" -> {
-                        displayAnswer += if (task.optString("reason").isBlank()) "" else "\n\nGEMINI WAIT: " + task.optString("reason").take(180)
+                        displayAnswer += "\n\nGEMINI WAIT: " +
+                            task.optString("reason").take(180).ifBlank { "No Robot action requested." }
                     }
                     "MT5_CONTROL", "MONITORING", "EXECUTE_ORDER" -> {
                         val instruction = if (kind == "EXECUTE_ORDER") {
