@@ -190,7 +190,6 @@ class ConnectedPovertyKillerRuntimeHost(
     }
 
     companion object {
-        private val SUPPORTED_TIMEFRAMES = setOf("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")
         private const val MAX_FRAME_AGE_MS = 45_000L
     }
 }
