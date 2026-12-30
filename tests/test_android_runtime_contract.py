@@ -279,10 +279,10 @@ def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
     assert "fun readApprovedMindset()" in memory
     assert "approved_mindset_version" in memory
     assert "APPROVE AS MINDSET" in source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
-    assert "fun saveGuidanceTask(instruction: String)" in memory
+    assert "fun saveGuidanceTask(instruction: String, kind: String = \"MT5_CONTROL\")" in memory
     assert "fun readPendingGuidanceTask()" in memory
     assert "fun clearGuidanceTask(taskId: String)" in memory
-    assert "guidanceMemory.saveGuidanceTask(instruction)" in chat
+    assert "guidanceMemory.saveGuidanceTask(instruction, kind)" in chat
     assert "Mt5VisionCaptureService.requestImmediateCapture()" in chat
     assert "ACTIVE USER-AUTHORIZED GEMINI CHAT TASK" in brain
     assert "guidance_task_status" in brain
@@ -450,7 +450,7 @@ def test_gemini_chat_can_queue_clear_and_wake_robot_tasks_without_direct_gesture
     assert 'Mt5VisionCaptureService.requestImmediateCapture()' in chat
     assert 'ROBOT TASK:' in chat
     assert 'private fun extractMindsetProposal(reply: String)' in overlay
-    assert 'fun saveGuidanceTask(instruction: String)' in memory
+    assert 'fun saveGuidanceTask(instruction: String, kind: String = "MT5_CONTROL")' in memory
     assert 'fun readPendingGuidanceTask()' in memory
 
 
