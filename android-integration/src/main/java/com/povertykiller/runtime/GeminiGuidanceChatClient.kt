@@ -4,23 +4,23 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.ArrayDeque
 
 /** Conversational control bridge: Gemini can queue explicit MT5/monitoring tasks for screenshot-guided Robot execution. */
 class GeminiGuidanceChatClient(
     private val keyStore: GeminiApiKeyStore,
     private val guidanceMemory: GeminiGuidanceMemory
 ) {
-    private val history = ArrayDeque<Pair<String, String>>()
+    fun send(message: String): String = synchronized(CONVERSATION_LOCK) {
+        sendLocked(message)
+    }
 
-    @Synchronized
-    fun send(message: String): String {
+    private fun sendLocked(message: String): String {
         val clean = message.trim().take(1800)
         require(clean.isNotBlank()) { "Type a message first." }
         val apiKey = keyStore.readApiKey()
             ?: throw IllegalStateException("Gemini API key is not saved. Add it in app Settings first.")
         val contents = JSONArray()
-        history.forEach { (role, text) ->
+        guidanceMemory.readConversationHistory().forEach { (role, text) ->
             contents.put(JSONObject().put("role", role)
                 .put("parts", JSONArray().put(JSONObject().put("text", text))))
         }
@@ -144,9 +144,8 @@ class GeminiGuidanceChatClient(
                 GeminiRobotActivityLog.record("BLOCKED", "INVALID CHAT TASK", "Gemini task metadata was malformed or outside accepted bounds; no task was queued.")
             }
         }
-        history.addLast("user" to clean)
-        history.addLast("model" to displayAnswer)
-        while (history.size > 8) history.removeFirst()
+        guidanceMemory.appendConversationTurn("user", clean)
+        guidanceMemory.appendConversationTurn("model", displayAnswer)
         return displayAnswer.take(1800)
     }
 
@@ -157,6 +156,7 @@ class GeminiGuidanceChatClient(
     fun currentApprovedMindset(): ApprovedMindset? = guidanceMemory.readApprovedMindset()
 
     companion object {
+        private val CONVERSATION_LOCK = Any()
         private const val MODEL = "gemini-3.1-flash-lite"
         private const val API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
     }
