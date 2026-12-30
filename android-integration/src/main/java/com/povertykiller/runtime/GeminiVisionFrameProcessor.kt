@@ -412,6 +412,7 @@ class GeminiVisionFrameProcessor(
                 else -> false
             }
             verifiedAction == expectedAction && symbolMatches && ticketMatches &&
+                (expectedAction != "CLOSE" || if (expectedTicket.isNotBlank()) ticketMatches else lotMatches) &&
                 (expectedAction == "CLOSE" || lotMatches) && slMatches && tpMatches && stateMatches
         } ?: true
         val identityOk = visible
