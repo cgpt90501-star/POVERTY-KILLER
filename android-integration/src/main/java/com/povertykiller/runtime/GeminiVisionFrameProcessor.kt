@@ -188,8 +188,12 @@ class GeminiVisionFrameProcessor(
             MT5 ticket and order/position screens as needed. Use one visible action per fresh frame.
             Preserve the requested symbol and parameters, verify the ticket before submission, and
             verify the resulting position/order on a later screenshot. For CLOSE or MODIFY, locate
-            the matching visible position first. Never claim completion from a tap alone. For other
-            task kinds, handle chart navigation or monitoring. Use the current screenshot to plan the next single action. For example,
+            the matching visible position first. Never claim completion from a tap alone. For MONITORING tasks whose instruction is a JSON watch object, translate its exact type,
+            value, match and reason into a watch_conditions entry; do not execute an order from a watch.
+            For MT5_CONTROL tasks whose instruction is JSON with action TAP, SWIPE or TYPE_TEXT,
+            perform only that single requested visible action when the current screenshot confirms the
+            target and coordinates/field are valid. Otherwise set guidance_task_status=NEEDS_USER.
+            For other task kinds, handle chart navigation or monitoring. Use the current screenshot to plan the next single action. For example,
             a timeframe request may require opening the timeframe menu, selecting the requested
             timeframe, then verifying the chart label on a later screenshot. For a MONITORING task,
             remain ACTIVE until the user cancels or replaces it; do not complete it after one frame.
