@@ -49,8 +49,8 @@ class Mt5VisionCaptureService : Service() {
     private val sampleRunnable = object : Runnable {
         override fun run() {
             if (projection == null) return
-            if (OverlayControlService.isActivityMonitorVisible()) {
-                handler?.postDelayed(this, MONITOR_PAUSE_RECHECK_MS)
+            if (OverlayControlService.hidePanelsForCapture()) {
+                handler?.postDelayed(this, PANEL_HIDE_SETTLE_MS)
                 return
             }
             immediateCaptureRequested = false
@@ -318,7 +318,7 @@ class Mt5VisionCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "projection_result_data"
         private const val CHANNEL_ID = "pk_ai_vision"
         private const val NOTIFICATION_ID = 4101
-        private const val MONITOR_PAUSE_RECHECK_MS = 1_000L
+        private const val PANEL_HIDE_SETTLE_MS = 220L
         private const val MAX_CAPTURE_WIDTH = 1280
         private const val MAX_CAPTURE_HEIGHT = 720
         private const val INITIAL_SAMPLE_DELAY_MS = 2_000L

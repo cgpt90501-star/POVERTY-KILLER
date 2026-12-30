@@ -78,6 +78,7 @@ class OverlayControlService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
             stopSelf()
             return
@@ -370,7 +371,7 @@ class OverlayControlService : Service() {
             setTextColor(0xFFFFE7B5.toInt())
         }
         val hint = TextView(this).apply {
-            text = "LIVE TRACE · Screen reading pauses while this panel is open"
+            text = "LIVE TRACE · panel auto-hides during MT5 capture"
             textSize = 9f
             setTextColor(0xFFB9C4CF.toInt())
             setPadding(0, dp(4), 0, dp(8))
@@ -434,7 +435,7 @@ class OverlayControlService : Service() {
             setPadding(0, dp(4), 0, dp(8))
         }
         guidanceTranscript = TextView(this).apply {
-            text = "GEMINI: Talk to me naturally. Clear requests to change the MT5 chart or monitoring are sent to Robot as tasks. I inspect a fresh screenshot and guide one action at a time until the result is verified.\n\nFor persistent trading mindset changes, use APPROVE AS MINDSET. Chat tasks do not directly place or close trades, change lot size or account settings."
+            text = "GEMINI: I am the boss controller. Robot is my eyes, hands and memory. Give me an instruction and I will direct MT5 through visible, verified steps. BUY, SELL, CLOSE and MODIFY commands are checked against fresh screenshots before I report success. Use APPROVE AS MINDSET to save a lasting operating rule."
             textSize = 11f
             setTextColor(0xFFE0E7EF.toInt())
             setPadding(dp(9), dp(9), dp(9), dp(9))
@@ -598,6 +599,7 @@ class OverlayControlService : Service() {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         handler.removeCallbacksAndMessages(null)
         try { monitorPopup?.dismiss() } catch (_: Exception) { }
         try { guidancePopup?.dismiss() } catch (_: Exception) { }
@@ -620,6 +622,19 @@ class OverlayControlService : Service() {
         private const val CHANNEL_ID = "pk_floating_control"
         private const val NOTIFICATION_ID = 4103
         @Volatile private var activityMonitorVisible = false
+        @Volatile private var activeInstance: OverlayControlService? = null
         @JvmStatic fun isActivityMonitorVisible(): Boolean = activityMonitorVisible
+        @JvmStatic fun hidePanelsForCapture(): Boolean {
+            val service = activeInstance ?: return false
+            val visible = service.monitorPopup?.isShowing == true ||
+                service.guidancePopup?.isShowing == true || service.popup?.isShowing == true
+            if (!visible) return false
+            service.handler.post {
+                try { service.monitorPopup?.dismiss() } catch (_: Exception) { }
+                try { service.guidancePopup?.dismiss() } catch (_: Exception) { }
+                try { service.popup?.dismiss() } catch (_: Exception) { }
+            }
+            return true
+        }
     }
 }
