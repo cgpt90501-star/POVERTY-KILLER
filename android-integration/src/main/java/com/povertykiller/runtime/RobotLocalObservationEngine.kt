@@ -66,6 +66,17 @@ object RobotLocalObservationEngine {
         prefs.edit().putString(KEY_CONDITIONS, array.toString()).commit()
     }
 
+    fun hasActiveWatchConditions(context: Context): Boolean {
+        val raw = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_CONDITIONS, "[]") ?: "[]"
+        return try {
+            val items = JSONArray(raw)
+            (0 until items.length()).any { index ->
+                items.optJSONObject(index)?.optBoolean("triggered", false) == false
+            }
+        } catch (_: Exception) { false }
+    }
+
     /** Returns true once when an armed price condition is met on the visible MT5 screen. */
     @Synchronized
     fun observe(context: Context, packageName: String, visibleText: String, now: Long = System.currentTimeMillis()): Boolean {
