@@ -83,7 +83,7 @@ object BodyCommandController {
         }
 
         BodyMemoryStore.add(app, "OWNER_MESSAGE", command, "VOICE", "STORED")
-        return "I heard you and saved the message. I can open MetaTrader 5, save an owner instruction, and report body status. This command has not triggered a screen action."
+        return "I heard you and saved the message. I can open MetaTrader 5, tap or click, swipe, enter text in a focused field, save owner instructions, and read body memory. This message did not trigger a screen action."
     }
     private fun dispatch(
         context: Context,
