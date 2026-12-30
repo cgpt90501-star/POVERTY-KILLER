@@ -270,7 +270,7 @@ def test_swipe_right_opens_gemini_boss_chat_with_structured_robot_order_commands
     assert "preferred lot size" in chat
     assert "CONVERSATIONAL ROBOT CONTROL" in chat
     assert "ROBOT TASK:" in chat
-    assert "fresh screenshot" in chat and "verified" in chat
+    assert "captures a fresh" in chat and "visibly verifies" in chat
     assert "systemInstruction" in chat
     assert "guidanceMemory.saveGuidanceTask(instruction, kind)" in chat
 
@@ -411,7 +411,7 @@ def test_local_price_watcher_is_symbol_agnostic_and_never_blocks_gemini():
     assert "EURUSD" not in observer
     assert "condition.value > 0.0" in observer
     assert "visible MT5 text and the selected chart" in brain
-    assert "never require a local watch trigger" in brain
+    assert "If a condition cannot be monitored locally" in brain
     assert "RobotLocalObservationEngine.replaceWatchConditions(appContext, result.watchConditions)" in runner
     assert "RobotLocalObservationEngine.shouldSample()" in accessibility
     assert "RobotLocalObservationEngine.observe(applicationContext" in accessibility
