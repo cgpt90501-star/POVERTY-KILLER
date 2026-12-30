@@ -71,13 +71,19 @@ def test_floating_controls_have_independent_start_and_stop_and_truthful_status()
     assert "stopSession()" in overlay
 
 
-def test_gemini_provider_does_not_claim_robot_or_voice_is_connected():
+def test_gemini_voice_conversation_uses_the_same_robot_guidance_task_bridge():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     voice = source("android-integration/src/main/java/com/povertykiller/runtime/VoiceConversationService.kt")
+    chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
     assert "GeminiVisionFrameProcessor" in app
     assert "robot = GeminiScreenRobotRunner(this)" in app
     assert "robot = null" not in app
-    assert "AI brain is not connected yet" in voice
+    assert "GeminiGuidanceChatClient" in voice
+    assert "guidanceClient.send(spoken)" in voice
+    assert "guidanceExecutor.execute" in voice
+    assert "guidanceExecutor.shutdownNow()" in voice
+    assert "fun saveGuidanceTask(instruction: String)" in source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
+    assert "ROBOT TASK:" in chat
 
 def test_gemini_key_is_encrypted_and_never_embedded_in_source():
     store = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiApiKeyStore.kt")
