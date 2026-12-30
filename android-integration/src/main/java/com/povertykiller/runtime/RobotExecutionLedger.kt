@@ -1,0 +1,60 @@
+package com.povertykiller.runtime
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Persistent, bounded command ledger. It stores command IDs and lifecycle stages only;
+ * it never stores screenshots, credentials, or order-ticket text.
+ */
+class RobotExecutionLedger(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    @Synchronized
+    fun hasSeen(commandId: String): Boolean =
+        readRecords().any { it.optString("id") == commandId }
+
+    @Synchronized
+    fun record(commandId: String, stage: String, detail: String, atEpochMs: Long = System.currentTimeMillis()): Boolean {
+        if (commandId.length !in 16..80 || !commandId.matches(Regex("[A-Za-z0-9._:-]+"))) return false
+        val records = readRecords()
+        val existing = records.indexOfFirst { it.optString("id") == commandId }
+        val createdAt = if (existing >= 0) records[existing].optLong("createdAt", atEpochMs) else atEpochMs
+        val item = JSONObject()
+            .put("id", commandId)
+            .put("stage", stage.take(40))
+            .put("createdAt", createdAt)
+            .put("updatedAt", atEpochMs)
+            .put("detail", detail.replace(Regex("[\\r\\n]+"), " ").take(240))
+        if (existing >= 0) records[existing] = item else records.add(item)
+        while (records.size > MAX_RECORDS) records.removeAt(0)
+        val array = JSONArray()
+        records.forEach { array.put(it) }
+        return prefs.edit().putString(KEY_RECORDS, array.toString()).commit()
+    }
+
+    @Synchronized
+    fun latest(): JSONObject? = readRecords().lastOrNull()?.let { JSONObject(it.toString()) }
+
+    @Synchronized
+    fun get(commandId: String): JSONObject? =
+        readRecords().firstOrNull { it.optString("id") == commandId }?.let { JSONObject(it.toString()) }
+
+    private fun readRecords(): MutableList<JSONObject> {
+        val raw = prefs.getString(KEY_RECORDS, null) ?: return mutableListOf()
+        return try {
+            val array = JSONArray(raw)
+            MutableList(array.length()) { index -> array.optJSONObject(index) ?: JSONObject() }
+                .filter { it.optString("id").isNotBlank() }.toMutableList()
+        } catch (_: Exception) {
+            mutableListOf()
+        }
+    }
+
+    companion object {
+        private const val PREFS = "pk_robot_execution_ledger"
+        private const val KEY_RECORDS = "command_records"
+        private const val MAX_RECORDS = 128
+    }
+}
