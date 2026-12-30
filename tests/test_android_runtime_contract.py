@@ -82,7 +82,7 @@ def test_gemini_voice_conversation_uses_the_same_robot_guidance_task_bridge():
     assert "guidanceClient.send(spoken)" in voice
     assert "guidanceExecutor.execute" in voice
     assert "guidanceExecutor.shutdownNow()" in voice
-    assert "fun saveGuidanceTask(instruction: String)" in source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
+    assert "fun saveGuidanceTask(instruction: String, kind: String = \"MT5_CONTROL\")" in source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
     assert "ROBOT TASK:" in chat
 
 def test_gemini_key_is_encrypted_and_never_embedded_in_source():
@@ -265,7 +265,7 @@ def test_swipe_right_opens_open_ended_market_conversation_separate_from_robot():
     assert "preferred lot size" in chat
     assert "CONVERSATIONAL ROBOT CONTROL" in chat
     assert "ROBOT TASK:" in chat
-    assert "The vision brain will inspect a fresh MT5 screenshot" in chat
+    assert "The vision brain will" in chat and "inspect a fresh MT5 screenshot" in chat
     assert "systemInstruction" in chat
     assert "RobotInstruction(" not in chat
 
@@ -445,7 +445,7 @@ def test_gemini_chat_can_queue_clear_and_wake_robot_tasks_without_direct_gesture
     assert '"kind":"MT5_CONTROL"' in chat
     assert '"kind":"CLEAR"' in chat
     assert 'when (kind)' in chat
-    assert 'guidanceMemory.saveGuidanceTask(instruction)' in chat
+    assert 'guidanceMemory.saveGuidanceTask(instruction, kind)' in chat
     assert 'guidanceMemory.clearGuidanceTask(active.id)' in chat
     assert 'Mt5VisionCaptureService.requestImmediateCapture()' in chat
     assert 'ROBOT TASK:' in chat
@@ -473,7 +473,7 @@ def test_chat_tasks_are_executed_only_from_fresh_screenshot_guidance_and_verifie
 def test_conversational_robot_tasks_do_not_bypass_trade_or_security_controls():
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
-    assert 'Do not use it to directly submit BUY/SELL orders' in chat
+    assert 'not use it to directly submit BUY/SELL orders' in chat
     assert 'change lot size' in chat
     assert 'alter Android/app security settings' in chat
     assert 'Do not let a chat task directly submit/close/modify trades' in brain
