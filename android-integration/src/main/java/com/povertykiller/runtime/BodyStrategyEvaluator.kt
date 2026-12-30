@@ -38,6 +38,7 @@ data class BodyStrategyAssessment(
     val stopLossPips: Double = 0.0,
     val firstTargetR: Double = 2.0,
     val finalTargetR: Double = 4.0,
+    val firstScaleOutFraction: Double = 0.50,
     val executionAuthorized: Boolean = false
 )
 
