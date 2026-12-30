@@ -81,3 +81,12 @@ def test_local_strategy_evaluator_requires_verified_market_evidence_and_never_ex
     assert "executionAuthorized: Boolean = false" in evaluator
     assert "fun assessMarket(context: Context, evidence: BodyMarketEvidence)" in coordinator
     assert "RobotInstructionRouter" not in evaluator
+
+
+
+def test_body_ocr_samples_rolling_stream_without_overlapping_or_leaking_frames():
+    service = (RUNTIME / "RobotBackgroundService.kt").read_text(encoding="utf-8")
+    assert "BODY_OBSERVER_INTERVAL_MS = 200L" in service
+    assert "ocrBusy.compareAndSet(false, true)" in service
+    assert "frame.jpeg.fill(0)" in service
+    assert "ocrBusy.set(false)" in service
