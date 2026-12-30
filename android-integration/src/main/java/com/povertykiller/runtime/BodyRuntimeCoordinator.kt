@@ -4,12 +4,19 @@ import android.content.Context
 
 /** Local System B lifecycle and observation coordinator; Gemini is optional. */
 object BodyRuntimeCoordinator {
+    private const val PREFS = "pk_system_b_body_memory"
+    private const val KEY_BODY_READY = "body_ready_recorded_v1"
+
     fun initialize(context: Context) {
         BodyStrategyLibrary.ensureOwnerStrategy(context)
         BodyStrategyCatalog.ensureSeeded(context)
-        BodyMemoryStore.add(context, "BODY_READY",
-            "System B local body initialized: rolling screen recorder, on-device OCR, Android accessibility, voice control, durable memory and strategy research catalog.",
-            "SYSTEM_B", "READY")
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_BODY_READY, false)) {
+            BodyMemoryStore.add(context, "BODY_READY",
+                "System B local body initialized: rolling screen recorder, on-device OCR, Android accessibility, voice control, durable memory and strategy research catalog.",
+                "SYSTEM_B", "READY")
+            prefs.edit().putBoolean(KEY_BODY_READY, true).apply()
+        }
     }
 
     fun onScreenObservation(context: Context, packageName: String, visibleText: String) {
