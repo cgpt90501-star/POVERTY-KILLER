@@ -134,6 +134,9 @@ class GeminiGuidanceChatClient(
                         if (active != null && guidanceMemory.clearGuidanceTask(active.id)) {
                             GeminiRobotActivityLog.record("OUT", "CHAT → CLEAR ROBOT TASK", "Cancelled active task " + active.id + ".")
                             displayAnswer += "\n\nROBOT TASK CANCELLED."
+                            Mt5VisionCaptureService.requestImmediateCapture()
+                        } else {
+                            displayAnswer += "\n\nNO ACTIVE ROBOT TASK TO CANCEL."
                         }
                     }
                 }
