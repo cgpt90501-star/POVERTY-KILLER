@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.PowerManager
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Independent, user-started Robot body runtime.
@@ -31,20 +32,27 @@ class RobotBackgroundService : Service() {
     @Volatile private var running = false
     private var screenTextRecognizer: BodyScreenTextRecognizer? = null
     @Volatile private var lastOcrSequence = 0L
+    private val ocrBusy = AtomicBoolean(false)
 
     private val bodyObserver = object : Runnable {
         override fun run() {
             if (stopping || !running) return
             val frame = BodyScreenRecordingBuffer.latest()
-            if (frame != null && frame.sequence > lastOcrSequence) {
+            val recognizer = screenTextRecognizer
+            if (frame != null && frame.sequence > lastOcrSequence && recognizer != null && ocrBusy.compareAndSet(false, true)) {
                 lastOcrSequence = frame.sequence
                 val packageName = Mt5RobotAccessibilityService.activePackage().ifBlank { "SCREEN_CAPTURE" }
-                screenTextRecognizer?.recognize(frame.jpeg, onResult = { visibleText ->
-                    if (visibleText.isNotBlank()) {
-                        BodyRuntimeCoordinator.onScreenObservation(applicationContext, packageName, visibleText)
+                recognizer.recognize(frame.jpeg, onResult = { visibleText ->
+                    try {
+                        if (visibleText.isNotBlank()) {
+                            BodyRuntimeCoordinator.onScreenObservation(applicationContext, packageName, visibleText)
+                        }
+                    } finally {
+                        ocrBusy.set(false)
                     }
                 }, onFailure = { detail ->
                     GeminiRobotActivityLog.record("IN", "ROBOT LOCAL EYES", detail)
+                    ocrBusy.set(false)
                 })
                 frame.jpeg.fill(0)
             }
@@ -169,6 +177,7 @@ class RobotBackgroundService : Service() {
         screenTextRecognizer?.close()
         screenTextRecognizer = null
         lastOcrSequence = 0L
+        ocrBusy.set(false)
         try {
             if (wakeLock?.isHeld == true) wakeLock?.release()
         } catch (_: Exception) { }
@@ -203,6 +212,6 @@ class RobotBackgroundService : Service() {
         private const val CHANNEL_ID = "pk_robot_runtime"
         private const val NOTIFICATION_ID = 4102
         private const val WAKELOCK_REFRESH_MS = 10 * 60 * 1000L
-        private const val BODY_OBSERVER_INTERVAL_MS = 1_000L
+        private const val BODY_OBSERVER_INTERVAL_MS = 200L
     }
 }
