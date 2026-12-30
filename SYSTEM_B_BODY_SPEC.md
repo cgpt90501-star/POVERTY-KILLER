@@ -20,7 +20,7 @@
 
 - The body-only build does not connect or activate Gemini.
 - The body does not claim to have a complete local candle/OHLC parser. OCR text and screen frames are not automatically reliable market data.
-- The 30 strategy templates are a structured knowledge catalog, not 15 live trading algorithms. They are not validated or profitable by declaration.
+- The 30 strategy templates are a structured knowledge catalog, not 30 live trading algorithms. They are not validated or profitable by declaration.
 - No live account, broker API, MQL5 EA, or external order gateway is introduced.
 - Android screen capture and Accessibility require user-granted permissions. Android may pause background work or revoke capture.
 - No continuous 24/7 guarantee is made.
