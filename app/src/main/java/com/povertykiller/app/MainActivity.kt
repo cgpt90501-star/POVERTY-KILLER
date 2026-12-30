@@ -155,7 +155,6 @@ class MainActivity : ComponentActivity() {
     private fun maybeStartPendingRobot() {
         val prefs = getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
         if (!prefs.getBoolean("robot_start_pending", false)) return
-        if (!PovertyKillerRuntimeStatus.snapshot().canStartAutomatic) return
         try {
             val intent = Intent(this, RobotBackgroundService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent)
@@ -164,7 +163,7 @@ class MainActivity : ComponentActivity() {
             publishDashboardEvent(
                 "pk:automatic-status",
                 JSONObject().put("running", true)
-                    .put("message", "Robot started. Waiting for Gemini to identify the visible MT5 trading screen.")
+                    .put("message", "Robot body started independently. Screen recording and local eyes are active; Gemini is optional.")
                     .toString()
             )
         } catch (error: Exception) {
