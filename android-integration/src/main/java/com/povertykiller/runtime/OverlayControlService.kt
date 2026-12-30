@@ -45,6 +45,8 @@ class OverlayControlService : Service() {
     private var guidanceTranscript: TextView? = null
     private var guidanceInput: EditText? = null
     private var guidanceSend: TextView? = null
+    private var guidanceApprove: TextView? = null
+    private var lastGuidanceMessage: String = ""
     private val guidanceExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "PK-Gemini-Guidance").apply { isDaemon = true } }
     private val guidanceClient by lazy { GeminiGuidanceChatClient(GeminiApiKeyStore(applicationContext), GeminiGuidanceMemory(applicationContext)) }
     private var startButton: TextView? = null
@@ -418,13 +420,13 @@ class OverlayControlService : Service() {
             setTextColor(0xFFFFE7B5.toInt())
         }
         val hint = TextView(this).apply {
-            text = "MARKET CHAT · discuss trades, strategy and your preferences"
+            text = "MARKET CHAT · only approved instructions enter shared mindset"
             textSize = 9f
             setTextColor(0xFFB9C4CF.toInt())
             setPadding(0, dp(4), 0, dp(8))
         }
         guidanceTranscript = TextView(this).apply {
-            text = "GEMINI: Talk to me naturally about the market, what I am seeing, my trading decisions, entries, exits or lot-size preferences. Your instructions can guide my next analysis.\n\nI keep trading independently when this chat is closed. Messages here do not directly tap MT5; I will apply relevant instructions through my normal chart-analysis and Robot validation process."
+            text = "GEMINI: Talk to me naturally about the market, my analysis, decisions and preferences. Ordinary chat is conversation only. If you want a message to become a persistent operating instruction, send it and then deliberately tap APPROVE AS MINDSET. Each approval creates a new shared version for Gemini and Robot.\n\nI keep trading independently when this chat is closed. Chat messages never directly tap MT5."
             textSize = 11f
             setTextColor(0xFFE0E7EF.toInt())
             setPadding(dp(9), dp(9), dp(9), dp(9))
@@ -445,6 +447,9 @@ class OverlayControlService : Service() {
         guidanceSend = menuButton("SEND TO GEMINI", 0xFF493515.toInt(), 0xFFFFE7B5.toInt()) {
             val message = guidanceInput?.text?.toString()?.trim().orEmpty()
             if (message.isNotBlank() && guidanceSend?.isEnabled == true) {
+                lastGuidanceMessage = message
+                guidanceApprove?.isEnabled = false
+                guidanceApprove?.alpha = 0.45f
                 appendGuidanceLine("YOU: $message")
                 guidanceInput?.setText("")
                 guidanceInput?.isEnabled = false
@@ -460,18 +465,34 @@ class OverlayControlService : Service() {
                             guidanceInput?.isEnabled = true
                             guidanceSend?.isEnabled = true
                             guidanceSend?.text = "SEND TO GEMINI"
+                            guidanceApprove?.isEnabled = true
+                            guidanceApprove?.alpha = 1f
                         }
                         GeminiRobotActivityLog.record("IN", "GEMINI CHAT REPLY", "Gemini returned a separate informational reply; no Robot action was created.")
                     }
                 }
             }
         }
+        guidanceApprove = menuButton("APPROVE AS MINDSET", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
+            val instruction = lastGuidanceMessage.trim()
+            if (instruction.isBlank() || guidanceApprove?.isEnabled != true) return@menuButton
+            try {
+                val approved = guidanceClient.approveMindset(instruction)
+                appendGuidanceLine("INSTRUCTION ROOM: Approved mindset version #${approved.version} saved. Gemini and Robot will read this shared version.")
+                GeminiRobotActivityLog.record("IN", "MINDSET APPROVED", "Version #${approved.version} was explicitly approved and stored in the shared Instruction Room.")
+                guidanceApprove?.isEnabled = false
+                guidanceApprove?.alpha = 0.45f
+            } catch (error: Exception) {
+                appendGuidanceLine("INSTRUCTION ROOM ERROR: ${error.message ?: error.javaClass.simpleName}")
+            }
+        }.apply { isEnabled = false; alpha = 0.45f }
         val close = menuButton("CLOSE", 0xFF29231A.toInt(), 0xFFFFE7B5.toInt()) { guidancePopup?.dismiss() }
         root.addView(heading)
         root.addView(hint)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(8) })
         root.addView(guidanceInput, LinearLayout.LayoutParams(-1, dp(76)).apply { bottomMargin = dp(7) })
         root.addView(guidanceSend, LinearLayout.LayoutParams(-1, dp(40)).apply { bottomMargin = dp(6) })
+        root.addView(guidanceApprove, LinearLayout.LayoutParams(-1, dp(38)).apply { bottomMargin = dp(6) })
         root.addView(close, LinearLayout.LayoutParams(-1, dp(36)))
         val metrics = resources.displayMetrics
         val width = min(dp(350), metrics.widthPixels - dp(16)).coerceAtLeast(dp(220))
@@ -489,6 +510,8 @@ class OverlayControlService : Service() {
                 guidanceTranscript = null
                 guidanceInput = null
                 guidanceSend = null
+                guidanceApprove = null
+                lastGuidanceMessage = ""
             }
         }
         guidancePopup = window
