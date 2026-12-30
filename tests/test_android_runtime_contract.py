@@ -351,3 +351,9 @@ def test_robot_holds_new_actions_until_previous_command_is_verified():
     assert "val unresolved = ledger.latest()" in runner
     assert '"AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN"' in runner
     assert "No new Robot action dispatched while the previous command remains uncertain." in runner
+
+def test_execution_verification_requires_a_new_frame_after_dispatch():
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    assert "freshEvidenceForPending" in runner
+    assert "result.capturedAtEpochMs > pending.optLong(\"updatedAt\", 0L)" in runner
+    assert "result.verifiedCommandId == pending.optString(\"id\")" in runner
