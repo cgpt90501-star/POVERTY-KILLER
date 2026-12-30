@@ -39,10 +39,10 @@ object BodyMemoryStore {
         val clean = visibleText.trim().take(3000)
         if (packageName.isBlank() || clean.isBlank()) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val fingerprint = (packageName + "\\n" + clean).hashCode().toString()
+        val fingerprint = (packageName + "\n" + clean).hashCode().toString()
         if (prefs.getString(KEY_LAST_SCREEN_FINGERPRINT, null) == fingerprint) return
         if (prefs.edit().putString(KEY_LAST_SCREEN_FINGERPRINT, fingerprint).commit()) {
-            add(context, "SCREEN_OBSERVATION", "app=$packageName\\n$clean", "ANDROID_ACCESSIBILITY", "OBSERVED")
+            add(context, "SCREEN_OBSERVATION", "app=$packageName\n$clean", "ANDROID_ACCESSIBILITY", "OBSERVED")
         }
     }
 
