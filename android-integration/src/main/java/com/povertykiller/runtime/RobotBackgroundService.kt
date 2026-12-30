@@ -27,6 +27,35 @@ class RobotBackgroundService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     @Volatile private var stopping = false
     @Volatile private var running = false
+    private var screenTextRecognizer: BodyScreenTextRecognizer? = null
+    @Volatile private var lastOcrSequence = 0L
+
+    private val bodyObserver = object : Runnable {
+        override fun run() {
+            if (stopping || !running) return
+            val frame = BodyScreenRecordingBuffer.latest()
+            if (frame != null && frame.sequence > lastOcrSequence) {
+                lastOcrSequence = frame.sequence
+                val packageName = Mt5RobotAccessibilityService.activePackage().ifBlank { "SCREEN_CAPTURE" }
+                screenTextRecognizer?.recognize(frame.jpeg, onResult = { visibleText ->
+                    if (visibleText.isNotBlank()) {
+                        BodyMemoryStore.recordScreenObservation(applicationContext, packageName, visibleText)
+                        if (packageName == RobotInstructionRouter.MT5_PACKAGE) {
+                            RobotLocalObservationEngine.observe(applicationContext, packageName, visibleText)
+                        }
+                    }
+                }, onFailure = { detail ->
+                    GeminiRobotActivityLog.record("IN", "ROBOT LOCAL EYES", detail)
+                })
+                frame.jpeg.fill(0)
+            }
+            val hands = if (Mt5RobotAccessibilityService.isConnected()) "connected" else "not connected"
+            val recording = BodyScreenRecordingBuffer.status()
+            PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot body active. Rolling screen recording: $recording. Android hands: $hands. Local screen text reading is active.")
+            com.povertykiller.app.MainActivity.dispatchFromRuntime()
+            handler?.postDelayed(this, BODY_OBSERVER_INTERVAL_MS)
+        }
+    }
 
 
     override fun onCreate() {
@@ -35,6 +64,7 @@ class RobotBackgroundService : Service() {
         createNotificationChannel()
         thread = HandlerThread("PK-Robot-Background").also { it.start() }
         handler = Handler(thread!!.looper)
+        screenTextRecognizer = BodyScreenTextRecognizer()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -43,18 +73,16 @@ class RobotBackgroundService : Service() {
             return START_NOT_STICKY
         }
         if (stopping) return START_NOT_STICKY
-        if (!PovertyKillerRuntimeStatus.snapshot().canStartAutomatic) {
-            PovertyKillerRuntime.host?.onRobotRuntimeState(false, "Automatic analysis blocked: AI chart and Robot runner are not both ready.")
-            stopSelf()
-            return START_NOT_STICKY
-        }
         startAsForeground()
+        stopping = false
         running = true
         acquireBoundedWakeLock()
-        PovertyKillerRuntime.host?.onRobotRuntimeState(true, "Robot background service started by user.")
-        // Robot actions are dispatched immediately from validated Gemini responses.
-        // This service only keeps the user-started runtime alive; it does not poll for commands.
-        // Never auto-restart trading after process death or device reboot.
+        PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot body started independently. Waiting for screen recording and Android hands; Gemini is optional.")
+        com.povertykiller.app.MainActivity.dispatchFromRuntime()
+        handler?.removeCallbacks(bodyObserver)
+        handler?.post(bodyObserver)
+        // Body observation, local OCR and voice-issued commands do not require Gemini.
+        // This does not start trading or resume any trading session.
         return START_NOT_STICKY
     }
 
@@ -118,7 +146,7 @@ class RobotBackgroundService : Service() {
         return builder
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle("POVERTY KILLER — Robot running")
-            .setContentText("Independent background Robot service. Waiting for fresh MT5 screen evidence.")
+            .setContentText("Independent Robot body. Screen recording and local eyes are available without Gemini.")
             .setOngoing(true)
             .addAction(android.R.drawable.ic_media_play, "Start Robot", startPending)
             .addAction(android.R.drawable.ic_media_pause, "Stop Robot", stopPending)
@@ -138,11 +166,15 @@ class RobotBackgroundService : Service() {
         stopping = true
         running = false
         handler?.removeCallbacksAndMessages(null)
+        screenTextRecognizer?.close()
+        screenTextRecognizer = null
+        lastOcrSequence = 0L
         try {
             if (wakeLock?.isHeld == true) wakeLock?.release()
         } catch (_: Exception) { }
         wakeLock = null
-        PovertyKillerRuntime.host?.onRobotRuntimeState(false, "Robot background service stopped.")
+        PovertyKillerRuntimeStatus.setRobotRunning(false, "Robot body stopped.")
+        com.povertykiller.app.MainActivity.dispatchFromRuntime()
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
             @Suppress("DEPRECATION")
             stopForeground(true)
@@ -171,5 +203,6 @@ class RobotBackgroundService : Service() {
         private const val CHANNEL_ID = "pk_robot_runtime"
         private const val NOTIFICATION_ID = 4102
         private const val WAKELOCK_REFRESH_MS = 10 * 60 * 1000L
+        private const val BODY_OBSERVER_INTERVAL_MS = 1_000L
     }
 }
