@@ -56,6 +56,11 @@ class GeminiVisionFrameProcessor(
                 "Original dispatch detail: ${it.optString("dispatchDetail").ifBlank { it.optString("detail") }}"
         } ?: "No command is currently awaiting visual verification."
         val trustedMt5Foreground = foregroundPackage == RobotInstructionRouter.MT5_PACKAGE
+        // Supplement the screenshot with text Android exposes from the same visible MT5 window.
+        // This is not broker/API data and is never read from a background app.
+        val visibleMt5AccessibilityText = if (trustedMt5Foreground) {
+            Mt5RobotAccessibilityService.readVisibleText(3_000).take(3_000)
+        } else ""
         val prompt = """
             You are GEMINI, the independent trading brain of POVERTY KILLER.
             You operate the visible MetaTrader 5 Android application like a careful human trader:
@@ -69,6 +74,9 @@ class GeminiVisionFrameProcessor(
             - Android Accessibility currently reports foreground package: $foregroundPackage
             - The approved MetaTrader 5 Android package is ${RobotInstructionRouter.MT5_PACKAGE}.
             - This package identity comes from Android Accessibility, not visual guessing.
+            - Supplementary text exposed by this same visible MT5 window (may be incomplete):
+            ${visibleMt5AccessibilityText.ifBlank { "No additional Accessibility text is exposed." }}
+            - Treat the screenshot as visual truth; use this text only to help read visible labels and figures.
             - If the foreground package matches the approved MT5 package, the MT5 application is
               foreground even when a floating control or activity overlay is visible. Do not call
               that screen ChatGPT, Downloads, or another app merely because an overlay contains text.
