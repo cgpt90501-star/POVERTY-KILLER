@@ -108,6 +108,7 @@ class ConnectedPovertyKillerRuntimeHost(
             visionExecutor.execute {
                 try {
                     val result = processor.processFrame(jpeg, capturedAtEpochMs)
+                    RuntimeRecoveryManager.recordSuccess("GEMINI")
                     (robotRunner as? VisionResultConsumer)?.onVisionResult(result)
                     // Gemini response is the control signal: execute its validated next
                     // Robot instruction now, then let Gemini choose the next observation time.
@@ -132,12 +133,9 @@ class ConnectedPovertyKillerRuntimeHost(
                     PovertyKillerRuntimeStatus.clearVision(message)
                     (robotRunner as? VisionResultConsumer)?.onVisionUnavailable(message)
                     events.onAiStatus(false, message)
+                    RuntimeRecoveryManager.recordFailure("GEMINI")
                     val serverCooldown = try { processor.retryAfterMs() } catch (_: Exception) { 0L }
-                    val retryDelay = if (serverCooldown > 0L) {
-                        serverCooldown.coerceAtLeast(1_000L).coerceAtMost(120_000L)
-                    } else {
-                        ERROR_RETRY_DELAY_MS
-                    }
+                    val retryDelay = RuntimeRecoveryManager.nextRetryDelayMs("GEMINI", serverCooldown)
                     Mt5VisionCaptureService.requestNextCapture(retryDelay)
                 } finally {
                     jpeg.fill(0)
@@ -193,7 +191,6 @@ class ConnectedPovertyKillerRuntimeHost(
     companion object {
         private val SUPPORTED_TIMEFRAMES = setOf("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")
         private const val MAX_FRAME_AGE_MS = 45_000L
-        private const val ERROR_RETRY_DELAY_MS = 3_000L
     }
 }
 
