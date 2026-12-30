@@ -499,3 +499,18 @@ def test_active_chat_task_can_authorize_chart_timeframe_changes_without_being_ov
     assert "guidanceTaskContext" in brain
     assert "expiresAtEpochMs" in brain
     assert "remain ACTIVE until the user cancels or replaces it" in brain
+
+
+def test_typed_and_voice_gemini_share_persisted_conversation_history():
+    memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
+    chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
+    voice = source("android-integration/src/main/java/com/povertykiller/runtime/VoiceConversationService.kt")
+    assert "fun readConversationHistory()" in memory
+    assert "fun appendConversationTurn(role: String, text: String)" in memory
+    assert "KEY_CONVERSATION_HISTORY" in memory
+    assert "MAX_CONVERSATION_TURNS = 8" in memory
+    assert "guidanceMemory.readConversationHistory()" in chat
+    assert 'guidanceMemory.appendConversationTurn("user", clean)' in chat
+    assert 'guidanceMemory.appendConversationTurn("model", displayAnswer)' in chat
+    assert "CONVERSATION_LOCK" in chat
+    assert "GeminiGuidanceChatClient" in voice
