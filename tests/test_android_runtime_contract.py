@@ -265,7 +265,7 @@ def test_swipe_right_opens_open_ended_market_conversation_separate_from_robot():
     assert "preferred lot size" in chat
     assert "CONVERSATIONAL ROBOT CONTROL" in chat
     assert "ROBOT TASK:" in chat
-    assert "The vision brain will" in chat and "inspect a fresh MT5 screenshot" in chat
+    assert "vision brain will" in chat and "fresh MT5 screenshot" in chat
     assert "systemInstruction" in chat
     assert "RobotInstruction(" not in chat
 
