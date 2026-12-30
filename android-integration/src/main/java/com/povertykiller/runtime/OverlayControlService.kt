@@ -194,8 +194,8 @@ class OverlayControlService : Service() {
                     val dy = (event.rawY - downRawY).toInt()
                     if (!moved && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) moved = true
                     if (moved) {
-                        val maxX = (resources.displayMetrics.widthPixels - dp(58)).coerceAtLeast(0)
-                        val maxY = (resources.displayMetrics.heightPixels - dp(58)).coerceAtLeast(0)
+                        val maxX = (resources.displayMetrics.widthPixels - dp(86)).coerceAtLeast(0)
+                        val maxY = (resources.displayMetrics.heightPixels - dp(48)).coerceAtLeast(0)
                         params.x = (startX + dx).coerceIn(0, maxX)
                         params.y = (startY + dy).coerceIn(dp(24), maxY)
                         try { wm?.updateViewLayout(bubble, params) } catch (_: Exception) { }
