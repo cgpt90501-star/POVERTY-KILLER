@@ -435,8 +435,26 @@ class GeminiVisionFrameProcessor(
         // Network latency can make a once-fresh screenshot stale while Gemini is responding.
         // Never dispatch an action or clear a task from evidence older than the live-frame limit.
         val frameStillFresh = (System.currentTimeMillis() - capturedAtEpochMs) in 0L..MAX_FRAME_AGE_MS
+        val demoOrderGate = activeGuidanceTask?.kind != "EXECUTE_ORDER" || accountMode == "DEMO"
         val accepted = mt5ScreenVisible && frameStillFresh && decisionOk && confidenceOk && nextOk &&
-            actionOk && orderStateOk && verificationOk && guidanceTaskStatusOk
+            actionOk && orderStateOk && verificationOk && guidanceTaskStatusOk && demoOrderGate
+        if (activeGuidanceTask?.kind == "EXECUTE_ORDER" && accountMode != "DEMO") {
+            GeminiRobotActivityLog.record(
+                "BLOCKED", "DEMO TEST ACCOUNT CHECK",
+                "Test command ${activeGuidanceTask.id} blocked because the visible account was not positively identified as DEMO (reported=$accountMode)."
+            )
+        }
+        if (executionVerification == "FAILED" && verifiedCommandId.isNotBlank() &&
+            pendingExecutionRecord?.optString("id") == verifiedCommandId
+        ) {
+            val savedPath = executionLedger?.attachFailureScreenshot(verifiedCommandId, jpeg)
+            GeminiRobotActivityLog.record(
+                if (savedPath != null) "FAILED" else "BLOCKED",
+                "MT5 TEST SCREENSHOT",
+                if (savedPath != null) "Failed test screenshot saved: $savedPath"
+                else "Failed test screenshot could not be saved to the execution journal."
+            )
+        }
         GeminiRobotActivityLog.record("IN", "GEMINI DECISION", "screen=$mt5ScreenVisible (Gemini visual label=$modelMt5ScreenVisible, Android package=$foregroundPackage) · symbol=${symbol.ifBlank { "—" }} · timeframe=${timeframe.ifBlank { "—" }} · decision=$decision · confidence=${if (confidence.isFinite()) "${(confidence * 100).toInt()}%" else "unknown"} · account=$accountMode · action=$robotAction · accepted=$accepted · ${rationale.take(130)}")
         val message = if (accepted) {
             buildString {
