@@ -53,7 +53,7 @@ class GeminiVisionFrameProcessor(
             it.optString("stage") in setOf("DISPATCHING", "AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN")
         }?.let {
             "Command ID: ${it.optString("id")}\nCurrent stage: ${it.optString("stage")}\n" +
-                "Original dispatch detail: ${it.optString("detail")}"
+                "Original dispatch detail: ${it.optString("dispatchDetail").ifBlank { it.optString("detail") }}"
         } ?: "No command is currently awaiting visual verification."
         val trustedMt5Foreground = foregroundPackage == RobotInstructionRouter.MT5_PACKAGE
         val prompt = """
@@ -123,6 +123,13 @@ class GeminiVisionFrameProcessor(
 
             SESSION MEMORY:
             $prior
+
+            PENDING ROBOT EXECUTION:
+            $pendingExecution
+            If a command is pending, inspect the current screenshot specifically for its
+            visible outcome. Do not repeat the action. Return its exact command_id in
+            verified_command_id only when the screenshot contains evidence for that command;
+            otherwise keep verification UNCERTAIN or NOT_APPLICABLE and explain what is missing.
 
             VERIFIED ROBOT PROCEDURE EXPERIENCE (historical; never replay blindly):
             ${guidanceMemory?.readVerifiedProcedures()?.ifBlank { "No verified MT5 procedures have been learned yet." }
