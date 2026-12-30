@@ -30,7 +30,7 @@ This module contains the independent Android body for System B.
 
 - The body-only application installs no Gemini vision processor or Gemini Robot runner. Gemini source adapters remain available for a later, explicit connection.
 - The live screen OCR path does not yet turn chart pixels into verified OHLC candle series. Until that parser is implemented and tested, the local strategy evaluator cannot issue a live market assessment from the screen.
-- The 15 strategy templates are research records, not 15 completed or validated algorithms.
+- The 30 strategy templates are research records, not 15 completed or validated algorithms.
 - No broker API, MQL5 EA, external execution gateway, or live account is used.
 - No automatic order placement is enabled in this body-only phase.
 
