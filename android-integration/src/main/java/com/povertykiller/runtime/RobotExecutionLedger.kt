@@ -55,13 +55,13 @@ class RobotExecutionLedger(context: Context) {
             val safeId = commandId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
             val screenshotReference = if (Build.VERSION.SDK_INT >= 29) {
                 val values = ContentValues().apply {
-                    put(MediaStore.Images.Media.DISPLAY_NAME, "PK_TEST_FAILURE_$safeId.jpg")
-                    put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, "PK_TEST_FAILURE_$safeId.jpg")
+                    put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
                     put(
-                        MediaStore.Images.Media.RELATIVE_PATH,
+                        MediaStore.MediaColumns.RELATIVE_PATH,
                         Environment.DIRECTORY_PICTURES + "/POVERTY KILLER Test Failures"
                     )
-                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
                 val uri = appContext.contentResolver.insert(
                     MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
@@ -70,7 +70,7 @@ class RobotExecutionLedger(context: Context) {
                     val output = appContext.contentResolver.openOutputStream(uri)
                         ?: throw IllegalStateException("Could not open screenshot output.")
                     output.use { it.write(jpeg) }
-                    val ready = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+                    val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
                     appContext.contentResolver.update(uri, ready, null, null)
                     uri.toString()
                 } catch (error: Exception) {
