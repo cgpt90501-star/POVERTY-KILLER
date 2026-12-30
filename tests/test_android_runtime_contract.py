@@ -452,6 +452,7 @@ def test_gemini_chat_can_queue_clear_and_wake_robot_tasks_without_direct_gesture
     assert 'guidanceMemory.saveGuidanceTask(instruction, kind)' in chat
     assert 'guidanceMemory.clearGuidanceTask(active.id)' in chat
     assert 'Mt5VisionCaptureService.requestImmediateCapture()' in chat
+    assert 'NO ACTIVE ROBOT TASK TO CANCEL.' in chat
     assert 'ROBOT TASK:' in chat
     assert 'private fun extractMindsetProposal(reply: String)' in overlay
     assert 'fun saveGuidanceTask(instruction: String, kind: String = "MT5_CONTROL")' in memory
@@ -468,6 +469,11 @@ def test_chat_tasks_are_executed_only_from_fresh_screenshot_guidance_and_verifie
     assert 'guidanceTaskStatus == "COMPLETED"' in brain
     assert 'guidanceTaskId == activeGuidanceTask.id' in brain
     assert 'guidanceMemory?.clearGuidanceTask(activeGuidanceTask.id)' in brain
+    assert 'guidance_task_evidence' in brain
+    assert 'activeGuidanceTask.kind == "MT5_CONTROL"' in brain
+    assert 'robotAction == "WAIT"' in brain
+    assert 'executionVerification == "VERIFIED"' in brain
+    assert 'MONITORING TASK RETAINED' in brain
     assert 'RobotBackgroundService.isRunning()' in runner
     assert 'RobotInstructionRouter.MT5_PACKAGE' in runner
     assert 'MAX_INSTRUCTION_AGE_MS' in router
