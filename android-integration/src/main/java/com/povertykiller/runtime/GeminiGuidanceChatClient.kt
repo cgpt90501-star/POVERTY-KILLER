@@ -48,9 +48,12 @@ class GeminiGuidanceChatClient(
             no fresh chart observation, say so and explain that the trading brain will reassess
             when it receives the next MT5 frame.
             CONVERSATIONAL ROBOT CONTROL:
-            The user has explicitly authorized this chat to issue natural-language tasks to the
-            existing Android Robot. When the owner clearly requests a trade, issue a structured order command as the
-            final line, with no extra machine lines:
+            Use the available structured function tools for commands instead of relying on natural-language
+            keywords. Use execute_order for BUY, SELL, CLOSE or MODIFY; set_watch for local conditions;
+            set_next_wake for the next observation time; tap, swipe and type_text for one visible action
+            intent; capture_again for a fresh frame; update_mindset only to propose a rule for owner approval;
+            ask_user when required details are missing; and wait when no action is justified.
+            The app validates every structured argument and the visual controller must re-check the screen.
             ROBOT TASK: {"kind":"EXECUTE_ORDER","action":"BUY","symbol":"exact visible MT5 symbol","lot":0.01,"sl":0,"tp":0,"instruction":"brief reason"}
             Use action BUY, SELL, CLOSE or MODIFY as appropriate. Use the exact symbol the owner
             names or the latest verified MT5 chart/position shows. BUY/SELL require an explicit
@@ -174,6 +177,7 @@ class GeminiGuidanceChatClient(
                 marketContext.ifBlank { "No recent MT5 observation is available." }))))
             .put("contents", contents)
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", functionDeclarations)))
+            .put("toolConfig", JSONObject().put("functionCallingConfig", JSONObject().put("mode", "AUTO")))
             .put("generationConfig", JSONObject().put("temperature", 0.65).put("maxOutputTokens", 420))
         val connection = URL("$API_ROOT/$MODEL:generateContent").openConnection() as HttpURLConnection
         val answer: String
@@ -230,19 +234,33 @@ class GeminiGuidanceChatClient(
                     "update_mindset" -> JSONObject().put("kind", "UPDATE_MINDSET").put("instruction", args.optString("instruction"))
                     "ask_user" -> JSONObject().put("kind", "ASK_USER").put("question", args.optString("question"))
                     "wait" -> JSONObject().put("kind", "WAIT").put("reason", args.optString("reason"))
-                    "tap" -> JSONObject().put("kind", "MT5_CONTROL")
-                        .put("instruction", JSONObject().put("action", "TAP")
-                            .put("x", args.optDouble("x", Double.NaN)).put("y", args.optDouble("y", Double.NaN))
-                            .put("reason", args.optString("reason")).toString())
-                    "swipe" -> JSONObject().put("kind", "MT5_CONTROL")
-                        .put("instruction", JSONObject().put("action", "SWIPE")
-                            .put("x", args.optDouble("x", Double.NaN)).put("y", args.optDouble("y", Double.NaN))
-                            .put("end_x", args.optDouble("end_x", Double.NaN)).put("end_y", args.optDouble("end_y", Double.NaN))
-                            .put("duration_ms", args.optLong("duration_ms", 350L))
-                            .put("reason", args.optString("reason")).toString())
-                    "type_text" -> JSONObject().put("kind", "MT5_CONTROL")
-                        .put("instruction", JSONObject().put("action", "TYPE_TEXT")
-                            .put("text", args.optString("text")).put("reason", args.optString("reason")).toString())
+                    "tap" -> {
+                        val x = args.optDouble("x", Double.NaN)
+                        val y = args.optDouble("y", Double.NaN)
+                        require(x.isFinite() && y.isFinite() && x in 0.0..1.0 && y in 0.0..1.0)
+                        JSONObject().put("kind", "MT5_CONTROL")
+                            .put("instruction", JSONObject().put("action", "TAP")
+                                .put("x", x).put("y", y).put("reason", args.optString("reason")).toString())
+                    }
+                    "swipe" -> {
+                        val x = args.optDouble("x", Double.NaN)
+                        val y = args.optDouble("y", Double.NaN)
+                        val endX = args.optDouble("end_x", Double.NaN)
+                        val endY = args.optDouble("end_y", Double.NaN)
+                        require(listOf(x, y, endX, endY).all { it.isFinite() && it in 0.0..1.0 })
+                        JSONObject().put("kind", "MT5_CONTROL")
+                            .put("instruction", JSONObject().put("action", "SWIPE")
+                                .put("x", x).put("y", y).put("end_x", endX).put("end_y", endY)
+                                .put("duration_ms", args.optLong("duration_ms", 350L).coerceIn(150L, 1200L))
+                                .put("reason", args.optString("reason")).toString())
+                    }
+                    "type_text" -> {
+                        val text = args.optString("text")
+                        require(text.isNotBlank() && text.length <= 120 && text.none { it.isISOControl() })
+                        JSONObject().put("kind", "MT5_CONTROL")
+                            .put("instruction", JSONObject().put("action", "TYPE_TEXT")
+                                .put("text", text).put("reason", args.optString("reason")).toString())
+                    }
                     else -> null
                 }
             }
