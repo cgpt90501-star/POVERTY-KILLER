@@ -47,7 +47,8 @@ object RobotLocalObservationEngine {
                 val old = previousById[condition.id]
                 val unchanged = old != null &&
                     old.optString("type") == condition.type &&
-                    old.optDouble("value", Double.NaN) == condition.value
+                    old.optDouble("value", Double.NaN) == condition.value &&
+                    old.optString("match", "") == condition.match
                 val next = JSONObject()
                     .put("id", condition.id)
                     .put("type", condition.type)
