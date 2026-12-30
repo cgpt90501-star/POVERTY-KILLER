@@ -313,6 +313,7 @@ class GeminiVisionFrameProcessor(
             "Gemini could not verify a clear MT5 screen or valid reasoning response. AI must WAIT."
         }
         val taskCompletionEvidenceOk = accepted &&
+            guidanceTaskStatus == "COMPLETED" &&
             activeGuidanceTask != null &&
             activeGuidanceTask.kind == "MT5_CONTROL" &&
             guidanceTaskId == activeGuidanceTask.id &&
