@@ -103,7 +103,7 @@ class GeminiGuidanceMemory(context: Context) {
             "Verified procedure on ${item.optString("symbol")} ${item.optString("timeframe")}: " +
                 "${item.optString("dispatch")} Result: ${item.optString("verification")} " +
                 "(mindset v${item.optLong("mindsetVersion")})."
-        }.joinToString("\\n").take(MAX_PROCEDURE_CONTEXT_CHARS)
+        }.joinToString("\n").take(MAX_PROCEDURE_CONTEXT_CHARS)
     }
 
     @Synchronized
