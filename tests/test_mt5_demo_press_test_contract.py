@@ -38,7 +38,7 @@ def test_failed_test_step_saves_screenshot_and_journals_path():
     ledger = read_source("android-integration/src/main/java/com/povertykiller/runtime/RobotExecutionLedger.kt")
     runner = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
     assert "attachFailureScreenshot" in processor
-    assert "Failed test screenshot saved" in processor
+    assert "Screenshot saved in Pictures/POVERTY KILLER Test Failures" in processor
     assert 'put("screenshotPath"' in ledger
     assert 'ledger.record(instruction.id, "FAILED", "TEST $failedAction press failed:' in runner
 
