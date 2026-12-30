@@ -455,15 +455,23 @@ class GeminiVisionFrameProcessor(
                 "Test command ${activeGuidanceTask.id} blocked because the visible account was not positively identified as DEMO (reported=$accountMode)."
             )
         }
-        if (executionVerification == "FAILED" && verifiedCommandId.isNotBlank() &&
-            pendingExecutionRecord?.optString("id") == verifiedCommandId
+        if (executionVerification == "FAILED" && activeGuidanceTask?.kind == "EXECUTE_ORDER" &&
+            pendingExecutionRecord != null
         ) {
-            val savedPath = executionLedger?.attachFailureScreenshot(verifiedCommandId, jpeg)
+            val failedId = verifiedCommandId.takeIf {
+                it == pendingExecutionRecord.optString("id")
+            } ?: pendingExecutionRecord.optString("id")
+            val failedAction = try { JSONObject(activeGuidanceTask.instruction).optString("action") } catch (_: Exception) { "TEST" }
+            val savedPath = executionLedger?.attachFailureScreenshot(failedId, jpeg)
+            executionLedger?.record(
+                failedId, "FAILED",
+                "TEST $failedAction failed visual verification: ${executionVerificationDetail.ifBlank { "screenshot did not prove the requested result" }}"
+            )
             GeminiRobotActivityLog.record(
                 if (savedPath != null) "FAILED" else "BLOCKED",
                 "MT5 TEST SCREENSHOT",
-                if (savedPath != null) "Failed test screenshot saved: $savedPath"
-                else "Failed test screenshot could not be saved to the execution journal."
+                if (savedPath != null) "TEST $failedAction failed. Screenshot saved in Pictures/POVERTY KILLER Test Failures and linked in journal: $savedPath"
+                else "TEST $failedAction failed; failure screenshot could not be saved."
             )
         }
         GeminiRobotActivityLog.record("IN", "GEMINI DECISION", "screen=$mt5ScreenVisible (Gemini visual label=$modelMt5ScreenVisible, Android package=$foregroundPackage) · symbol=${symbol.ifBlank { "—" }} · timeframe=${timeframe.ifBlank { "—" }} · decision=$decision · confidence=${if (confidence.isFinite()) "${(confidence * 100).toInt()}%" else "unknown"} · account=$accountMode · action=$robotAction · accepted=$accepted · ${rationale.take(130)}")
