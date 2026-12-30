@@ -280,7 +280,11 @@ class GeminiVisionFrameProcessor(
             execution_verification_detail (short evidence-based explanation),
             guidance_task_id (exact active task ID or empty),
             guidance_task_status (ACTIVE,COMPLETED,NEEDS_USER,NOT_APPLICABLE),
-            guidance_task_evidence (short description of what is visibly confirmed in this screenshot, or empty).
+            guidance_task_evidence (short description of what is visibly confirmed in this screenshot, or empty),
+            verified_action (BUY,SELL,CLOSE,MODIFY or empty), verified_symbol (exact visible symbol or empty),
+            verified_ticket (exact visible position ticket or empty), verified_lot (visible volume number or null),
+            verified_sl (visible SL number or null), verified_tp (visible TP number or null).
+            For a pending EXECUTE_ORDER, fill these verification fields only from this fresh screenshot.
             No markdown fences and no extra fields.
         """.trimIndent()
         val parsed = try {
@@ -378,6 +382,38 @@ class GeminiVisionFrameProcessor(
         val guidanceTaskId = parsed.optString("guidance_task_id", "").trim().take(100)
         val guidanceTaskStatus = parsed.optString("guidance_task_status", "NOT_APPLICABLE").uppercase()
         val guidanceTaskEvidence = parsed.optString("guidance_task_evidence", "").trim().take(220)
+        val verifiedAction = parsed.optString("verified_action", "").uppercase()
+        val verifiedSymbol = parsed.optString("verified_symbol", "").trim()
+        val verifiedTicket = parsed.optString("verified_ticket", "").trim()
+        val verifiedLot = parsed.optDouble("verified_lot", Double.NaN)
+        val verifiedSl = parsed.optDouble("verified_sl", Double.NaN)
+        val verifiedTp = parsed.optDouble("verified_tp", Double.NaN)
+        val expectedOrder = activeGuidanceTask?.takeIf { it.kind == "EXECUTE_ORDER" }?.let {
+            try { JSONObject(it.instruction) } catch (_: Exception) { null }
+        }
+        val orderEvidenceMatches = expectedOrder?.let { expected ->
+            val expectedAction = expected.optString("action").uppercase()
+            val expectedSymbol = expected.optString("symbol").trim()
+            val expectedTicket = expected.optString("ticket", "").trim()
+            val expectedLot = expected.optDouble("lot", Double.NaN)
+            val expectedSlPresent = expected.has("sl") && !expected.isNull("sl")
+            val expectedTpPresent = expected.has("tp") && !expected.isNull("tp")
+            val expectedSl = expected.optDouble("sl", Double.NaN)
+            val expectedTp = expected.optDouble("tp", Double.NaN)
+            val symbolMatches = expectedSymbol.isNotBlank() && verifiedSymbol.equals(expectedSymbol, ignoreCase = true)
+            val ticketMatches = expectedTicket.isBlank() || verifiedTicket == expectedTicket
+            val lotMatches = !expectedLot.isFinite() || verifiedLot.isFinite() && kotlin.math.abs(verifiedLot - expectedLot) < 0.000001
+            val slMatches = !expectedSlPresent || verifiedSl.isFinite() && kotlin.math.abs(verifiedSl - expectedSl) < 0.000001
+            val tpMatches = !expectedTpPresent || verifiedTp.isFinite() && kotlin.math.abs(verifiedTp - expectedTp) < 0.000001
+            val stateMatches = when (expectedAction) {
+                "BUY", "SELL" -> orderState in setOf("OPEN", "PENDING")
+                "CLOSE" -> orderState == "CLOSED"
+                "MODIFY" -> orderState == "OPEN"
+                else -> false
+            }
+            verifiedAction == expectedAction && symbolMatches && ticketMatches &&
+                (expectedAction == "CLOSE" || lotMatches) && slMatches && tpMatches && stateMatches
+        } ?: true
         val identityOk = visible
         val decisionOk = decision in setOf("BUY", "SELL", "WAIT")
         val confidenceOk = confidence.isFinite() && confidence in 0.0..1.0
@@ -388,7 +424,8 @@ class GeminiVisionFrameProcessor(
             (robotAction != "TYPE_TEXT" || actionText.isNotBlank())
         val orderStateOk = orderState in setOf("OPEN", "PENDING", "CLOSED", "REJECTED", "NONE", "UNKNOWN")
         val verificationOk = executionVerification in setOf("VERIFIED", "FAILED", "UNCERTAIN", "NOT_APPLICABLE") &&
-            (verifiedCommandId.isBlank() || verifiedCommandId.matches(Regex("[A-Za-z0-9._:-]{16,80}")))
+            (verifiedCommandId.isBlank() || verifiedCommandId.matches(Regex("[A-Za-z0-9._:-]{16,80}"))) &&
+            (executionVerification != "VERIFIED" || orderEvidenceMatches)
         val guidanceTaskStatusOk = guidanceTaskStatus in setOf("ACTIVE", "COMPLETED", "NEEDS_USER", "NOT_APPLICABLE")
         // Network latency can make a once-fresh screenshot stale while Gemini is responding.
         // Never dispatch an action or clear a task from evidence older than the live-frame limit.
@@ -426,7 +463,7 @@ class GeminiVisionFrameProcessor(
             guidanceTaskEvidence.isNotBlank() &&
             (activeGuidanceTask.kind != "EXECUTE_ORDER" ||
                 (executionVerification == "VERIFIED" && verifiedCommandId.isNotBlank() &&
-                    orderState in setOf("OPEN", "CLOSED"))) &&
+                    orderState in setOf("OPEN", "CLOSED") && orderEvidenceMatches)) &&
             robotAction == "WAIT" &&
             (pendingExecutionRecord == null ||
                 (verifiedCommandId == pendingExecutionRecord.optString("id") &&
