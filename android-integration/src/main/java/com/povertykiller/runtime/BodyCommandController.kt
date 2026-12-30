@@ -52,7 +52,9 @@ object BodyCommandController {
             val capture = PovertyKillerRuntimeStatus.snapshot().captureActive
             val voice = VoiceConversationService.isRunning()
             val accessibility = Mt5RobotAccessibilityService.isConnected()
-            return "Body status. Screen capture: ${if (capture) "active" else "not active"}. Voice: ${if (voice) "active" else "not active"}. Android hands: ${if (accessibility) "connected" else "not connected"}."
+            val frameAge = BodyScreenFrameCache.ageMs()
+            val frame = if (frameAge <= 3_000L) "fresh" else if (frameAge == Long.MAX_VALUE) "not received" else "stale"
+            return "Body status. Screen capture: ${if (capture) "active" else "not active"}. Latest screen frame: $frame. Voice: ${if (voice) "active" else "not active"}. Android hands: ${if (accessibility) "connected" else "not connected"}."
         }
 
         BodyMemoryStore.add(app, "OWNER_MESSAGE", command, "VOICE", "STORED")
