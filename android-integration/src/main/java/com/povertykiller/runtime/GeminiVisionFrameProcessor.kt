@@ -12,7 +12,8 @@ import java.util.ArrayDeque
 /** Stateful Gemini agent adapter with bounded session memory and no broker execution. */
 class GeminiVisionFrameProcessor(
     private val keyStore: GeminiApiKeyStore,
-    private val guidanceMemory: GeminiGuidanceMemory? = null
+    private val guidanceMemory: GeminiGuidanceMemory? = null,
+    private val executionLedger: RobotExecutionLedger? = null
 ) : VisionFrameProcessor {
     private val sessionHistory = ArrayDeque<String>()
     private var frameNumber = 0
@@ -45,6 +46,12 @@ class GeminiVisionFrameProcessor(
         GeminiRobotActivityLog.record("OUT", "FRAME → GEMINI", "Sending fresh MT5 screen frame #$frameNumber (${jpeg.size} bytes, captured ${capturedAtEpochMs}). Image stays in memory; no screenshot is saved by the monitor.")
         val prior = sessionHistory.joinToString("\n") { "- $it" }.ifBlank { "No previous observations in this session." }
         val foregroundPackage = Mt5RobotAccessibilityService.activePackage()
+        val pendingExecution = executionLedger?.latest()?.takeIf {
+            it.optString("stage") in setOf("AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN")
+        }?.let {
+            "Command ID: ${it.optString("id")}\nCurrent stage: ${it.optString("stage")}\n" +
+                "Original dispatch detail: ${it.optString("detail")}"
+        } ?: "No command is currently awaiting visual verification."
         val trustedMt5Foreground = foregroundPackage == RobotInstructionRouter.MT5_PACKAGE
         val prompt = """
             You are GEMINI, the independent trading brain of POVERTY KILLER.
