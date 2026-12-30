@@ -50,7 +50,7 @@ class GeminiVisionFrameProcessor(
         val prior = sessionHistory.joinToString("\n") { "- $it" }.ifBlank { "No previous observations in this session." }
         val foregroundPackage = Mt5RobotAccessibilityService.activePackage()
         val pendingExecution = executionLedger?.latest()?.takeIf {
-            it.optString("stage") in setOf("AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN")
+            it.optString("stage") in setOf("DISPATCHING", "AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN")
         }?.let {
             "Command ID: ${it.optString("id")}\nCurrent stage: ${it.optString("stage")}\n" +
                 "Original dispatch detail: ${it.optString("detail")}"
