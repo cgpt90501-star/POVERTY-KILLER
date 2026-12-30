@@ -321,7 +321,8 @@ class GeminiVisionFrameProcessor(
             parsed.optString("next_observation", "CONTINUE")
         )
         val watchFor = parsed.optString("watch_for", "").take(120)
-        val watchConditions = parsed.optJSONArray("watch_conditions")?.let { array ->
+        val watchConditions = if (activeGuidanceTask?.kind == "EXECUTE_ORDER") emptyList() else
+            parsed.optJSONArray("watch_conditions")?.let { array ->
             (0 until minOf(array.length(), 8)).mapNotNull { index ->
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 val id = item.optString("id", "").trim().take(64)
