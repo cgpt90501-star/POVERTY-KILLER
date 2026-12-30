@@ -152,7 +152,7 @@ def test_mt5_foreground_identity_uses_accessibility_and_reads_visible_account_fi
     assert "val trustedMt5Foreground = foregroundPackage == RobotInstructionRouter.MT5_PACKAGE" in brain
     assert "val mt5ScreenVisible = trustedMt5Foreground" in brain
     assert "floating control or activity overlay is visible" in brain
-    assert "Read balance, equity, free margin" in brain
+    assert "Read account figures only when visible" in brain
     assert "Account mode is informational only" in brain
     assert "Android package=$foregroundPackage" in brain
 
