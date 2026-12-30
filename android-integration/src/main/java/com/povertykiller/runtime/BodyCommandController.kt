@@ -79,7 +79,9 @@ object BodyCommandController {
             val accessibility = Mt5RobotAccessibilityService.isConnected()
             val frameAge = BodyScreenFrameCache.ageMs()
             val frame = if (frameAge <= 3_000L) "fresh" else if (frameAge == Long.MAX_VALUE) "not received" else "stale"
-            return "Body status. Screen capture: ${if (capture) "active" else "not active"}. Latest screen frame: $frame. Voice: ${if (voice) "active" else "not active"}. Android hands: ${if (accessibility) "connected" else "not connected"}."
+            val recording = BodyScreenRecordingBuffer.status()
+            val robot = RobotBackgroundService.isRunning()
+            return "Body status. Screen capture: ${if (capture) "active" else "not active"}. Robot recording: $recording. Latest frame: $frame. Robot body: ${if (robot) "running" else "stopped"}. Voice: ${if (voice) "active" else "not active"}. Android hands: ${if (accessibility) "connected" else "not connected"}."
         }
 
         BodyMemoryStore.add(app, "OWNER_MESSAGE", command, "VOICE", "STORED")
@@ -108,8 +110,44 @@ object BodyCommandController {
             text = text,
             reason = "Owner voice command"
         )
-        val result = RobotInstructionRouter(context).execute(instruction)
+        val beforeText = Mt5RobotAccessibilityService.readVisibleText(3000)
+        val ledger = RobotExecutionLedger(context)
+        val result = RobotInstructionRouter(context).execute(instruction) { completed ->
+            ledger.record(
+                instruction.id,
+                if (completed) "ANDROID_GESTURE_COMPLETED" else "ANDROID_GESTURE_CANCELLED",
+                if (completed) "Android reports that the gesture finished; the app result still needs a fresh screen check."
+                else "Android cancelled the gesture; no task outcome is assumed."
+            )
+            BodyMemoryStore.add(
+                context,
+                "TASK_GESTURE_RESULT",
+                "${action.name}: ${if (completed) "Android gesture completed" else "Android gesture cancelled"}",
+                "ANDROID_ACCESSIBILITY",
+                if (completed) "GESTURE_COMPLETED" else "GESTURE_CANCELLED"
+            )
+            Handler(Looper.getMainLooper()).postDelayed({
+                val afterText = Mt5RobotAccessibilityService.readVisibleText(3000)
+                val changed = afterText.isNotBlank() && afterText != beforeText
+                ledger.record(
+                    instruction.id,
+                    if (changed) "VISIBLE_SCREEN_CHANGE_OBSERVED" else "GESTURE_DONE_SCREEN_CHANGE_UNCONFIRMED",
+                    if (changed) "Fresh Accessibility text differs from the pre-action screen."
+                    else "No text change was detected. A visual result is not confirmed."
+                )
+                BodyMemoryStore.add(
+                    context,
+                    "TASK_SCREEN_CHECK",
+                    "${action.name}: ${if (changed) "visible text changed" else "no text change detected"}",
+                    "ANDROID_ACCESSIBILITY",
+                    if (changed) "SCREEN_CHANGE_OBSERVED" else "UNCONFIRMED"
+                )
+            }, 900L)
+        }
         BodyMemoryStore.add(context, "TASK", "${action.name}: ${result.message}", "LOCAL_BODY", result.status.name)
+        if (result.status == RobotInstructionStatus.EXECUTION_ACCEPTED) {
+            return "Android accepted the ${action.name.lowercase(Locale.ROOT)} request. The body is checking the screen result; acceptance alone is not proof of success."
+        }
         return result.message
     }
 
