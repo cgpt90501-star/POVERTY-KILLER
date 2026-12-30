@@ -66,3 +66,21 @@ def test_voice_routes_spoken_commands_to_local_body():
     assert "BodyCommandController.handle(applicationContext, spoken)" in source
     assert "PK-Body-Voice" in source
     assert "TextToSpeech" in source
+
+
+
+def test_body_capture_and_voice_do_not_require_gemini_key():
+    permission = read("Mt5VisionPermissionFlow.kt")
+    activity = (ROOT / "app/src/main/java/com/povertykiller/app/MainActivity.kt").read_text(encoding="utf-8")
+    start_session = activity.split("fun startSession(): String", 1)[1].split("fun stopSession(): String", 1)[0]
+    assert "visionProcessorConfigured" not in permission
+    assert "geminiKeyStore.hasKey()" not in start_session
+    assert "Robot body started independently" in activity
+
+
+def test_local_voice_can_read_screen_and_use_semantic_clicks():
+    controller = read("BodyCommandController.kt")
+    assert "what do you see" in controller
+    assert "readVisibleText(2500)" in controller
+    assert "RobotActionType.CLICK_TEXT" in controller
+    assert "launchInstalledApp" in controller
