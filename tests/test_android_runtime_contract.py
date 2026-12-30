@@ -126,6 +126,9 @@ def test_robot_execution_requires_visible_demo_and_active_robot_service():
     assert "MT5 outcome still requires independent confirmation." in router
     assert "RobotBackgroundService.isRunning()" in runner
     assert 'result.accountMode != "DEMO"' in runner
+    assert "RobotLocalObservationEngine.lastObservation(appContext)" in runner
+    assert "localObservationFresh" in runner
+    assert 'localAccountMode != "DEMO"' in runner
     assert "DEMO NOT VERIFIED" in runner
     assert "This project is DEMO-only." in brain
     assert "Never infer DEMO from a balance or account number." in brain
