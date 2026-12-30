@@ -327,8 +327,7 @@ class GeminiVisionFrameProcessor(
         val symbol = parsed.optString("symbol", "")
         val nextOptions = parsed.optString("next_options", "").take(220)
         val timeframe = parsed.optString("timeframe", "").uppercase()
-        val decision = if (activeGuidanceTask?.kind == "EXECUTE_ORDER") "WAIT"
-            else parsed.optString("decision", "WAIT").uppercase()
+        val decision = "WAIT"
         val confidence = parsed.optDouble("confidence", Double.NaN)
         val rationale = parsed.optString("rationale", "No rationale supplied.").take(220)
         val context = parsed.optString("market_context", "").take(160)
