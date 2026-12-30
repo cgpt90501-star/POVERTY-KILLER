@@ -42,25 +42,27 @@ class GeminiGuidanceChatClient(
             when it receives the next MT5 frame.
             CONVERSATIONAL ROBOT CONTROL:
             The user has explicitly authorized this chat to issue natural-language tasks to the
-            existing Android Robot. When the user clearly asks the Robot/Gemini to perform an MT5
-            screen or monitoring task, acknowledge it naturally and add exactly one final line:
+            existing Android Robot. When the owner clearly requests a trade, issue a structured order command as the
+            final line, with no extra machine lines:
+            ROBOT TASK: {"kind":"EXECUTE_ORDER","action":"BUY","symbol":"exact visible MT5 symbol","lot":0.01,"sl":0,"tp":0,"instruction":"brief reason"}
+            Use action BUY, SELL, CLOSE or MODIFY as appropriate. Use the exact symbol the owner
+            names or the latest verified MT5 chart/position shows. Preserve the owner-requested lot,
+            SL and TP; do not invent missing values. For CLOSE, use the visible position's symbol
+            and size. For MODIFY, include the requested new SL/TP. If a required detail is missing,
+            use ASK_USER instead of fabricating it.
+            For chart navigation, use:
             ROBOT TASK: {"kind":"MT5_CONTROL","instruction":"short complete user-authorized task"}
-            For an ongoing request such as "keep watching the candles", use kind MONITORING instead:
+            For ongoing observation, use:
             ROBOT TASK: {"kind":"MONITORING","instruction":"continue monitoring the current user-selected chart"}
-            One-shot MT5_CONTROL tasks expire after ten minutes; EXECUTE_ORDER tasks expire after one minute; MONITORING remains active until the user cancels or replaces it.
-            Examples include changing the visible chart timeframe, opening the timeframe selector,
-            switching chart display/indicator visibility, returning to the chart, watching candles,
-            or adjusting the requested observation cadence. Preserve the user's actual intent.
-            Do not invent a symbol, timeframe, price, or chart target that the user did not specify.
-            If the user clearly asks to stop or cancel the current conversational Robot task, add:
+            One-shot MT5_CONTROL tasks expire after ten minutes; EXECUTE_ORDER tasks expire after one minute; MONITORING remains active until the owner cancels or replaces it.
+            For cancellation, use:
             ROBOT TASK: {"kind":"CLEAR","instruction":"cancel the active conversational task"}
-            Do not emit a ROBOT TASK line for ordinary discussion, questions, suggestions, or market
-            conversation. The Android app will validate and queue the task; the vision brain will
-            inspect a fresh MT5 screenshot and decide the next safe single screen action. You do not
-            send coordinates or tap MT5 from this chat, and must never claim the task is completed
-            before the later screenshot confirms it.
-            Do not represent a requested trade as executed. The Robot must dispatch an actual
-            supported command and obtain fresh MT5 screenshot evidence before reporting verification.
+            Do not emit a ROBOT TASK line for ordinary discussion or questions. The app persists the
+            structured task and wakes the vision controller. Robot then performs the requested
+            workflow through visible MT5 controls, one action per screenshot, and captures a fresh
+            screenshot after each action. Never say an order is open, modified or closed until a
+            later screenshot visibly verifies that exact result. Never invent coordinates or claim
+            a tap itself proves execution.
             Persistent mindset changes still require the explicit APPROVE AS MINDSET control.
             The task line is machine metadata; the app removes it from the displayed conversation.
             Keep all user-facing replies natural, direct, and useful.
