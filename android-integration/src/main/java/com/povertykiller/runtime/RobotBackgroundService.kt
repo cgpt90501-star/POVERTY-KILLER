@@ -39,22 +39,32 @@ class RobotBackgroundService : Service() {
             if (stopping || !running) return
             val frame = BodyScreenRecordingBuffer.latest()
             val recognizer = screenTextRecognizer
-            if (frame != null && frame.sequence > lastOcrSequence && recognizer != null && ocrBusy.compareAndSet(false, true)) {
-                lastOcrSequence = frame.sequence
-                val packageName = Mt5RobotAccessibilityService.activePackage().ifBlank { "SCREEN_CAPTURE" }
-                recognizer.recognize(frame.jpeg, onResult = { visibleText ->
+            if (frame != null) {
+                if (frame.sequence > lastOcrSequence && recognizer != null && ocrBusy.compareAndSet(false, true)) {
+                    lastOcrSequence = frame.sequence
+                    val packageName = Mt5RobotAccessibilityService.activePackage().ifBlank { "SCREEN_CAPTURE" }
                     try {
-                        if (visibleText.isNotBlank()) {
-                            BodyRuntimeCoordinator.onScreenObservation(applicationContext, packageName, visibleText)
-                        }
-                    } finally {
+                        recognizer.recognize(frame.jpeg, onResult = { visibleText ->
+                            try {
+                                if (visibleText.isNotBlank()) {
+                                    BodyRuntimeCoordinator.onScreenObservation(applicationContext, packageName, visibleText)
+                                }
+                            } finally {
+                                ocrBusy.set(false)
+                            }
+                        }, onFailure = { detail ->
+                            GeminiRobotActivityLog.record("IN", "ROBOT LOCAL EYES", detail)
+                            ocrBusy.set(false)
+                        })
+                    } catch (error: Exception) {
                         ocrBusy.set(false)
+                        GeminiRobotActivityLog.record("IN", "ROBOT LOCAL EYES", "OCR dispatch failed: " + error.javaClass.simpleName)
+                    } finally {
+                        frame.jpeg.fill(0)
                     }
-                }, onFailure = { detail ->
-                    GeminiRobotActivityLog.record("IN", "ROBOT LOCAL EYES", detail)
-                    ocrBusy.set(false)
-                })
-                frame.jpeg.fill(0)
+                } else {
+                    frame.jpeg.fill(0)
+                }
             }
             val hands = if (Mt5RobotAccessibilityService.isConnected()) "connected" else "not connected"
             val recording = BodyScreenRecordingBuffer.status()
