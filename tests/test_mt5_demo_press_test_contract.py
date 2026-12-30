@@ -31,6 +31,7 @@ def test_vision_requires_demo_and_disables_watch_conditions():
     assert 'accountMode == "DEMO"' in source
     assert 'val watchConditions = emptyList<RobotWatchCondition>()' in source
     assert "MANUAL DEMO PRESS-TEST MODE IS ACTIVE" in source
+    assert 'val decision = "WAIT"' in source
 
 
 def test_failed_test_step_saves_screenshot_and_journals_path():
