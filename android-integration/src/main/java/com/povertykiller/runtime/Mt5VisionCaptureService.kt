@@ -55,19 +55,21 @@ class Mt5VisionCaptureService : Service() {
             try {
                 val image = reader?.acquireLatestImage()
                 if (image == null) {
+                    RuntimeRecoveryManager.recordFailure("CAPTURE")
                     PovertyKillerRuntime.host?.onVisionUnavailable(
                         "Android screen capture is active, but ImageReader has no fresh frame. AI must WAIT."
                     )
-                    scheduleNextCapture(RETRY_CAPTURE_DELAY_MS)
+                    scheduleNextCapture(RuntimeRecoveryManager.nextRetryDelayMs("CAPTURE"))
                 } else {
                     consumeImage(image)
                 }
             } catch (error: Exception) {
+                RuntimeRecoveryManager.recordFailure("CAPTURE")
                 GeminiRobotActivityLog.record("IN", "CAPTURE ERROR", error.javaClass.simpleName + ": " + (error.message ?: "no details").take(180))
                 PovertyKillerRuntime.host?.onVisionUnavailable(
                     "Could not acquire the latest display frame (" + error.javaClass.simpleName + "). AI must WAIT."
                 )
-                scheduleNextCapture(RETRY_CAPTURE_DELAY_MS)
+                scheduleNextCapture(RuntimeRecoveryManager.nextRetryDelayMs("CAPTURE"))
             }
         }
     }
@@ -177,6 +179,7 @@ class Mt5VisionCaptureService : Service() {
             }
             // No file is created. The host sends the in-memory frame to Gemini
             // and clears its byte buffer after synchronous analysis.
+            RuntimeRecoveryManager.recordSuccess("CAPTURE")
             val host = PovertyKillerRuntime.host
             if (host == null) {
                 bytes.fill(0)
@@ -305,7 +308,6 @@ class Mt5VisionCaptureService : Service() {
         const val EXTRA_RESULT_DATA = "projection_result_data"
         private const val CHANNEL_ID = "pk_ai_vision"
         private const val NOTIFICATION_ID = 4101
-        private const val RETRY_CAPTURE_DELAY_MS = 3_000L
         private const val MONITOR_PAUSE_RECHECK_MS = 1_000L
         private const val MAX_CAPTURE_WIDTH = 1280
         private const val MAX_CAPTURE_HEIGHT = 720
