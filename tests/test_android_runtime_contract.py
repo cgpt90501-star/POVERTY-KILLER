@@ -493,7 +493,13 @@ def test_owner_authorized_order_tasks_require_visual_ticket_and_execution_verifi
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     assert '"kind":"EXECUTE_ORDER"' in chat
     assert 'action in setOf("BUY", "SELL", "CLOSE", "MODIFY")' in chat
+    assert 'functionDeclarations' in chat
+    assert 'optJSONObject("functionCall")' in chat
+    for tool_name in ('execute_order', 'set_watch', 'set_next_wake', 'capture_again', 'update_mindset', 'ask_user', 'wait', 'tap', 'swipe', 'type_text'):
+        assert f'"name", "{tool_name}"' in chat
     assert 'It does not bypass ticket' in brain
+    assert 'For MONITORING tasks whose instruction is a JSON watch object' in brain
+    assert 'For MT5_CONTROL tasks whose instruction is JSON' in brain
     assert 'independent visual' in brain
     assert 'val orderEvidenceMatches = expectedOrder?.let' in brain
     assert 'verifiedAction == expectedAction' in brain
