@@ -1,0 +1,63 @@
+package com.povertykiller.runtime
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
+import java.util.Locale
+import java.util.UUID
+
+/** Independent local command entry point. It does not require a remote AI service. */
+object BodyCommandController {
+    private const val MT5_PACKAGE = "net.metaquotes.metatrader5"
+
+    fun handle(context: Context, spokenOrTyped: String): String {
+        val app = context.applicationContext
+        val command = spokenOrTyped.trim()
+        if (command.isBlank()) return "I did not receive a command."
+        BodyMemoryStore.add(app, "COMMAND", command, "OWNER", "RECEIVED")
+        val normalized = command.lowercase(Locale.ROOT)
+
+        if (normalized.matches(Regex(".*\\b(open|launch|start)\\b.*\\b(meta ?trader ?5|mt5)\\b.*"))) {
+            val launch = try { app.packageManager.getLaunchIntentForPackage(MT5_PACKAGE) } catch (_: Exception) { null }
+                ?: return "MetaTrader 5 is not installed or Android did not provide its launch screen."
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return try {
+                app.startActivity(launch)
+                val id = BodyMemoryStore.add(app, "TASK", "Open MetaTrader 5", "LOCAL_BODY", "ACTION_DISPATCHED")
+                Handler(Looper.getMainLooper()).postDelayed({
+                    val foreground = Mt5RobotAccessibilityService.activePackage() == MT5_PACKAGE
+                    BodyMemoryStore.add(app, "TASK_RESULT", "Open MetaTrader 5: ${if (foreground) "verified in foreground" else "not yet verified by Accessibility screen observation"}", "LOCAL_BODY", if (foreground) "VERIFIED" else "AWAITING_OBSERVATION")
+                }, 1200L)
+                "Opening MetaTrader 5. I will verify it when Android reports its screen."
+            } catch (error: Exception) {
+                "Android could not open MetaTrader 5: ${error.javaClass.simpleName}."
+            }
+        }
+
+        if (normalized.startsWith("remember ") || normalized.startsWith("save instruction ")) {
+            val instruction = command.substringAfter(' ').trim()
+            if (instruction.isBlank()) return "Tell me the instruction you want saved."
+            return try {
+                BodyMemoryStore.add(app, "OWNER_INSTRUCTION", instruction, "OWNER", "OWNER_APPROVED")
+                "Saved your instruction in the body's memory."
+            } catch (_: Exception) { "I could not save that instruction to body memory." }
+        }
+
+        if (normalized.contains("what do you remember") || normalized.contains("read memory")) {
+            val items = BodyMemoryStore.recent(app, 8)
+            return if (items.isEmpty()) "The body's memory is empty." else "Recent body memory: " + items.joinToString("; ")
+        }
+
+        if (normalized.contains("body status") || normalized.contains("system status")) {
+            val capture = PovertyKillerRuntimeStatus.snapshot().captureActive
+            val voice = VoiceConversationService.isRunning()
+            val accessibility = Mt5RobotAccessibilityService.isConnected()
+            return "Body status. Screen capture: ${if (capture) "active" else "not active"}. Voice: ${if (voice) "active" else "not active"}. Android hands: ${if (accessibility) "connected" else "not connected"}."
+        }
+
+        BodyMemoryStore.add(app, "OWNER_MESSAGE", command, "VOICE", "STORED")
+        return "I heard you and saved the message. I can open MetaTrader 5, save an owner instruction, and report body status. This command has not triggered a screen action."
+    }
+}
