@@ -437,7 +437,7 @@ class OverlayControlService : Service() {
                 .put("sl", JSONObject.NULL)
                 .put("tp", JSONObject.NULL)
                 .put("ticket", "")
-                .put("instruction", "OWNER DEMO PRESS TEST ONLY: perform exactly one $action test on the visible EURUSD DEMO account at 0.01 lot. Do not analyse the market, choose a strategy, add monitoring, or perform any other trade. Confirm DEMO account identity from the screenshot before any order submission. Use one visible action per screenshot and require a later screenshot proving the exact result. For CLOSE, close only the matching EURUSD 0.01 lot test position.")
+                .put("instruction", "OWNER DEMO PRESS TEST ONLY: perform exactly one $action test on the visible EURUSD DEMO account at 0.01 lot. Do not analyse the market, choose a strategy, add monitoring, or perform any other trade. Confirm DEMO account identity from the screenshot before any order submission. Use one visible action per screenshot and require a later screenshot proving the exact result. For CLOSE, close only the single unique EURUSD 0.01 lot position opened in the immediately preceding test step. If zero or multiple matching positions are visible, do not press anything; mark NEEDS_USER and explain the ambiguity.")
                 .toString()
             try {
                 val task = GeminiGuidanceMemory(applicationContext).saveGuidanceTask(instruction, "EXECUTE_ORDER")
