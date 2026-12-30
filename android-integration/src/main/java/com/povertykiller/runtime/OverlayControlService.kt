@@ -701,11 +701,13 @@ class OverlayControlService : Service() {
         @JvmStatic fun hidePanelsForCapture(): Boolean {
             val service = activeInstance ?: return false
             val visible = service.monitorPopup?.isShowing == true ||
-                service.guidancePopup?.isShowing == true || service.popup?.isShowing == true
+                service.guidancePopup?.isShowing == true || service.ownerPopup?.isShowing == true ||
+                service.popup?.isShowing == true
             if (!visible) return false
             service.handler.post {
                 try { service.monitorPopup?.dismiss() } catch (_: Exception) { }
                 try { service.guidancePopup?.dismiss() } catch (_: Exception) { }
+                try { service.ownerPopup?.dismiss() } catch (_: Exception) { }
                 try { service.popup?.dismiss() } catch (_: Exception) { }
             }
             return true
