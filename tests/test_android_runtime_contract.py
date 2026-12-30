@@ -21,8 +21,9 @@ def test_application_installs_system_b_without_activating_gemini_worker():
 def test_robot_can_start_and_accepts_any_user_selected_mt5_chart():
     status = source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
-    assert "androidBridgeReady && visionProcessorConfigured" in status
-    assert "captureActive && robotRunnerConfigured" in status
+    assert "androidBridgeReady && captureActive" in status
+    assert "Mt5RobotAccessibilityService.isConnected()" in status
+    assert "visionProcessorConfigured &&" not in status
     assert "identityMatches = verified" in status
     assert "normalizedInstrument == \"EURUSD\"" not in status
     assert "SUPPORTED_MT5_TIMEFRAMES" not in status
@@ -569,3 +570,17 @@ def test_one_time_guidance_task_requires_explicit_completed_status_before_cleari
     assert 'guidanceTaskStatus == "COMPLETED"' in completion_gate
     assert 'guidanceTaskEvidence.isNotBlank()' in completion_gate
     assert 'robotAction == "WAIT"' in completion_gate
+
+
+
+def test_dashboard_connects_and_starts_system_b_without_gemini_credentials():
+    activity = source("app/src/main/java/com/povertykiller/app/MainActivity.kt")
+    status = source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
+    connect = activity.split("fun connectEverything(): String", 1)[1].split("fun startAutomatic(): String", 1)[0]
+    start = activity.split("fun startAutomatic(): String", 1)[1].split("fun stopAutomatic(): String", 1)[0]
+    assert "geminiKeyStore.hasKey()" not in connect
+    assert "visionProcessorConfigured" not in connect
+    assert "Mt5RobotAccessibilityService.isConnected()" in connect
+    assert "state.canStartAutomatic" in start
+    assert "no trading orders are enabled in this body-only phase" in start
+    assert "robotRunnerConfigured" not in status.split("val canStartAutomatic", 1)[1].split("fun blockers", 1)[0]
