@@ -30,7 +30,7 @@ def test_robot_body_runs_local_ocr_without_gemini_gate():
     service = read("RobotBackgroundService.kt")
     assert "BodyScreenTextRecognizer" in service
     assert "BodyScreenRecordingBuffer.latest()" in service
-    assert "Robot body started independently" in service
+    assert "System B body is running independently" in service
     assert "snapshot().canStartAutomatic" not in service
 
 
