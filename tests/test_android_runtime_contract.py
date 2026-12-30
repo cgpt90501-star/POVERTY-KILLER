@@ -376,3 +376,20 @@ def test_instruction_room_saves_only_gemini_proposal_after_explicit_approval():
     assert "guidanceApprove?.isEnabled = lastGuidanceMessage.isNotBlank()" in overlay
     assert "private fun extractMindsetProposal(reply: String): String" in overlay
     assert 'val instruction = lastGuidanceMessage.trim()' in overlay
+
+def test_local_robot_observer_watches_gemini_conditions_without_making_trade_decisions():
+    observer = source("android-integration/src/main/java/com/povertykiller/runtime/RobotLocalObservationEngine.kt")
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    accessibility = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
+    capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
+    assert "PRICE_ABOVE" in observer and "PRICE_BELOW" in observer
+    assert "prices.size == 1" in observer
+    assert "triggered" in observer
+    assert "watch_conditions" in brain
+    assert "RobotLocalObservationEngine.replaceWatchConditions(appContext, result.watchConditions)" in runner
+    assert "RobotLocalObservationEngine.shouldSample()" in accessibility
+    assert "RobotLocalObservationEngine.observe(applicationContext" in accessibility
+    assert "requestImmediateCapture()" in accessibility
+    assert "immediateCaptureRequested" in capture
+    assert "fun requestImmediateCapture()" in capture
