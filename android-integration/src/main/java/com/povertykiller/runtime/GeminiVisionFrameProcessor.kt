@@ -48,6 +48,10 @@ class GeminiVisionFrameProcessor(
         frameNumber += 1
         GeminiRobotActivityLog.record("OUT", "FRAME → GEMINI", "Sending fresh MT5 screen frame #$frameNumber (${jpeg.size} bytes, captured ${capturedAtEpochMs}). Image stays in memory; no screenshot is saved by the monitor.")
         val prior = sessionHistory.joinToString("\n") { "- $it" }.ifBlank { "No previous observations in this session." }
+        val activeGuidanceTask = guidanceMemory?.readPendingGuidanceTask()
+        val guidanceTaskContext = activeGuidanceTask?.let {
+            "Task ID: ${it.id}\nUser-authorized task: ${it.instruction}\nCreated at: ${it.createdAtEpochMs}"
+        } ?: "No active conversational Robot task."
         val foregroundPackage = Mt5RobotAccessibilityService.activePackage()
         val pendingExecution = executionLedger?.latest()?.takeIf {
             it.optString("stage") in setOf("DISPATCHING", "AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN")
@@ -133,6 +137,22 @@ class GeminiVisionFrameProcessor(
             SESSION MEMORY:
             $prior
 
+            ACTIVE USER-AUTHORIZED GEMINI CHAT TASK:
+            $guidanceTaskContext
+            If a task is active, treat it as a real user instruction for MT5 screen navigation or
+            monitoring. Use the current screenshot to plan the next single action. For example,
+            a timeframe request may require opening the timeframe menu, selecting the requested
+            timeframe, then verifying the chart label on a later screenshot. Do not guess coordinates;
+            identify controls from the current screenshot. Keep the task active across screenshots
+            until the requested visible state is confirmed. For ongoing candle/market watching,
+            keep analysing fresh frames and choose an appropriate next_capture_delay_ms. If the task
+            is impossible or ambiguous, set guidance_task_status=NEEDS_USER and explain the missing
+            detail without taking a risky action. When the requested visible state is confirmed,
+            set guidance_task_status=COMPLETED for this exact task ID. Never claim completion merely
+            because a gesture was dispatched. A user cancellation removes the task before this prompt.
+            Do not let a chat task directly submit/close/modify trades, change account mode or lot size,
+            or bypass the existing trade-evidence and execution-verification rules.
+
             PENDING ROBOT EXECUTION:
             $pendingExecution
             If a command is pending, inspect the current screenshot specifically for its
@@ -187,7 +207,9 @@ class GeminiVisionFrameProcessor(
             command_id (unique stable ID for this deliberate Robot command, or empty for WAIT),
             verified_command_id (ID of a previous command being assessed, or empty),
             execution_verification (VERIFIED,FAILED,UNCERTAIN,NOT_APPLICABLE),
-            execution_verification_detail (short evidence-based explanation).
+            execution_verification_detail (short evidence-based explanation),
+            guidance_task_id (exact active task ID or empty),
+            guidance_task_status (ACTIVE,COMPLETED,NEEDS_USER,NOT_APPLICABLE).
             No markdown fences and no extra fields.
         """.trimIndent()
         val parsed = try {
@@ -242,6 +264,8 @@ class GeminiVisionFrameProcessor(
         val verifiedCommandId = parsed.optString("verified_command_id", "").trim().take(80)
         val executionVerification = parsed.optString("execution_verification", "NOT_APPLICABLE").uppercase()
         val executionVerificationDetail = parsed.optString("execution_verification_detail", "").take(200)
+        val guidanceTaskId = parsed.optString("guidance_task_id", "").trim().take(100)
+        val guidanceTaskStatus = parsed.optString("guidance_task_status", "NOT_APPLICABLE").uppercase()
         val identityOk = visible
         val decisionOk = decision in setOf("BUY", "SELL", "WAIT")
         val confidenceOk = confidence.isFinite() && confidence in 0.0..1.0
@@ -253,8 +277,9 @@ class GeminiVisionFrameProcessor(
         val orderStateOk = orderState in setOf("OPEN", "PENDING", "CLOSED", "REJECTED", "NONE", "UNKNOWN")
         val verificationOk = executionVerification in setOf("VERIFIED", "FAILED", "UNCERTAIN", "NOT_APPLICABLE") &&
             (verifiedCommandId.isBlank() || verifiedCommandId.matches(Regex("[A-Za-z0-9._:-]{16,80}")))
+        val guidanceTaskStatusOk = guidanceTaskStatus in setOf("ACTIVE", "COMPLETED", "NEEDS_USER", "NOT_APPLICABLE")
         val accepted = mt5ScreenVisible && decisionOk && confidenceOk && nextOk &&
-            actionOk && orderStateOk && verificationOk
+            actionOk && orderStateOk && verificationOk && guidanceTaskStatusOk
         GeminiRobotActivityLog.record("IN", "GEMINI DECISION", "screen=$mt5ScreenVisible (Gemini visual label=$modelMt5ScreenVisible, Android package=$foregroundPackage) · symbol=${symbol.ifBlank { "—" }} · timeframe=${timeframe.ifBlank { "—" }} · decision=$decision · confidence=${if (confidence.isFinite()) "${(confidence * 100).toInt()}%" else "unknown"} · account=$accountMode · action=$robotAction · accepted=$accepted · ${rationale.take(130)}")
         val message = if (accepted) {
             buildString {
@@ -275,6 +300,18 @@ class GeminiVisionFrameProcessor(
             }
         } else {
             "Gemini could not verify a clear MT5 screen or valid reasoning response. AI must WAIT."
+        }
+        if (accepted && guidanceTaskStatus == "COMPLETED" && activeGuidanceTask != null &&
+            guidanceTaskId == activeGuidanceTask.id
+        ) {
+            if (guidanceMemory?.clearGuidanceTask(activeGuidanceTask.id) == true) {
+                GeminiRobotActivityLog.record("IN", "CHAT TASK COMPLETED", "Gemini visually confirmed completion of " + activeGuidanceTask.id + ".")
+            }
+        }
+        if (accepted && guidanceTaskStatus == "NEEDS_USER" && activeGuidanceTask != null &&
+            guidanceTaskId == activeGuidanceTask.id
+        ) {
+            GeminiRobotActivityLog.record("IN", "CHAT TASK NEEDS USER", "Gemini needs clarification for " + activeGuidanceTask.id + ".")
         }
         if (accepted) {
             val marketSnapshot = "MT5=${if (mt5ScreenVisible) "foreground" else "unverified"}; symbol=${symbol.ifBlank { "unknown" }}; timeframe=${timeframe.ifBlank { "unknown" }}; decision=$decision; confidence=${if (confidence.isFinite()) (confidence * 100).toInt() else 0}%; setup=$context; rationale=$rationale; plan=$plan; account=$accountMode"
