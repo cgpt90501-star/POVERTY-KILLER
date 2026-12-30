@@ -11,11 +11,13 @@ import android.content.Context
 class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResultConsumer {
     @Volatile private var latest: VisionFrameResult? = null
     @Volatile private var lastConsumedFrameAt = 0L
+    private val appContext = context.applicationContext
     private val router = RobotInstructionRouter(context.applicationContext)
     private val ledger = RobotExecutionLedger(context.applicationContext)
 
     override fun onVisionResult(result: VisionFrameResult) {
         latest = result
+        RobotLocalObservationEngine.replaceWatchConditions(appContext, result.watchConditions)
         val pending = ledger.latest()
         val freshEvidenceForPending = pending != null &&
             pending.optString("stage") in setOf("DISPATCHING", "AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN") &&
