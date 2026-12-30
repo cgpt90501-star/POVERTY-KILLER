@@ -390,7 +390,33 @@ class OverlayControlService : Service() {
             setTextColor(0xFFB9C4CF.toInt())
             setPadding(0, dp(5), 0, dp(10))
         }
-        fun queueTest(action: String) {
+        fun queueTest(action: String, expectedPhase: String, nextPhase: String) {
+            val testPrefs = getSharedPreferences("pk_demo_press_test", MODE_PRIVATE)
+            val currentPhase = testPrefs.getString("phase", "READY_BUY").orEmpty()
+            if (currentPhase != expectedPhase) {
+                android.widget.Toast.makeText(this, "This test step is not ready yet.", android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
+            if (expectedPhase != "READY_BUY") {
+                val pending = GeminiGuidanceMemory(applicationContext).readPendingGuidanceTask()
+                val latest = RobotExecutionLedger(applicationContext).latest()
+                if (pending != null || latest?.optString("stage") != "VERIFIED") {
+                    val stage = latest?.optString("stage").orEmpty().ifBlank { "WAITING" }
+                    val screenshot = latest?.optString("screenshotPath").orEmpty()
+                    GeminiRobotActivityLog.record(
+                        if (stage == "FAILED") "FAILED" else "BLOCKED",
+                        "DEMO TEST STEP GATE",
+                        "Next $action blocked; previous step stage=$stage" +
+                            if (screenshot.isNotBlank()) " · failure screenshot=$screenshot" else ""
+                    )
+                    android.widget.Toast.makeText(
+                        this,
+                        if (stage == "FAILED") "Previous test step FAILED. Check journal screenshot." else "Wait for the previous screenshot verification.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    return
+                }
+            }
             val runtime = PovertyKillerRuntimeStatus.snapshot()
             if (!runtime.captureActive || !RobotBackgroundService.isRunning() ||
                 !Mt5RobotAccessibilityService.isConnected()
@@ -413,6 +439,7 @@ class OverlayControlService : Service() {
                 .toString()
             try {
                 val task = GeminiGuidanceMemory(applicationContext).saveGuidanceTask(instruction, "EXECUTE_ORDER")
+                testPrefs.edit().putString("phase", nextPhase).apply()
                 GeminiRobotActivityLog.record(
                     "OUT", "DEMO PRESS TEST QUEUED",
                     "TEST $action 0.01 · task=${task.id} · waiting for screenshot-guided visible MT5 control."
@@ -432,16 +459,16 @@ class OverlayControlService : Service() {
         root.addView(heading)
         root.addView(hint)
         root.addView(menuButton("1 · TEST BUY 0.01", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
-            queueTest("BUY")
+            queueTest("BUY", "READY_BUY", "WAIT_BUY_VERIFIED")
         }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
         root.addView(menuButton("2 · TEST CLOSE BUY", 0xFF35221B.toInt(), 0xFFFFD1A5.toInt()) {
-            queueTest("CLOSE")
+            queueTest("CLOSE", "WAIT_BUY_VERIFIED", "WAIT_CLOSE_BUY_VERIFIED")
         }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
         root.addView(menuButton("3 · TEST SELL 0.01", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
-            queueTest("SELL")
+            queueTest("SELL", "WAIT_CLOSE_BUY_VERIFIED", "WAIT_SELL_VERIFIED")
         }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
         root.addView(menuButton("4 · TEST CLOSE SELL", 0xFF35221B.toInt(), 0xFFFFD1A5.toInt()) {
-            queueTest("CLOSE")
+            queueTest("CLOSE", "WAIT_SELL_VERIFIED", "WAIT_CLOSE_SELL_VERIFIED")
         }, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
         root.addView(menuButton("CLOSE TEST PANEL", 0xFF29231A.toInt(), 0xFFFFE7B5.toInt()) {
             demoTestPopup?.dismiss()
