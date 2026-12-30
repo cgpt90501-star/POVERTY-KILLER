@@ -32,22 +32,31 @@ object RobotLocalObservationEngine {
     }
 
     fun replaceWatchConditions(context: Context, conditions: List<RobotWatchCondition>) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val previous = try { JSONArray(prefs.getString(KEY_CONDITIONS, "[]")) } catch (_: Exception) { JSONArray() }
+        val previousById = (0 until previous.length()).mapNotNull { previous.optJSONObject(it) }
+            .associateBy { it.optString("id") }
         val array = JSONArray()
         conditions.take(MAX_CONDITIONS).forEach { condition ->
             if (condition.id.matches(Regex("[A-Za-z0-9._:-]{1,64}")) &&
                 condition.type in setOf("PRICE_ABOVE", "PRICE_BELOW") &&
                 condition.value.isFinite() && condition.value in 0.5..2.0
             ) {
+                val old = previousById[condition.id]
+                val unchanged = old != null &&
+                    old.optString("type") == condition.type &&
+                    old.optDouble("value", Double.NaN) == condition.value
                 array.put(JSONObject()
                     .put("id", condition.id)
                     .put("type", condition.type)
                     .put("value", condition.value)
                     .put("reason", condition.reason.take(120))
-                    .put("triggered", false))
+                    .put("triggered", unchanged && old?.optBoolean("triggered", false) == true)
+                    .put("triggeredAtEpochMs", if (unchanged) old?.optLong("triggeredAtEpochMs", 0L) ?: 0L else 0L)
+                    .put("observedPrice", if (unchanged) old?.optDouble("observedPrice", Double.NaN) ?: Double.NaN else Double.NaN))
             }
         }
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_CONDITIONS, array.toString()).commit()
+        prefs.edit().putString(KEY_CONDITIONS, array.toString()).commit()
     }
 
     /** Returns true once when a currently armed EUR/USD price condition is met. */
