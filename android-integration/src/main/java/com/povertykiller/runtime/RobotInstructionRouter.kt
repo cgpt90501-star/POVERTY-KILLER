@@ -22,7 +22,8 @@ data class RobotInstruction(
     val endY: Float = 0f,
     val durationMs: Long = 350L,
     val text: String = "",
-    val reason: String = ""
+    val reason: String = "",
+    val ownerAuthorizedLocal: Boolean = false
 )
 
 enum class RobotInstructionStatus {
@@ -78,7 +79,7 @@ class RobotInstructionRouter(
             return reject(instruction, "Instruction is stale, expired or has an invalid lifetime.")
         }
 
-        val ownerLocalAction = instruction.reason == "Owner voice command"
+        val ownerLocalAction = instruction.ownerAuthorizedLocal
         if (instruction.targetPackage.isBlank() ||
             (!ownerLocalAction && instruction.targetPackage != MT5_PACKAGE)
         ) {
@@ -157,7 +158,7 @@ class RobotInstructionRouter(
         }
         return if (accepted) {
             RuntimeRecoveryManager.recordSuccess("ACCESSIBILITY")
-            RuntimeRecoveryManager.recordSuccess("MT5_FOREGROUND")
+            RuntimeRecoveryManager.recordSuccess("FOREGROUND_APP")
             ledger.record(
                 instruction.id, "AWAITING_FRESH_EVIDENCE",
                 "Android accepted ${instruction.action.name}; reason=${instruction.reason.take(160)}. MT5 result is not yet verified."
