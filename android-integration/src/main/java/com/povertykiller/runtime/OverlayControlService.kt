@@ -135,10 +135,10 @@ class OverlayControlService : Service() {
         val metrics = resources.displayMetrics
         val savedX = prefs.getInt("overlay_x", -1)
         val savedY = prefs.getInt("overlay_y", dp(170))
-        val initialX = if (savedX >= 0) savedX else (metrics.widthPixels - dp(70)).coerceAtLeast(dp(8))
+        val initialX = if (savedX >= 0) savedX else (metrics.widthPixels - dp(94)).coerceAtLeast(dp(8))
         val chip = TextView(this).apply {
-            text = "PK"
-            textSize = 14f
+            text = "PK  ●"
+            textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFE7B5.toInt())
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
@@ -148,17 +148,17 @@ class OverlayControlService : Service() {
                 setStroke(dp(2), GOLD)
             }
             elevation = dp(10).toFloat()
-            contentDescription = "Poverty Killer floating controls"
+            contentDescription = "Poverty Killer floating oval · tap for controls · drag to move"
         }
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
         val params = WindowManager.LayoutParams(
-            dp(58), dp(58), type,
+            dp(86), dp(48), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = initialX.coerceIn(0, (metrics.widthPixels - dp(58)).coerceAtLeast(0))
+            x = initialX.coerceIn(0, (metrics.widthPixels - dp(86)).coerceAtLeast(0))
             y = savedY.coerceIn(dp(24), (metrics.heightPixels - dp(70)).coerceAtLeast(dp(24)))
         }
         chip.setOnTouchListener(BubbleTouch())
