@@ -421,7 +421,7 @@ class GeminiVisionFrameProcessor(
             val slMatches = !expectedSlPresent || verifiedSl.isFinite() && kotlin.math.abs(verifiedSl - expectedSl) < 0.000001
             val tpMatches = !expectedTpPresent || verifiedTp.isFinite() && kotlin.math.abs(verifiedTp - expectedTp) < 0.000001
             val stateMatches = when (expectedAction) {
-                "BUY", "SELL" -> orderState in setOf("OPEN", "PENDING")
+                "BUY", "SELL" -> orderState == "OPEN"
                 "CLOSE" -> orderState == "CLOSED"
                 "MODIFY" -> orderState == "OPEN"
                 else -> false
