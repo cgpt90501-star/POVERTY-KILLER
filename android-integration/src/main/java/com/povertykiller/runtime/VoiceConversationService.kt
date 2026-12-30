@@ -23,7 +23,7 @@ import java.util.concurrent.Executors
 
 /**
  * Background, user-started voice conversation. It never opens an Activity over MT5.
- * Spoken messages use the same Gemini Guidance Chat task bridge as typed messages.
+ * Spoken commands are handled by the local System B body controller.
  */
 class VoiceConversationService : Service(), TextToSpeech.OnInitListener {
     private val handler = Handler(Looper.getMainLooper())
@@ -33,8 +33,7 @@ class VoiceConversationService : Service(), TextToSpeech.OnInitListener {
     private var listening = false
     private var speaking = false
     private var stopped = false
-    private val guidanceExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "PK-Gemini-Voice").apply { isDaemon = true } }
-    private val guidanceClient by lazy { GeminiGuidanceChatClient(GeminiApiKeyStore(applicationContext), GeminiGuidanceMemory(applicationContext)) }
+    private val commandExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "PK-Body-Voice").apply { isDaemon = true } }
 
     override fun onCreate() {
         super.onCreate()
@@ -125,15 +124,15 @@ class VoiceConversationService : Service(), TextToSpeech.OnInitListener {
                         listening = false
                         val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                         if (spoken.isBlank()) { handler.postDelayed({ beginListening() }, 500); return }
-                        updateNotification("Sending your message to Gemini…")
-                        guidanceExecutor.execute {
-                            val reply = try { guidanceClient.send(spoken) }
+                        updateNotification("Body is handling your command…")
+                        commandExecutor.execute {
+                            val reply = try { BodyCommandController.handle(applicationContext, spoken) }
                             catch (error: Exception) {
-                                "I couldn't reach Gemini: " + (error.message ?: error.javaClass.simpleName).take(160)
+                                "The body could not complete that command: " + (error.message ?: error.javaClass.simpleName).take(160)
                             }
                             handler.post {
                                 if (!stopped) {
-                                    updateNotification("Gemini replied to: " + spoken.take(55))
+                                    updateNotification("Body handled: " + spoken.take(55))
                                     if (ttsReady) {
                                         speaker?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
                                     } else handler.postDelayed({ beginListening() }, 500)
@@ -189,7 +188,7 @@ class VoiceConversationService : Service(), TextToSpeech.OnInitListener {
         recognizer = null
         try { speaker?.stop(); speaker?.shutdown() } catch (_: Exception) {}
         speaker = null
-        guidanceExecutor.shutdownNow()
+        commandExecutor.shutdownNow()
         super.onDestroy()
     }
 
