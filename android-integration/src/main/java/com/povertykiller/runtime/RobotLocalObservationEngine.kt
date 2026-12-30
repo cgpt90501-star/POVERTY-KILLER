@@ -56,6 +56,9 @@ object RobotLocalObservationEngine {
                 if (unchanged && old != null && old.has("observedPrice")) {
                     next.put("observedPrice", old.optDouble("observedPrice"))
                 }
+                if (unchanged && old != null && old.has("lastBucket")) {
+                    next.put("lastBucket", old.optLong("lastBucket"))
+                }
                 array.put(next)
             }
         }
@@ -110,17 +113,16 @@ object RobotLocalObservationEngine {
                 "SPREAD_ABOVE", "SPREAD_BELOW" -> spread
                 else -> null
             }
-            val timeframeSeconds = Regex("\\b(M|H|D|W)([0-9]{1,2})\\b", RegexOption.IGNORE_CASE).find(timeframe)
-                ?.let { match ->
-                    val n = match.groupValues[2].toLongOrNull() ?: 0L
-                    when (match.groupValues[1].uppercase()) { "M" -> n * 60L; "H" -> n * 3600L; "D" -> n * 86400L; "W" -> n * 604800L; else -> 0L }
-                } ?: 0L
             val met = when (type) {
                 "PRICE_ABOVE", "PNL_ABOVE", "SPREAD_ABOVE" -> observed != null && observed >= target
                 "PRICE_BELOW", "PNL_BELOW", "SPREAD_BELOW" -> observed != null && observed <= target
                 "TIME_AT" -> now.toDouble() >= target
-                "CANDLE_CLOSE" -> target >= 1.0 && (now / (target.toLong() * 1000L)) >
-                    ((now - 1_000L) / (target.toLong() * 1000L))
+                "CANDLE_CLOSE" -> if (target >= 1.0) {
+                    val bucket = now / (target.toLong() * 1000L)
+                    val previousBucket = item.optLong("lastBucket", bucket)
+                    item.put("lastBucket", bucket)
+                    previousBucket < bucket
+                } else false
                 else -> false
             }
             if (met && target.isFinite()) {
@@ -133,7 +135,7 @@ object RobotLocalObservationEngine {
                 )
             }
         }
-        if (triggered) prefs.edit().putString(KEY_CONDITIONS, conditions.toString()).commit()
+        if (triggered || conditions.length() > 0) prefs.edit().putString(KEY_CONDITIONS, conditions.toString()).commit()
         return triggered
     }
 
