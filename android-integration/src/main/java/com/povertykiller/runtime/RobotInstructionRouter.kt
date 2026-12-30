@@ -8,7 +8,7 @@ import android.content.Context
  * the only app-identity gate is the active MetaTrader 5 window.
  */
 
-enum class RobotActionType { WAIT, TAP, SWIPE, TYPE_TEXT }
+enum class RobotActionType { WAIT, TAP, SWIPE, TYPE_TEXT, CLICK_TEXT }
 
 data class RobotInstruction(
     val id: String,
@@ -107,12 +107,12 @@ class RobotInstructionRouter(
             )
         }
 
-        if (instruction.action == RobotActionType.TYPE_TEXT) {
+        if (instruction.action == RobotActionType.TYPE_TEXT || instruction.action == RobotActionType.CLICK_TEXT) {
             if (instruction.text.isBlank() || instruction.text.length > 120 ||
                 instruction.text.any { it.isISOControl() }
             ) {
                 ledger.record(instruction.id, "REJECTED", "Text input was empty or invalid.", now)
-                return reject(instruction, "Robot text input is empty or invalid.")
+                return reject(instruction, "Robot text action is empty or invalid.")
             }
         } else {
             val values = listOf(instruction.x, instruction.y, instruction.endX, instruction.endY)
@@ -145,6 +145,7 @@ class RobotInstructionRouter(
                 instruction.durationMs.coerceIn(150L, 1200L), onGestureCompleted
             )
             RobotActionType.TYPE_TEXT -> Mt5RobotAccessibilityService.setFocusedText(instruction.text)
+            RobotActionType.CLICK_TEXT -> Mt5RobotAccessibilityService.clickText(instruction.text)
             RobotActionType.WAIT -> false
         }
         return if (accepted) {
