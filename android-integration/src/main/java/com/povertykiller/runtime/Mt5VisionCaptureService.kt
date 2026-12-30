@@ -44,6 +44,7 @@ class Mt5VisionCaptureService : Service() {
     private var width = 0
     private var height = 0
     private var density = 0
+    @Volatile private var immediateCaptureRequested = false
 
     private val sampleRunnable = object : Runnable {
         override fun run() {
@@ -52,6 +53,7 @@ class Mt5VisionCaptureService : Service() {
                 handler?.postDelayed(this, MONITOR_PAUSE_RECHECK_MS)
                 return
             }
+            immediateCaptureRequested = false
             try {
                 val image = reader?.acquireLatestImage()
                 if (image == null) {
@@ -290,11 +292,13 @@ class Mt5VisionCaptureService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun scheduleNextCapture(delayMs: Long) {
+    private fun scheduleNextCapture(delayMs: Long, immediate: Boolean = false) {
         val target = handler ?: return
         if (projection == null) return
+        if (immediate) immediateCaptureRequested = true
+        val effectiveDelay = if (immediateCaptureRequested) 1_000L else delayMs.coerceIn(1_000L, 120_000L)
         target.removeCallbacks(sampleRunnable)
-        target.postDelayed(sampleRunnable, delayMs.coerceIn(1_000L, 120_000L))
+        target.postDelayed(sampleRunnable, effectiveDelay)
     }
 
     companion object {
@@ -303,6 +307,11 @@ class Mt5VisionCaptureService : Service() {
         /** Called only after Gemini has selected its next observation delay. */
         fun requestNextCapture(delayMs: Long) {
             activeInstance?.scheduleNextCapture(delayMs)
+        }
+
+        /** Local Robot watch conditions can request an early fresh Gemini observation. */
+        fun requestImmediateCapture() {
+            activeInstance?.scheduleNextCapture(1_000L, immediate = true)
         }
         const val ACTION_STOP = "com.povertykiller.runtime.STOP_MT5_VISION"
         const val EXTRA_RESULT_CODE = "projection_result_code"
