@@ -539,8 +539,11 @@ class OverlayControlService : Service() {
         val state = PovertyKillerRuntimeStatus.snapshot()
         val command = RobotExecutionLedger(applicationContext).latest()
         val mindset = GeminiGuidanceMemory(applicationContext).readApprovedMindset()
+        val recovery = RuntimeRecoveryManager.snapshot().entries
+            .joinToString("  ") { "${it.key}:${it.value}" }.ifBlank { "CLEAR" }
         val header = "SESSION  ${if (state.captureActive) "ACTIVE" else "STOPPED"}   AI  ${if (state.analysisAccepted) "READY" else "WAIT"}   ROBOT  ${if (state.robotRunning) "RUNNING" else "STOPPED"}\n" +
-            "MINDSET v${mindset?.version ?: 0}   CONFIDENCE ${(state.aiConfidence * 100).toInt()}%   COMMAND ${command?.optString("stage") ?: "NONE"}\n"
+            "MINDSET v${mindset?.version ?: 0}   CONFIDENCE ${(state.aiConfidence * 100).toInt()}%   COMMAND ${command?.optString("stage") ?: "NONE"}\n" +
+            "RECOVERY  $recovery\n"
         val body = if (events.isEmpty()) "\nWaiting for the first screen observation.\n\nWhen a frame is captured, this panel will show the hand-off to Gemini, Gemini's analysis, Robot's instruction and the visible action result." else events.asReversed().joinToString("\n\n") { event ->
             val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(event.atEpochMs))
             "[$time] ${event.direction} · ${event.stage}\n${event.detail}"
