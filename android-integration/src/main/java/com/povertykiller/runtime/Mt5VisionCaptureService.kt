@@ -32,8 +32,8 @@ import java.io.ByteArrayOutputStream
  * then start this service with RESULT_OK and the returned result Intent.
  * A fresh consent token is required for each new projection session.
  *
- * This service never writes screenshots to disk. It captures a bootstrap frame,
- * then follows the next-observation delay selected by Gemini after each response.
+ * This service never writes screenshots to disk. It continuously observes fresh frames
+ * on a one-second cadence while the user-authorized projection session remains active.
  */
 class Mt5VisionCaptureService : Service() {
     private var projection: MediaProjection? = null
@@ -305,9 +305,9 @@ class Mt5VisionCaptureService : Service() {
     companion object {
         @Volatile private var activeInstance: Mt5VisionCaptureService? = null
 
-        /** Called only after Gemini has selected its next observation delay. */
+        /** Compatibility hook; observation cadence belongs to the body, not an AI response. */
         fun requestNextCapture(delayMs: Long) {
-            activeInstance?.scheduleNextCapture(delayMs)
+            activeInstance?.scheduleNextCapture(OBSERVATION_INTERVAL_MS)
         }
 
         /** Local Robot watch conditions can request an early fresh Gemini observation. */
@@ -322,7 +322,8 @@ class Mt5VisionCaptureService : Service() {
         private const val PANEL_HIDE_SETTLE_MS = 220L
         private const val MAX_CAPTURE_WIDTH = 1280
         private const val MAX_CAPTURE_HEIGHT = 720
-        private const val INITIAL_SAMPLE_DELAY_MS = 2_000L
+        private const val INITIAL_SAMPLE_DELAY_MS = 1_000L
+        private const val OBSERVATION_INTERVAL_MS = 1_000L
         private const val FRAME_TIMEOUT_MS = 12_000L
         private const val MAX_FRAME_BYTES = 5 * 1024 * 1024
         private const val JPEG_QUALITY = 78
