@@ -190,8 +190,9 @@ class GeminiVisionFrameProcessor(
         val actionText = parsed.optString("action_text", "").take(120)
         val actionReason = parsed.optString("action_reason", "").take(160)
         val orderState = parsed.optString("visible_order_state", "UNKNOWN").uppercase()
-        val commandId = parsed.optString("command_id", "").trim().take(80)
-            .ifBlank { "gemini-frame-$capturedAtEpochMs" }
+        val rawCommandId = parsed.optString("command_id", "").trim().take(80)
+        val commandId = rawCommandId.takeIf { it.matches(Regex("[A-Za-z0-9._:-]{16,80}")) }
+            ?: "gemini-frame-$capturedAtEpochMs"
         val verifiedCommandId = parsed.optString("verified_command_id", "").trim().take(80)
         val executionVerification = parsed.optString("execution_verification", "NOT_APPLICABLE").uppercase()
         val executionVerificationDetail = parsed.optString("execution_verification_detail", "").take(200)
