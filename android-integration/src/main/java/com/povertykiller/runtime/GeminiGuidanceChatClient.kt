@@ -83,12 +83,68 @@ class GeminiGuidanceChatClient(
         """.trimIndent()
         val bossState = guidanceMemory.readBossStateJson()
         val marketContext = guidanceMemory.readLatestMarketContext()
+        val functionDeclarations = JSONArray()
+            .put(JSONObject()
+                .put("name", "execute_order")
+                .put("description", "Issue a structured owner-authorized MT5 order command. Robot must visually validate the matching ticket and verify the result on a later screenshot.")
+                .put("parameters", JSONObject().put("type", "OBJECT")
+                    .put("properties", JSONObject()
+                        .put("action", JSONObject().put("type", "STRING").put("enum", JSONArray().put("BUY").put("SELL").put("CLOSE").put("MODIFY")))
+                        .put("symbol", JSONObject().put("type", "STRING"))
+                        .put("lot", JSONObject().put("type", "NUMBER"))
+                        .put("sl", JSONObject().put("type", "NUMBER"))
+                        .put("tp", JSONObject().put("type", "NUMBER"))
+                        .put("ticket", JSONObject().put("type", "STRING"))
+                        .put("instruction", JSONObject().put("type", "STRING")))
+                    .put("required", JSONArray().put("action").put("symbol").put("instruction"))))
+            .put(JSONObject()
+                .put("name", "set_watch")
+                .put("description", "Ask Robot to monitor a visible MT5 condition and wake Gemini when it is observed. This tool never places orders.")
+                .put("parameters", JSONObject().put("type", "OBJECT")
+                    .put("properties", JSONObject()
+                        .put("type", JSONObject().put("type", "STRING").put("enum", JSONArray().put("PRICE_ABOVE").put("PRICE_BELOW").put("CANDLE_CLOSE").put("TIME_AT").put("PNL_ABOVE").put("PNL_BELOW").put("SPREAD_ABOVE").put("SPREAD_BELOW").put("TEXT_CONTAINS")))
+                        .put("value", JSONObject().put("type", "NUMBER"))
+                        .put("match", JSONObject().put("type", "STRING"))
+                        .put("reason", JSONObject().put("type", "STRING")))
+                    .put("required", JSONArray().put("type").put("value").put("reason"))))
+            .put(JSONObject()
+                .put("name", "set_next_wake")
+                .put("description", "Set the next Gemini observation delay in milliseconds. Does not execute a trade.")
+                .put("parameters", JSONObject().put("type", "OBJECT")
+                    .put("properties", JSONObject()
+                        .put("delay_ms", JSONObject().put("type", "INTEGER"))
+                        .put("reason", JSONObject().put("type", "STRING")))
+                    .put("required", JSONArray().put("delay_ms").put("reason"))))
+            .put(JSONObject()
+                .put("name", "capture_again")
+                .put("description", "Request one fresh screenshot of the currently visible MT5 screen.")
+                .put("parameters", JSONObject().put("type", "OBJECT")
+                    .put("properties", JSONObject().put("reason", JSONObject().put("type", "STRING")))
+                    .put("required", JSONArray().put("reason"))))
+            .put(JSONObject()
+                .put("name", "update_mindset")
+                .put("description", "Propose a persistent operating rule. Never save it; the owner must approve it with the app's explicit approval control.")
+                .put("parameters", JSONObject().put("type", "OBJECT")
+                    .put("properties", JSONObject().put("instruction", JSONObject().put("type", "STRING")))
+                    .put("required", JSONArray().put("instruction"))))
+            .put(JSONObject()
+                .put("name", "ask_user")
+                .put("description", "Ask the owner for a missing detail needed to safely interpret an instruction.")
+                .put("parameters", JSONObject().put("type", "OBJECT")
+                    .put("properties", JSONObject().put("question", JSONObject().put("type", "STRING")))
+                    .put("required", JSONArray().put("question"))))
+            .put(JSONObject()
+                .put("name", "wait")
+                .put("description", "Choose WAIT and do not request a Robot action.")
+                .put("parameters", JSONObject().put("type", "OBJECT")
+                    .put("properties", JSONObject().put("reason", JSONObject().put("type", "STRING")))))
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system +
                 "\n\nBOSS STATE — COMPLETE PERSISTENT CONTEXT FOR THIS CALL:\n" + bossState +
                 "\n\nRECENT MT5 OBSERVATION (may be stale):\n" +
                 marketContext.ifBlank { "No recent MT5 observation is available." }))))
             .put("contents", contents)
+            .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", functionDeclarations)))
             .put("generationConfig", JSONObject().put("temperature", 0.65).put("maxOutputTokens", 420))
         val connection = URL("$API_ROOT/$MODEL:generateContent").openConnection() as HttpURLConnection
         val answer: String
@@ -110,8 +166,41 @@ class GeminiGuidanceChatClient(
             val parts = JSONObject(responseText).optJSONArray("candidates")?.optJSONObject(0)
                 ?.optJSONObject("content")?.optJSONArray("parts")
                 ?: throw IllegalStateException("Gemini returned no readable reply.")
-            answer = (0 until parts.length()).joinToString("") { parts.optJSONObject(it)?.optString("text", "").orEmpty() }.trim()
-            if (answer.isBlank()) throw IllegalStateException("Gemini returned an empty reply.")
+            val textAnswer = (0 until parts.length()).joinToString("") {
+                parts.optJSONObject(it)?.optString("text", "").orEmpty()
+            }.trim()
+            val functionCall = (0 until parts.length()).mapNotNull { index ->
+                parts.optJSONObject(index)?.optJSONObject("functionCall")
+            }.firstOrNull()
+            val functionTask = functionCall?.let { call ->
+                val name = call.optString("name").lowercase()
+                val args = call.optJSONObject("args") ?: JSONObject()
+                when (name) {
+                    "execute_order" -> JSONObject().put("kind", "EXECUTE_ORDER")
+                        .put("action", args.optString("action"))
+                        .put("symbol", args.optString("symbol"))
+                        .put("lot", if (args.has("lot")) args.opt("lot") else JSONObject.NULL)
+                        .put("sl", if (args.has("sl")) args.opt("sl") else JSONObject.NULL)
+                        .put("tp", if (args.has("tp")) args.opt("tp") else JSONObject.NULL)
+                        .put("ticket", args.optString("ticket", ""))
+                        .put("instruction", args.optString("instruction"))
+                    "set_watch" -> JSONObject().put("kind", "MONITORING")
+                        .put("instruction", JSONObject().put("type", args.optString("type"))
+                            .put("value", args.optDouble("value", Double.NaN))
+                            .put("match", args.optString("match"))
+                            .put("reason", args.optString("reason")).toString())
+                    "set_next_wake" -> JSONObject().put("kind", "SET_NEXT_WAKE")
+                        .put("delay_ms", args.optLong("delay_ms", 0L)).put("reason", args.optString("reason"))
+                    "capture_again" -> JSONObject().put("kind", "CAPTURE_AGAIN").put("reason", args.optString("reason"))
+                    "update_mindset" -> JSONObject().put("kind", "UPDATE_MINDSET").put("instruction", args.optString("instruction"))
+                    "ask_user" -> JSONObject().put("kind", "ASK_USER").put("question", args.optString("question"))
+                    "wait" -> JSONObject().put("kind", "WAIT").put("reason", args.optString("reason"))
+                    else -> null
+                }
+            }
+            val machineLine = functionTask?.let { "ROBOT TASK: " + it.toString() }.orEmpty()
+            answer = listOf(textAnswer, machineLine).filter { it.isNotBlank() }.joinToString("\n").trim()
+            if (answer.isBlank()) throw IllegalStateException("Gemini returned no text or supported structured command.")
         } finally {
             connection.disconnect()
         }
@@ -124,6 +213,30 @@ class GeminiGuidanceChatClient(
                 val task = JSONObject(taskLine.trim().substringAfter(':').trim())
                 val kind = task.optString("kind").uppercase()
                 when (kind) {
+                    "SET_NEXT_WAKE" -> {
+                        val delay = task.optLong("delay_ms", 0L).coerceIn(1_000L, 120_000L)
+                        val reason = task.optString("reason").take(180)
+                        guidanceMemory.saveNextWake(System.currentTimeMillis() + delay, delay, reason)
+                        Mt5VisionCaptureService.requestNextCapture(delay)
+                        displayAnswer += "\\n\\nGEMINI NEXT WAKE SET: " + delay + " ms · " + reason
+                    }
+                    "CAPTURE_AGAIN" -> {
+                        Mt5VisionCaptureService.requestImmediateCapture()
+                        displayAnswer += "\\n\\nGEMINI REQUESTED ONE FRESH MT5 SCREENSHOT."
+                    }
+                    "UPDATE_MINDSET" -> {
+                        val proposal = task.optString("instruction").trim()
+                        require(proposal.isNotBlank() && proposal.length <= 1200)
+                        displayAnswer += "\\n\\nMINDSET PROPOSAL: " + proposal
+                    }
+                    "ASK_USER" -> {
+                        val question = task.optString("question").trim()
+                        require(question.isNotBlank() && question.length <= 500)
+                        displayAnswer += "\\n\\n" + question
+                    }
+                    "WAIT" -> {
+                        displayAnswer += if (task.optString("reason").isBlank()) "" else "\\n\\nGEMINI WAIT: " + task.optString("reason").take(180)
+                    }
                     "MT5_CONTROL", "MONITORING", "EXECUTE_ORDER" -> {
                         val instruction = if (kind == "EXECUTE_ORDER") {
                             val action = task.optString("action").uppercase()
