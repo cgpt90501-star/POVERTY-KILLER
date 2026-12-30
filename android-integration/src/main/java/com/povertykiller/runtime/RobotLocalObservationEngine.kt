@@ -14,8 +14,8 @@ data class RobotWatchCondition(
 
 /**
  * Small local MT5 text observer. It does not make trading decisions. It only
- * records visible MT5 text and may wake Gemini when a unique labelled price
- * can be read. Missing or ambiguous local prices never block screenshot analysis.
+ * records visible MT5 text and wakes Gemini when an armed local condition is
+ * observed. It never executes orders or makes trading decisions.
  */
 object RobotLocalObservationEngine {
     private const val PREFS = "pk_robot_local_observer"
@@ -71,10 +71,21 @@ object RobotLocalObservationEngine {
     fun observe(context: Context, packageName: String, visibleText: String, now: Long = System.currentTimeMillis()): Boolean {
         if (packageName != RobotInstructionRouter.MT5_PACKAGE || visibleText.isBlank()) return false
         val text = visibleText.take(6_000)
-        val labelledPrices = Regex("(?:BID|ASK|PRICE)\\D{0,16}([0-9]+(?:\\.[0-9]+)?)", RegexOption.IGNORE_CASE)
+        val explicitPrices = Regex("\\bPRICE\\D{0,16}([0-9]+(?:\\.[0-9]+)?)", RegexOption.IGNORE_CASE)
             .findAll(text).mapNotNull { it.groupValues.getOrNull(1)?.toDoubleOrNull() }
             .filter { it.isFinite() && it > 0.0 }.distinct().toList()
-        val price = labelledPrices.singleOrNull()
+        val bidValues = Regex("\\bBID\\D{0,16}([0-9]+(?:\\.[0-9]+)?)", RegexOption.IGNORE_CASE)
+            .findAll(text).mapNotNull { it.groupValues.getOrNull(1)?.toDoubleOrNull() }
+            .filter { it.isFinite() && it > 0.0 }.distinct().toList()
+        val askValues = Regex("\\bASK\\D{0,16}([0-9]+(?:\\.[0-9]+)?)", RegexOption.IGNORE_CASE)
+            .findAll(text).mapNotNull { it.groupValues.getOrNull(1)?.toDoubleOrNull() }
+            .filter { it.isFinite() && it > 0.0 }.distinct().toList()
+        // Prefer a uniquely labelled PRICE. Two-sided BID/ASK quotes remain ambiguous.
+        val price = explicitPrices.singleOrNull() ?: when {
+            bidValues.size == 1 && askValues.isEmpty() -> bidValues.single()
+            askValues.size == 1 && bidValues.isEmpty() -> askValues.single()
+            else -> null
+        }
         val pnl = Regex("(?:PROFIT|P/L|FLOATING\\s+P/L)\\D{0,16}(-?[0-9]+(?:\\.[0-9]+)?)", RegexOption.IGNORE_CASE)
             .find(text)?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.takeIf { it.isFinite() }
         val spread = Regex("SPREAD\\D{0,16}([0-9]+(?:\\.[0-9]+)?)", RegexOption.IGNORE_CASE)
@@ -90,6 +101,8 @@ object RobotLocalObservationEngine {
         }
         val snapshot = JSONObject()
             .put("observedAtEpochMs", now)
+            .put("watcher_role", "LOCAL_CONDITION_DETECTOR_ONLY")
+            .put("can_execute_orders", false)
             .put("package", packageName)
             .put("symbol", symbol)
             .put("timeframe", timeframe)
