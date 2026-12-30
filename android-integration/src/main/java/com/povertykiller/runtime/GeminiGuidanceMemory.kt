@@ -25,6 +25,23 @@ class GeminiGuidanceMemory(context: Context) {
     private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     @Synchronized
+    fun saveNextWake(atEpochMs: Long, delayMs: Long, reason: String) {
+        check(prefs.edit().putLong(KEY_NEXT_WAKE_AT, atEpochMs)
+            .putLong(KEY_NEXT_WAKE_DELAY, delayMs)
+            .putString(KEY_NEXT_WAKE_REASON, reason.take(180)).commit()) {
+            "Gemini next wake could not be saved."
+        }
+    }
+
+    @Synchronized
+    fun saveQuotaState(retryAtEpochMs: Long, reason: String) {
+        check(prefs.edit().putLong(KEY_QUOTA_RETRY_AT, retryAtEpochMs)
+            .putString(KEY_QUOTA_REASON, reason.take(160)).commit()) {
+            "Gemini quota state could not be saved."
+        }
+    }
+
+    @Synchronized
     fun saveNote(note: String) {
         val clean = note.trim().take(MAX_NOTE_CHARS)
         if (clean.isBlank()) return
@@ -124,6 +141,13 @@ class GeminiGuidanceMemory(context: Context) {
             .put("latest_mt5_observation", readLatestMarketContext())
             .put("local_watch_state", RobotLocalObservationEngine.snapshotJson(appContext))
             .put("execution_journal_latest", RobotExecutionLedger(appContext).latest() ?: JSONObject.NULL)
+            .put("next_wake", JSONObject()
+                .put("at_epoch_ms", prefs.getLong(KEY_NEXT_WAKE_AT, 0L))
+                .put("delay_ms", prefs.getLong(KEY_NEXT_WAKE_DELAY, 0L))
+                .put("reason", prefs.getString(KEY_NEXT_WAKE_REASON, "").orEmpty()))
+            .put("quota_state", JSONObject()
+                .put("retry_after_epoch_ms", prefs.getLong(KEY_QUOTA_RETRY_AT, 0L))
+                .put("reason", prefs.getString(KEY_QUOTA_REASON, "").orEmpty()))
             .put("verified_procedures", readVerifiedProcedureHistoryJson())
             .put("conversation_history", JSONArray().also { array ->
                 readConversationHistory().forEach { (role, content) ->
@@ -281,6 +305,11 @@ class GeminiGuidanceMemory(context: Context) {
         private const val KEY_APPROVED_MINDSET = "approved_mindset_current"
         private const val KEY_MINDSET_HISTORY = "approved_mindset_history"
         private const val KEY_VERIFIED_PROCEDURES = "verified_mt5_procedures"
+        private const val KEY_NEXT_WAKE_AT = "next_wake_at_epoch_ms"
+        private const val KEY_NEXT_WAKE_DELAY = "next_wake_delay_ms"
+        private const val KEY_NEXT_WAKE_REASON = "next_wake_reason"
+        private const val KEY_QUOTA_RETRY_AT = "quota_retry_at_epoch_ms"
+        private const val KEY_QUOTA_REASON = "quota_reason"
         private const val MAX_OWNER_INSTRUCTION_CHARS = 5000
         private const val MAX_NOTES = 12
         private const val MAX_NOTE_CHARS = 700
