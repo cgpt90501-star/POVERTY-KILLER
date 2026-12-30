@@ -31,15 +31,16 @@ def test_robot_can_start_and_accepts_any_user_selected_mt5_chart():
     assert "any timeframe MT5 presents" in brain
 
 
-def test_robot_interface_never_accepts_vision_frames():
+def test_robot_interface_keeps_recording_and_local_eyes_separate_from_gemini():
     host_interface = source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeHost.kt")
     robot = source("android-integration/src/main/java/com/povertykiller/runtime/RobotBackgroundService.kt")
     assert "fun onVisionFrame(jpeg: ByteArray" in host_interface
     assert "fun runRobotCycle()" in host_interface
     assert "onVisionFrame" not in robot
     assert "runRobotCycle()" not in robot
-    assert "does not poll for commands" in robot
-
+    assert "does not poll for owner commands" in robot
+    assert "BodyScreenRecordingBuffer.latest()" in robot
+    assert "BodyScreenTextRecognizer" in robot
 
 def test_vision_frames_are_memory_only_and_cleared_after_processing():
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
@@ -71,19 +72,19 @@ def test_floating_controls_have_independent_start_and_stop_and_truthful_status()
     assert "stopSession()" in overlay
 
 
-def test_gemini_voice_conversation_uses_the_same_robot_guidance_task_bridge():
+def test_body_voice_conversation_routes_commands_locally_without_gemini():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     voice = source("android-integration/src/main/java/com/povertykiller/runtime/VoiceConversationService.kt")
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
     assert "GeminiVisionFrameProcessor" in app
     assert "robot = GeminiScreenRobotRunner(this)" in app
     assert "robot = null" not in app
-    assert "GeminiGuidanceChatClient" in voice
-    assert "guidanceClient.send(spoken)" in voice
-    assert "guidanceExecutor.execute" in voice
-    assert "guidanceExecutor.shutdownNow()" in voice
+    assert "BodyCommandController.handle(applicationContext, spoken)" in voice
+    assert "commandExecutor.execute" in voice
+    assert "commandExecutor.shutdownNow()" in voice
+    assert "GeminiGuidanceChatClient" not in voice
     assert "fun saveGuidanceTask(instruction: String, kind: String = \"MT5_CONTROL\")" in source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
-    assert "ROBOT TASK:" in chat and "EXECUTE_ORDER" in chat and "EXECUTE_ORDER" in chat
+    assert "ROBOT TASK:" in chat and "EXECUTE_ORDER" in chat
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     assert "Intent(this, VoicePermissionActivity::class.java)" in capture
     assert "Intent(this, VoiceConversationActivity::class.java)" not in capture
@@ -110,17 +111,18 @@ def test_gemini_is_stateful_and_can_plan_its_next_observation():
     assert "next_action" in processor
 
 
-def test_capture_loop_is_repeated_and_gemini_readiness_expires_if_frames_stop():
+def test_robot_recording_is_continuous_and_gemini_readiness_expires_if_stills_stop():
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     status = source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
     assert "requestNextCapture(delayMs: Long)" in capture
+    assert "setOnImageAvailableListener" in capture
+    assert "BodyScreenRecordingBuffer.append" in capture
     assert "PANEL_HIDE_SETTLE_MS" in capture
     assert "hidePanelsForCapture()" in capture
     assert "SAMPLE_INTERVAL_MS" not in capture
     assert "lastVisionAtEpochMs" in status
     assert "MAX_VISION_AGE_MS" in status
     assert "System.currentTimeMillis() - lastVisionAtEpochMs" in status
-
 
 def test_robot_execution_respects_owner_selected_account_and_requires_mt5_foreground():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
@@ -232,7 +234,7 @@ def test_floating_control_exposes_gemini_robot_activity_monitor():
     assert "refreshMonitorText()" in overlay
 
 
-def test_gemini_robot_activity_trace_records_real_pipeline_events_without_secrets():
+def test_gemini_and_robot_recording_traces_are_separate_and_secret_free():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     robot = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
@@ -240,12 +242,11 @@ def test_gemini_robot_activity_trace_records_real_pipeline_events_without_secret
     assert "FRAME → GEMINI" in brain
     assert "GEMINI DECISION" in brain
     assert "SCREEN CAPTURE" in capture
+    assert "ROBOT SCREEN RECORDING" in capture
     assert "ROBOT ← GEMINI" in robot
     assert "ROBOT ACTION" in robot and "ROBOT RESULT" in robot
     assert "MAX_EVENTS = 120" in log
     assert "apiKey" not in log
-
-
 
 def test_large_overlay_panels_auto_hide_before_mt5_capture():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
@@ -300,7 +301,7 @@ def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
     assert "saveLatestMarketContext(marketSnapshot)" in brain
 
 
-def test_gemini_controls_next_capture_timing_and_robot_actions_are_response_driven():
+def test_gemini_controls_only_still_screenshot_timing_not_robot_recording():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
@@ -308,8 +309,9 @@ def test_gemini_controls_next_capture_timing_and_robot_actions_are_response_driv
     assert "nextCaptureDelayMs = nextCaptureDelayMs" in brain
     assert "robotRunner?.runCycle()" in host
     assert "Mt5VisionCaptureService.requestNextCapture(result.nextCaptureDelayMs)" in host
-    assert "then follows the next-observation delay selected by Gemini" in capture
-    assert "SAMPLE_INTERVAL_MS" not in capture
+    assert "Gemini still screenshots" in capture
+    assert "Robot recording is independent of Gemini response timing" in capture
+    assert "setOnImageAvailableListener" in capture
 
 def test_robot_command_ledger_persists_deduplication_and_execution_stages():
     ledger = source("android-integration/src/main/java/com/povertykiller/runtime/RobotExecutionLedger.kt")
@@ -359,7 +361,7 @@ def test_boss_control_centre_shows_mindset_confidence_and_command_stage():
     assert "confidence" in overlay
     assert "commandStage" in overlay
 
-def test_runtime_recovery_uses_bounded_backoff_and_never_replays_commands():
+def test_runtime_recovery_uses_bounded_backoff_for_recording_and_never_replays_commands():
     recovery = source("android-integration/src/main/java/com/povertykiller/runtime/RuntimeRecoveryManager.kt")
     host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
@@ -368,7 +370,8 @@ def test_runtime_recovery_uses_bounded_backoff_and_never_replays_commands():
     assert "serverRetryAfterMs" in recovery
     assert "recordSuccess" in recovery
     assert 'recordFailure("GEMINI")' in host
-    assert 'nextRetryDelayMs("CAPTURE")' in capture
+    assert 'recordFailure("ROBOT_RECORDING")' in capture
+    assert 'nextRetryDelayMs("ROBOT_RECORDING")' in capture
     assert 'recordFailure("ACCESSIBILITY")' in router
     assert "DISPATCHING" in router
     assert "no gesture was sent" in router
@@ -537,7 +540,7 @@ def test_active_chat_task_can_authorize_chart_timeframe_changes_without_being_ov
     assert "remain ACTIVE until the user cancels or replaces it" in brain
 
 
-def test_typed_and_voice_gemini_share_persisted_conversation_history():
+def test_typed_gemini_history_remains_separate_from_local_body_voice():
     memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
     voice = source("android-integration/src/main/java/com/povertykiller/runtime/VoiceConversationService.kt")
@@ -549,8 +552,8 @@ def test_typed_and_voice_gemini_share_persisted_conversation_history():
     assert 'guidanceMemory.appendConversationTurn("user", clean)' in chat
     assert 'guidanceMemory.appendConversationTurn("model", displayAnswer)' in chat
     assert "CONVERSATION_LOCK" in chat
-    assert "GeminiGuidanceChatClient" in voice
-
+    assert "BodyCommandController.handle(applicationContext, spoken)" in voice
+    assert "GeminiGuidanceChatClient" not in voice
 
 def test_gemini_response_cannot_execute_or_complete_tasks_from_a_frame_that_turned_stale():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
