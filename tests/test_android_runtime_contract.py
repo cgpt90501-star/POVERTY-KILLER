@@ -293,7 +293,8 @@ def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
     assert "guidance_task_status" in brain
     assert "clearGuidanceTask(activeGuidanceTask.id)" in brain
     assert "APPROVED SHARED INSTRUCTION ROOM" in brain
-    assert "The versioned, explicitly user-approved mindset above is the persistent operating rule." in brain
+    assert "The exact owner_instruction_verbatim field in BOSS STATE" in brain
+    assert "The approved mindset is the" in brain
     assert "The active user-authorized chat task above is a separate short-lived screen/monitoring" in brain
     assert "saveLatestMarketContext(marketSnapshot)" in brain
 
