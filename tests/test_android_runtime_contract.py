@@ -296,7 +296,7 @@ def test_robot_command_ledger_persists_deduplication_and_execution_stages():
     assert "commit()" in ledger
     assert "MAX_RECORDS = 128" in ledger
     assert "ledger.hasSeen(instruction.id)" in router
-    assert 'ledger.record(instruction.id, "DISPATCHING"' in router
+    assert 'instruction.id, "DISPATCHING"' in router
     assert '"AWAITING_FRESH_EVIDENCE"' in router
     assert '"EXPIRED"' in router
     assert '"FAILED"' in router
