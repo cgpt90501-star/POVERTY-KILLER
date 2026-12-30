@@ -489,3 +489,4 @@ def test_active_chat_task_can_authorize_chart_timeframe_changes_without_being_ov
     assert "short-lived screen/monitoring" in brain
     assert "guidanceTaskContext" in brain
     assert "expiresAtEpochMs" in brain
+    assert "remain ACTIVE until the user cancels or replaces it" in brain
