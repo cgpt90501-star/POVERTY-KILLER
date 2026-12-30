@@ -146,6 +146,25 @@ object BodyCommandController {
         }
         BodyMemoryStore.add(context, "TASK", "${action.name}: ${result.message}", "LOCAL_BODY", result.status.name)
         if (result.status == RobotInstructionStatus.EXECUTION_ACCEPTED) {
+            if (action == RobotActionType.TYPE_TEXT) {
+                Handler(Looper.getMainLooper()).postDelayed({
+                    val afterText = Mt5RobotAccessibilityService.readVisibleText(3000)
+                    val visible = text.isNotBlank() && afterText.contains(text, ignoreCase = true)
+                    ledger.record(
+                        instruction.id,
+                        if (visible) "TEXT_VISIBLE_AFTER_ENTRY" else "TEXT_ENTRY_NOT_VISUALLY_CONFIRMED",
+                        if (visible) "The entered text is visible in the active Accessibility window."
+                        else "Text action was accepted but its result was not visible in the active window."
+                    )
+                    BodyMemoryStore.add(
+                        context,
+                        "TASK_SCREEN_CHECK",
+                        "TYPE_TEXT: ${if (visible) "entered text visible" else "text not visually confirmed"}",
+                        "ANDROID_ACCESSIBILITY",
+                        if (visible) "SCREEN_CHANGE_OBSERVED" else "UNCONFIRMED"
+                    )
+                }, 900L)
+            }
             return "Android accepted the ${action.name.lowercase(Locale.ROOT)} request. The body is checking the screen result; acceptance alone is not proof of success."
         }
         return result.message
