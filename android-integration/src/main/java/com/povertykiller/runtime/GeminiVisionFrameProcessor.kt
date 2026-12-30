@@ -166,6 +166,13 @@ class GeminiVisionFrameProcessor(
             - Be willing to WAIT. Confidence must reflect evidence, not optimism.
             - Previous notes are memory; the current screenshot is current market truth.
 
+            OWNER AUTHORITY:
+            The owner_instruction_verbatim field inside BOSS STATE is the highest application-level
+            instruction. It outranks Gemini preferences and the approved mindset. Preserve it exactly,
+            follow it throughout every decision and action, and never silently ignore or rewrite it.
+            If it conflicts with an unavailable Android capability or the need for fresh visible
+            evidence, explain the limitation and WAIT rather than claiming compliance.
+
             SHARED BOSS STATE — durable owner instruction, mindset, task, market observation,
             verified procedure journal and recent conversation. Reconstruct your state from this
             bundle on every stateless API call; continue rather than restarting.
@@ -218,10 +225,12 @@ class GeminiVisionFrameProcessor(
             ${guidanceMemory?.readApprovedMindset()?.let {
                 "Current approved mindset version ${it.version}, approved at epoch ms ${it.approvedAtEpochMs}:\n${it.instruction}"
             } ?: "No mindset has been explicitly approved yet."}
-            The versioned, explicitly user-approved mindset above is the persistent operating rule.
-            The active user-authorized chat task above is a separate short-lived screen/monitoring
-            request. Ordinary chat messages and unapproved suggestions are not commands and must
-            not be treated as persistent rules. Apply both approved sources only where clear and feasible;
+            The exact owner_instruction_verbatim field in BOSS STATE is the highest application-level
+            instruction and outranks this versioned approved mindset. The approved mindset is the
+            next-priority persistent rule. The active user-authorized chat task above is a separate
+            short-lived screen/monitoring request. Ordinary chat messages and unapproved suggestions
+            are not commands and must not be treated as persistent rules. Apply these sources in
+            that priority order where clear and feasible;
             never let them override current visual evidence, safety checks, command expiry, or
             verification. If an approved lot-size preference is unclear or conflicts with visible
             MT5 volume rules or margin, explain and WAIT rather than guessing.
