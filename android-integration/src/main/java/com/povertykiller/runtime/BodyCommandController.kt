@@ -146,7 +146,8 @@ object BodyCommandController {
             endX = endX,
             endY = endY,
             text = text,
-            reason = "Owner voice command"
+            reason = "Owner voice command",
+            ownerAuthorizedLocal = true
         )
         val beforeText = Mt5RobotAccessibilityService.readVisibleText(3000)
         val ledger = RobotExecutionLedger(context)
