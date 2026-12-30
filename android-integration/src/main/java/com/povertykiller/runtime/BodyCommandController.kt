@@ -89,6 +89,21 @@ object BodyCommandController {
             } catch (_: Exception) { "I could not save that instruction to body memory." }
         }
 
+
+        if (normalized.contains("what is on screen") || normalized.contains("read the screen") ||
+            normalized.contains("what do you see") || normalized.contains("read mt5")
+        ) {
+            val packageName = Mt5RobotAccessibilityService.activePackage().ifBlank { "unknown app" }
+            val visibleText = Mt5RobotAccessibilityService.readVisibleText(2500)
+            if (visibleText.isNotBlank()) {
+                BodyMemoryStore.add(app, "SCREEN_READ_REQUEST", "app=$packageName\\n$visibleText", "OWNER_VOICE", "OBSERVED")
+                return "The active screen is $packageName. Visible text: " + visibleText.take(1800)
+            }
+            val recent = BodyMemoryStore.recent(app, 12).firstOrNull { it.startsWith("SCREEN_OBSERVATION:") }
+            return recent?.let { "The latest recorded screen text is: " + it.take(1800) }
+                ?: "The Robot recording may be active, but Android has not exposed readable screen text yet."
+        }
+
         if (normalized.contains("what do you remember") || normalized.contains("read memory")) {
             val items = BodyMemoryStore.recent(app, 8)
             return if (items.isEmpty()) "The body's memory is empty." else "Recent body memory: " + items.joinToString("; ")
@@ -106,7 +121,7 @@ object BodyCommandController {
         }
 
         BodyMemoryStore.add(app, "OWNER_MESSAGE", command, "VOICE", "STORED")
-        return "I heard you and saved the message. I can open MetaTrader 5, tap or click, swipe, enter text in a focused field, save owner instructions, and read body memory. This message did not trigger a screen action."
+        return "I heard you and saved the message. I can open installed apps by name, click visible controls by label, tap, swipe, enter text in a focused field, read the visible screen, save owner instructions, and read body memory. This message did not trigger a screen action."
     }
     private fun dispatch(
         context: Context,
