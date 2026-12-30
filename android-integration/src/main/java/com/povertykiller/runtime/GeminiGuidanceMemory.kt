@@ -123,10 +123,6 @@ class GeminiGuidanceMemory(context: Context) {
             } ?: JSONObject.NULL)
             .put("latest_mt5_observation", readLatestMarketContext())
             .put("local_watch_state", RobotLocalObservationEngine.snapshotJson(appContext))
-            .put("next_wake", JSONObject()
-                .put("at_epoch_ms", prefs.getLong(KEY_NEXT_WAKE_AT, 0L))
-                .put("delay_ms", prefs.getLong(KEY_NEXT_WAKE_DELAY, 0L))
-                .put("reason", prefs.getString(KEY_NEXT_WAKE_REASON, "").orEmpty()))
             .put("execution_journal_latest", RobotExecutionLedger(appContext).latest() ?: JSONObject.NULL)
             .put("verified_procedures", readVerifiedProcedureHistoryJson())
             .put("conversation_history", JSONArray().also { array ->
@@ -135,15 +131,6 @@ class GeminiGuidanceMemory(context: Context) {
                 }
             })
             .toString()
-    }
-
-    @Synchronized
-    fun saveNextWake(atEpochMs: Long, delayMs: Long, reason: String) {
-        check(prefs.edit().putLong(KEY_NEXT_WAKE_AT, atEpochMs)
-            .putLong(KEY_NEXT_WAKE_DELAY, delayMs)
-            .putString(KEY_NEXT_WAKE_REASON, reason.take(180)).commit()) {
-            "Gemini next wake could not be saved."
-        }
     }
 
     /** An explicit user request from Gemini Guidance Chat for visible Robot/monitoring work. */
@@ -294,9 +281,6 @@ class GeminiGuidanceMemory(context: Context) {
         private const val KEY_APPROVED_MINDSET = "approved_mindset_current"
         private const val KEY_MINDSET_HISTORY = "approved_mindset_history"
         private const val KEY_VERIFIED_PROCEDURES = "verified_mt5_procedures"
-        private const val KEY_NEXT_WAKE_AT = "next_wake_at_epoch_ms"
-        private const val KEY_NEXT_WAKE_DELAY = "next_wake_delay_ms"
-        private const val KEY_NEXT_WAKE_REASON = "next_wake_reason"
         private const val MAX_OWNER_INSTRUCTION_CHARS = 5000
         private const val MAX_NOTES = 12
         private const val MAX_NOTE_CHARS = 700

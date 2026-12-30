@@ -164,8 +164,10 @@ class GeminiVisionFrameProcessor(
             detail without taking a risky action. When the requested visible state is confirmed,
             set guidance_task_status=COMPLETED for this exact task ID. Never claim completion merely
             because a gesture was dispatched. A user cancellation removes the task before this prompt.
-            Do not let a chat task directly submit/close/modify trades, change account mode or lot size,
-            or bypass the existing trade-evidence and execution-verification rules.
+            A chat EXECUTE_ORDER task is an explicit owner-authorized instruction to carry out the
+            requested BUY, SELL, CLOSE or MODIFY through the visible MT5 UI. It does not bypass
+            ticket validation, duplicate protection, fresh-frame checks or independent visual
+            execution verification. Never report success from a gesture alone.
 
             PENDING ROBOT EXECUTION:
             $pendingExecution
