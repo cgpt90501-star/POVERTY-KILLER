@@ -8,7 +8,8 @@ data class RobotWatchCondition(
     val id: String,
     val type: String,
     val value: Double,
-    val reason: String = ""
+    val reason: String = "",
+    val match: String = ""
 )
 
 /**
@@ -39,8 +40,9 @@ object RobotLocalObservationEngine {
         val array = JSONArray()
         conditions.take(MAX_CONDITIONS).forEach { condition ->
             if (condition.id.matches(Regex("[A-Za-z0-9._:-]{1,64}")) &&
-                condition.type in setOf("PRICE_ABOVE", "PRICE_BELOW", "CANDLE_CLOSE", "TIME_AT", "PNL_ABOVE", "PNL_BELOW", "SPREAD_ABOVE", "SPREAD_BELOW") &&
-                condition.value.isFinite() && (condition.type in setOf("PNL_ABOVE", "PNL_BELOW") || condition.value > 0.0)
+                condition.type in setOf("PRICE_ABOVE", "PRICE_BELOW", "CANDLE_CLOSE", "TIME_AT", "PNL_ABOVE", "PNL_BELOW", "SPREAD_ABOVE", "SPREAD_BELOW", "TEXT_CONTAINS") &&
+                condition.value.isFinite() && (condition.type in setOf("PNL_ABOVE", "PNL_BELOW", "TEXT_CONTAINS") || condition.value > 0.0) &&
+                (condition.type != "TEXT_CONTAINS" || condition.match.isNotBlank() && condition.match.length <= 80)
             ) {
                 val old = previousById[condition.id]
                 val unchanged = old != null &&
@@ -51,6 +53,7 @@ object RobotLocalObservationEngine {
                     .put("type", condition.type)
                     .put("value", condition.value)
                     .put("reason", condition.reason.take(120))
+                    .put("match", condition.match.take(80))
                     .put("triggered", unchanged && old?.optBoolean("triggered", false) == true)
                     .put("triggeredAtEpochMs", if (unchanged) old?.optLong("triggeredAtEpochMs", 0L) ?: 0L else 0L)
                 if (unchanged && old != null && old.has("observedPrice")) {
@@ -115,21 +118,23 @@ object RobotLocalObservationEngine {
                     val n = match.groupValues[2].toLongOrNull() ?: 0L
                     when (match.groupValues[1].uppercase()) { "M" -> n * 60L; "H" -> n * 3600L; "D" -> n * 86400L; "W" -> n * 604800L; else -> 0L }
                 } ?: 0L
+            val matchText = item.optString("match", "")
             val met = when (type) {
                 "PRICE_ABOVE", "PNL_ABOVE", "SPREAD_ABOVE" -> observed != null && observed >= target
                 "PRICE_BELOW", "PNL_BELOW", "SPREAD_BELOW" -> observed != null && observed <= target
                 "TIME_AT" -> now.toDouble() >= target
+                "TEXT_CONTAINS" -> matchText.isNotBlank() && text.contains(matchText, ignoreCase = true)
                 "CANDLE_CLOSE" -> target >= 1.0 && (now / (target.toLong() * 1000L)) >
                     ((now - 1_000L) / (target.toLong() * 1000L))
                 else -> false
             }
-            if (met && target.isFinite()) {
+            if (met && (target.isFinite() || type == "TEXT_CONTAINS")) {
                 item.put("triggered", true).put("triggeredAtEpochMs", now)
                 if (observed != null) item.put("observedValue", observed)
                 triggered = true
                 GeminiRobotActivityLog.record(
                     "IN", "LOCAL WATCH TRIGGERED",
-                    "${item.optString("id")} $type ${target}; observed=${observed ?: "time/candle event"}. Gemini will reassess."
+                    "${item.optString("id")} $type ${if (type == "TEXT_CONTAINS") matchText else target}; observed=${observed ?: "visible text/time/candle event"}. Gemini will reassess."
                 )
             }
         }
