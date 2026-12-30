@@ -455,7 +455,7 @@ class OverlayControlService : Service() {
         guidanceSend = menuButton("SEND TO GEMINI", 0xFF493515.toInt(), 0xFFFFE7B5.toInt()) {
             val message = guidanceInput?.text?.toString()?.trim().orEmpty()
             if (message.isNotBlank() && guidanceSend?.isEnabled == true) {
-                lastGuidanceMessage = message
+                lastGuidanceMessage = ""
                 guidanceApprove?.isEnabled = false
                 guidanceApprove?.alpha = 0.45f
                 appendGuidanceLine("YOU: $message")
@@ -465,16 +465,18 @@ class OverlayControlService : Service() {
                 guidanceSend?.text = "GEMINI IS THINKING..."
                 GeminiRobotActivityLog.record("OUT", "USER → GEMINI CHAT", "A separate guidance message was sent. It is not a Robot instruction.")
                 guidanceExecutor.execute {
-                    val answer = try { guidanceClient.send(message) }
-                    catch (error: Exception) { "I couldn't reply right now: ${error.message ?: error.javaClass.simpleName}" }
+                    val reply = try { guidanceClient.send(message) to true }
+                    catch (error: Exception) { ("I couldn't reply right now: ${error.message ?: error.javaClass.simpleName}") to false }
                     handler.post {
                         if (guidancePopup?.isShowing == true) {
+                            val answer = reply.first
+                            lastGuidanceMessage = if (reply.second) extractMindsetProposal(answer) else ""
                             appendGuidanceLine("GEMINI: $answer")
                             guidanceInput?.isEnabled = true
                             guidanceSend?.isEnabled = true
                             guidanceSend?.text = "SEND TO GEMINI"
-                            guidanceApprove?.isEnabled = true
-                            guidanceApprove?.alpha = 1f
+                            guidanceApprove?.isEnabled = lastGuidanceMessage.isNotBlank()
+                            guidanceApprove?.alpha = if (lastGuidanceMessage.isNotBlank()) 1f else 0.45f
                         }
                         GeminiRobotActivityLog.record("IN", "GEMINI CHAT REPLY", "Gemini returned a separate informational reply; no Robot action was created.")
                     }
@@ -525,6 +527,14 @@ class OverlayControlService : Service() {
         guidancePopup = window
         window.showAtLocation(bubble, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42))
         guidanceInput?.requestFocus()
+    }
+
+    private fun extractMindsetProposal(reply: String): String {
+        val marker = "MINDSET PROPOSAL:"
+        val proposalLine = reply.lineSequence()
+            .firstOrNull { it.trim().startsWith(marker, ignoreCase = true) }
+            ?: return ""
+        return proposalLine.trim().substringAfter(':').trim().take(1200)
     }
 
     private fun appendGuidanceLine(line: String) {
