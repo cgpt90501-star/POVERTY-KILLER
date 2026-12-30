@@ -37,6 +37,9 @@ data class VisionFrameResult(
 fun interface VisionFrameProcessor {
     /** Consume the in-memory JPEG synchronously; do not retain the byte array. */
     fun processFrame(jpeg: ByteArray, capturedAtEpochMs: Long): VisionFrameResult
+
+    /** Remaining server-directed cooldown after a quota/rate-limit response, if any. */
+    fun retryAfterMs(): Long = 0L
 }
 
 fun interface RobotCycleRunner {
@@ -129,7 +132,13 @@ class ConnectedPovertyKillerRuntimeHost(
                     PovertyKillerRuntimeStatus.clearVision(message)
                     (robotRunner as? VisionResultConsumer)?.onVisionUnavailable(message)
                     events.onAiStatus(false, message)
-                    Mt5VisionCaptureService.requestNextCapture(3_000L)
+                    val serverCooldown = try { processor.retryAfterMs() } catch (_: Exception) { 0L }
+                    val retryDelay = if (serverCooldown > 0L) {
+                        serverCooldown.coerceAtLeast(1_000L).coerceAtMost(120_000L)
+                    } else {
+                        ERROR_RETRY_DELAY_MS
+                    }
+                    Mt5VisionCaptureService.requestNextCapture(retryDelay)
                 } finally {
                     jpeg.fill(0)
                     visionBusy.set(false)
@@ -184,6 +193,7 @@ class ConnectedPovertyKillerRuntimeHost(
     companion object {
         private val SUPPORTED_TIMEFRAMES = setOf("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1")
         private const val MAX_FRAME_AGE_MS = 45_000L
+        private const val ERROR_RETRY_DELAY_MS = 3_000L
     }
 }
 
