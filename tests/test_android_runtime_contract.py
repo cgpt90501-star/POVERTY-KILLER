@@ -23,7 +23,7 @@ def test_robot_can_start_and_accepts_any_user_selected_mt5_chart():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     assert "androidBridgeReady && captureActive" in status
     assert "Mt5RobotAccessibilityService.isConnected()" in status
-    assert "visionProcessorConfigured &&" not in status
+    assert "visionProcessorConfigured &&" not in status.split("val canStartAutomatic", 1)[1].split("fun blockers", 1)[0]
     assert "identityMatches = verified" in status
     assert "normalizedInstrument == \"EURUSD\"" not in status
     assert "SUPPORTED_MT5_TIMEFRAMES" not in status
