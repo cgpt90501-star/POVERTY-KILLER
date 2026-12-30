@@ -109,17 +109,32 @@ object BodyCommandController {
             return if (items.isEmpty()) "The body's memory is empty." else "Recent body memory: " + items.joinToString("; ")
         }
 
-        if (normalized.contains("body status") || normalized.contains("system status")) {
-            val capture = PovertyKillerRuntimeStatus.snapshot().captureActive
-            val voice = VoiceConversationService.isRunning()
-            val accessibility = Mt5RobotAccessibilityService.isConnected()
-            val frameAge = BodyScreenFrameCache.ageMs()
-            val frame = if (frameAge <= 3_000L) "fresh" else if (frameAge == Long.MAX_VALUE) "not received" else "stale"
-            val recording = BodyScreenRecordingBuffer.status()
-            val robot = RobotBackgroundService.isRunning()
-            return "Body status. Screen capture: ${if (capture) "active" else "not active"}. Robot recording: $recording. Latest frame: $frame. Robot body: ${if (robot) "running" else "stopped"}. Voice: ${if (voice) "active" else "not active"}. Android hands: ${if (accessibility) "connected" else "not connected"}."
+        if (normalized.startsWith("learn ") || normalized.startsWith("lesson ")) {
+            val lesson = command.substringAfter(" ").trim()
+            if (lesson.isBlank()) return "Tell me the lesson to save."
+            return try {
+                BodyLearningEngine.recordLesson(app, lesson, source = "OWNER_VOICE")
+                "Saved that lesson in System B learning memory. It will not change the trading rules automatically."
+            } catch (_: Exception) { "I could not save that lesson." }
         }
 
+        if (normalized.contains("what have you learned") || normalized.contains("show lessons") || normalized.contains("read lessons")) {
+            val lessons = BodyLearningEngine.recentLessons(app, 8)
+            return if (lessons.isEmpty()) "System B has no saved lessons yet."
+                else "Recent learned lessons: " + lessons.joinToString("; ")
+        }
+
+        if (normalized.contains("strategy catalog") || normalized.contains("list strategies")) {
+            val catalog = BodyStrategyCatalog.snapshot(app)
+            val names = (0 until catalog.length()).mapNotNull { catalog.optJSONObject(it)?.optString("id") }
+            return "System B has " + names.size + " research templates: " + names.joinToString(", ") +
+                ". They are disabled and not validated. The owner strategy remains separate."
+        }
+
+        if (normalized.contains("body status") || normalized.contains("system status")) {
+            return BodyRuntimeCoordinator.status(app) + " Robot service: " +
+                if (RobotBackgroundService.isRunning()) "running." else "stopped."
+        }
         BodyMemoryStore.add(app, "OWNER_MESSAGE", command, "VOICE", "STORED")
         return "I heard you and saved the message. I can open installed apps by name, click visible controls by label, tap, swipe, enter text in a focused field, read the visible screen, save owner instructions, and read body memory. This message did not trigger a screen action."
     }
