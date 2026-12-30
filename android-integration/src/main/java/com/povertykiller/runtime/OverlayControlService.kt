@@ -228,14 +228,14 @@ class OverlayControlService : Service() {
             elevation = dp(16).toFloat()
         }
         val title = TextView(this).apply {
-            text = "POVERTY KILLER"
+            text = "BOSS CONTROL CENTRE"
             textSize = 13f
             letterSpacing = .07f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             setTextColor(0xFFFFE7B5.toInt())
         }
         val subtitle = TextView(this).apply {
-            text = "MT5 CONTROL  •  DEMO"
+            text = "POVERTY KILLER  •  MT5 CONTROL  •  DEMO"
             textSize = 8f
             letterSpacing = .13f
             setTextColor(0xFFC3A56A.toInt())
@@ -335,15 +335,23 @@ class OverlayControlService : Service() {
     private fun updateMenuState() {
         val state = PovertyKillerRuntimeStatus.snapshot()
         val active = state.captureActive
+        val mindset = GeminiGuidanceMemory(applicationContext).readApprovedMindset()
+        val latestCommand = RobotExecutionLedger(applicationContext).latest()
         startButton?.isEnabled = !active
         startButton?.alpha = if (active) 0.45f else 1f
         stopButton?.isEnabled = active || state.robotRunning
         stopButton?.alpha = if (active || state.robotRunning) 1f else 0.45f
         voiceButton?.text = if (VoiceConversationService.isRunning()) "STOP VOICE" else "VOICE TALK"
-        statusText?.text = if (active) "SCREEN SESSION ACTIVE" else "SESSION STOPPED"
-        aiIndicator?.text = if (state.visionReady) "●  AI OBSERVING — EUR/USD ${state.timeframe}" else "●  AI NOT READY — " + state.aiMessage.take(46)
+        statusText?.text = (if (active) "SESSION ACTIVE" else "SESSION STOPPED") +
+            "  ·  MINDSET v${mindset?.version ?: 0}"
+        aiIndicator?.text = if (state.visionReady) {
+            "●  AI VERIFIED — EUR/USD ${state.timeframe} · ${(state.aiConfidence * 100).toInt()}% confidence"
+        } else "●  AI NOT READY — " + state.aiMessage.take(46)
         aiIndicator?.setTextColor(if (state.visionReady) 0xFF70D69A.toInt() else 0xFFFF6666.toInt())
-        robotIndicator?.text = if (state.robotRunning) "●  ROBOT RUNNING" else "●  ROBOT STOPPED"
+        val commandStage = latestCommand?.optString("stage").orEmpty()
+        robotIndicator?.text = if (state.robotRunning) {
+            "●  ROBOT RUNNING" + if (commandStage.isNotBlank()) " · ${commandStage.replace('_', ' ')}" else ""
+        } else "●  ROBOT STOPPED" + if (commandStage.isNotBlank()) " · LAST ${commandStage.replace('_', ' ')}" else ""
         robotIndicator?.setTextColor(if (state.robotRunning) 0xFF70D69A.toInt() else 0xFFFF6666.toInt())
     }
 
@@ -529,7 +537,10 @@ class OverlayControlService : Service() {
         val view = monitorText ?: return
         val events = GeminiRobotActivityLog.snapshot()
         val state = PovertyKillerRuntimeStatus.snapshot()
-        val header = "SESSION  ${if (state.captureActive) "ACTIVE" else "STOPPED"}   AI  ${if (state.analysisAccepted) "READY" else "WAIT"}   ROBOT  ${if (state.robotRunning) "RUNNING" else "STOPPED"}\n"
+        val command = RobotExecutionLedger(applicationContext).latest()
+        val mindset = GeminiGuidanceMemory(applicationContext).readApprovedMindset()
+        val header = "SESSION  ${if (state.captureActive) "ACTIVE" else "STOPPED"}   AI  ${if (state.analysisAccepted) "READY" else "WAIT"}   ROBOT  ${if (state.robotRunning) "RUNNING" else "STOPPED"}\n" +
+            "MINDSET v${mindset?.version ?: 0}   CONFIDENCE ${(state.aiConfidence * 100).toInt()}%   COMMAND ${command?.optString("stage") ?: "NONE"}\n"
         val body = if (events.isEmpty()) "\nWaiting for the first screen observation.\n\nWhen a frame is captured, this panel will show the hand-off to Gemini, Gemini's analysis, Robot's instruction and the visible action result." else events.asReversed().joinToString("\n\n") { event ->
             val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(event.atEpochMs))
             "[$time] ${event.direction} · ${event.stage}\n${event.detail}"
