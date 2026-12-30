@@ -284,7 +284,10 @@ class GeminiVisionFrameProcessor(
         val verificationOk = executionVerification in setOf("VERIFIED", "FAILED", "UNCERTAIN", "NOT_APPLICABLE") &&
             (verifiedCommandId.isBlank() || verifiedCommandId.matches(Regex("[A-Za-z0-9._:-]{16,80}")))
         val guidanceTaskStatusOk = guidanceTaskStatus in setOf("ACTIVE", "COMPLETED", "NEEDS_USER", "NOT_APPLICABLE")
-        val accepted = mt5ScreenVisible && decisionOk && confidenceOk && nextOk &&
+        // Network latency can make a once-fresh screenshot stale while Gemini is responding.
+        // Never dispatch an action or clear a task from evidence older than the live-frame limit.
+        val frameStillFresh = (System.currentTimeMillis() - capturedAtEpochMs) in 0L..MAX_FRAME_AGE_MS
+        val accepted = mt5ScreenVisible && frameStillFresh && decisionOk && confidenceOk && nextOk &&
             actionOk && orderStateOk && verificationOk && guidanceTaskStatusOk
         GeminiRobotActivityLog.record("IN", "GEMINI DECISION", "screen=$mt5ScreenVisible (Gemini visual label=$modelMt5ScreenVisible, Android package=$foregroundPackage) · symbol=${symbol.ifBlank { "—" }} · timeframe=${timeframe.ifBlank { "—" }} · decision=$decision · confidence=${if (confidence.isFinite()) "${(confidence * 100).toInt()}%" else "unknown"} · account=$accountMode · action=$robotAction · accepted=$accepted · ${rationale.take(130)}")
         val message = if (accepted) {
@@ -304,6 +307,8 @@ class GeminiVisionFrameProcessor(
                 if (actionReason.isNotBlank()) append(" · Action: ").append(actionReason)
                 append(" · Visible order state: ").append(orderState)
             }
+        } else if (!frameStillFresh) {
+            "The MT5 screenshot became stale while Gemini was analysing it. AI must WAIT for a new frame."
         } else {
             "Gemini could not verify a clear MT5 screen or valid reasoning response. AI must WAIT."
         }
