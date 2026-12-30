@@ -63,20 +63,28 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running but paused: Gemini has not verified a fresh MT5 screen observation.")
             return
         }
-        if (result.accountMode != "DEMO") {
-            PovertyKillerRuntimeStatus.setRobotRunning(
-                true,
-                "Robot is waiting: DEMO account type is not clearly visible and verified. No MT5 action was sent."
-            )
-            GeminiRobotActivityLog.record("BLOCKED", "DEMO NOT VERIFIED", "Robot actions require a visibly identified DEMO account; account mode=" + result.accountMode + ".")
-            return
-        }
-        if (result.capturedAtEpochMs == lastConsumedFrameAt) return
-        lastConsumedFrameAt = result.capturedAtEpochMs
         if (Mt5RobotAccessibilityService.activePackage() != RobotInstructionRouter.MT5_PACKAGE) {
             PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running and waiting for MT5 to be in the foreground.")
             return
         }
+        val localObservation = RobotLocalObservationEngine.lastObservation(appContext)
+        val localObservedAt = localObservation?.optLong("observedAtEpochMs", 0L) ?: 0L
+        val localObservationFresh = localObservedAt > 0L && now - localObservedAt in 0L..10_000L
+        val localAccountMode = localObservation?.optString("accountMode", "UNKNOWN") ?: "UNKNOWN"
+        if (result.accountMode != "DEMO" || !localObservationFresh || localAccountMode != "DEMO") {
+            PovertyKillerRuntimeStatus.setRobotRunning(
+                true,
+                "Robot is waiting: DEMO must be confirmed by Gemini and fresh Android-visible MT5 text. No MT5 action was sent."
+            )
+            GeminiRobotActivityLog.record(
+                "BLOCKED", "DEMO NOT VERIFIED",
+                "Gemini account mode=" + result.accountMode + "; local visible mode=" + localAccountMode +
+                    "; local evidence fresh=" + localObservationFresh + "."
+            )
+            return
+        }
+        if (result.capturedAtEpochMs == lastConsumedFrameAt) return
+        lastConsumedFrameAt = result.capturedAtEpochMs
         val unresolved = ledger.latest()?.takeIf {
             it.optString("stage") in setOf("DISPATCHING", "AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN")
         }
