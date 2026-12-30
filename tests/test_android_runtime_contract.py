@@ -295,7 +295,8 @@ def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
     assert "APPROVED SHARED INSTRUCTION ROOM" in brain
     assert "The exact owner_instruction_verbatim field in BOSS STATE" in brain
     assert "The approved mindset is the" in brain
-    assert "The active user-authorized chat task above is a separate short-lived screen/monitoring" in brain
+    assert "The active user-authorized chat task above is a separate" in brain
+    assert "short-lived screen/monitoring request" in brain
     assert "saveLatestMarketContext(marketSnapshot)" in brain
 
 
