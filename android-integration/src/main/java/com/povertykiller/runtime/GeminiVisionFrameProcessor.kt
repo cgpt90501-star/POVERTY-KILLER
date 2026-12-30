@@ -84,13 +84,9 @@ class GeminiVisionFrameProcessor(
             - If the package does not match, do not claim MT5 is foreground and do not direct Robot actions.
 
             EVIDENCE RULES:
-            - This project is DEMO-only. Read the account type only when it is clearly visible on the
-              current MT5 screen. Return account_mode=DEMO only when the visible UI clearly identifies
-              a demo/practice account. If it says REAL/live, return REAL. If it is absent, covered or
-              ambiguous, return UNKNOWN. Never infer DEMO from a balance or account number.
-            - Robot must not perform any MT5 action unless account_mode is DEMO. Do not navigate away
-              from the chart just to verify the account; when the account type is not visible, choose
-              WAIT and explain that DEMO is not verified.
+            - The user selects the MT5 account. Do not require a DEMO label or infer account mode.
+              Account mode is informational only and must never block analysis or Robot actions.
+              Do not navigate away from the user-selected chart to inspect account type.
             - You control only the visible MT5 screen through Android accessibility. Never invent hidden
               broker data or claim a tap succeeded.
             - Request exactly ONE next UI action per screenshot: WAIT, TAP, SWIPE, or TYPE_TEXT.
@@ -106,17 +102,20 @@ class GeminiVisionFrameProcessor(
             - You may inspect chart, timeframe selector, account overview, Trade/Positions list,
               order details, and an order's context menu (Close/Modify). Read only what is visible.
             - On non-chart screens, do not invent a chart symbol or timeframe. Use empty strings.
-            - Only make EUR/USD trading decisions from a clearly visible EUR/USD chart. On account,
-              order-menu or navigation screens set decision=WAIT and explain the inspection task.
+            - Analyse the chart and instrument currently selected by the user in MT5. Support any
+              symbol exactly as displayed, including broker suffixes such as EURUSDm or XAUUSDm,
+              and any timeframe MT5 presents. Never reject, normalize away, or switch a symbol or
+              timeframe just because it differs from a previous screenshot. On account, order-menu
+              or navigation screens set decision=WAIT and explain the inspection task.
             - Read only visible information. Never invent balance, equity, margin, prices, candles,
               indicators or history.
-            - Read balance, equity, free margin and other account figures directly from the current
-              MT5 chart screen whenever they are visible there. Do not navigate away from the chart
-              just to re-read figures already visible. A balance figure alone does not prove DEMO.
+            - Read account figures only when visible. Preserve the lot/volume already set by the
+              user in the MT5 trade ticket. Change it only when the explicitly approved mindset
+              clearly instructs Gemini to change the lot size.
             - If covered, stale, unreadable or ambiguous, choose WAIT and explain why.
-            - Never assume M15 or any other fixed timeframe. You choose the timeframe from the visible chart and market context.
-            - You may work with every standard MT5 timeframe: M1,M2,M3,M4,M5,M6,M10,M12,M15,M20,M30,H1,H2,H3,H4,H6,H8,H12,D1,W1,MN1.
-            - If the user has already selected a valid timeframe, analyse that chart first; change timeframe only when your own analysis gives a reason.
+            - Read and respect whatever timeframe is visible on the user-selected chart. Do not
+              require a predefined timeframe list. Do not change it unless your analysis or approved
+              mindset gives a clear reason to request a different timeframe.
             - When useful, offer short optional next steps in next_options: inspect account balance/equity/margin,
               inspect open orders, change timeframe, or inspect an order Close/Modify menu. Suggestions
               are not actions; choose WAIT until acting is safe.
@@ -164,16 +163,20 @@ class GeminiVisionFrameProcessor(
 
             Return exactly one JSON object with:
             mt5_screen_visible (boolean), chart_visible (boolean), symbol (string),
-            timeframe (supported timeframe or empty), decision (BUY,SELL,WAIT),
+            timeframe (exact visible timeframe string or empty), decision (BUY,SELL,WAIT),
             confidence (number 0..1), rationale (short string), next_options (short conversational
             suggestions relevant to this screen, e.g. inspect balance/margin or switch timeframe),
             market_context (short string), plan (short next-investigation plan),
             next_observation (CONTINUE,REQUEST_TIMEFRAME,WAIT_FOR_CHANGE,NEED_CLEARER_SCREEN),
             next_capture_delay_ms (integer 1000..120000; your chosen delay until the next screenshot),
-            requested_timeframe (supported timeframe or empty), watch_for (short string),
+            requested_timeframe (exact timeframe string or empty), watch_for (short string),
             watch_conditions (array of up to 8 objects with id, type, value, reason; supported
-            type is PRICE_ABOVE or PRICE_BELOW; include only explicit numeric EUR/USD price
-            levels; otherwise return an empty array), invalidation (short string),
+            type is PRICE_ABOVE or PRICE_BELOW; include only explicit positive price levels for
+            the currently visible symbol; otherwise return an empty array). Local price watches
+            are optional helpers: if local text cannot identify one unique price, continue Gemini
+            screenshot analysis at the chosen delay instead of blocking or waiting indefinitely,
+            and never require a local watch trigger for a screenshot-based trading decision.
+            invalidation (short string),
             setup_strength (weak,moderate,strong,unknown),
             account_mode (DEMO,REAL,UNKNOWN), next_action (WAIT,TAP,SWIPE,TYPE_TEXT),
             action_x (number 0..1), action_y (number 0..1), action_end_x (number 0..1),
@@ -217,7 +220,7 @@ class GeminiVisionFrameProcessor(
                 val type = item.optString("type", "").uppercase()
                 val value = item.optDouble("value", Double.NaN)
                 if (id.isBlank() || type !in setOf("PRICE_ABOVE", "PRICE_BELOW") ||
-                    !value.isFinite() || value !in 0.5..2.0
+                    !value.isFinite() || value <= 0.0
                 ) null else RobotWatchCondition(id, type, value, item.optString("reason", "").take(120))
             }
         }.orEmpty()
@@ -237,13 +240,10 @@ class GeminiVisionFrameProcessor(
         val verifiedCommandId = parsed.optString("verified_command_id", "").trim().take(80)
         val executionVerification = parsed.optString("execution_verification", "NOT_APPLICABLE").uppercase()
         val executionVerificationDetail = parsed.optString("execution_verification_detail", "").take(200)
-        val normalizedSymbol = symbol.trim().uppercase().replace("/", "").removeSuffix("M")
-        val identityOk = visible && normalizedSymbol == "EURUSD"
-        val timeframeOk = timeframe.isBlank() || timeframe in SUPPORTED_TIMEFRAMES
+        val identityOk = visible
         val decisionOk = decision in setOf("BUY", "SELL", "WAIT")
         val confidenceOk = confidence.isFinite() && confidence in 0.0..1.0
         val nextOk = nextObservation in setOf("CONTINUE", "REQUEST_TIMEFRAME", "WAIT_FOR_CHANGE", "NEED_CLEARER_SCREEN")
-        val requestTimeframeOk = requestedTimeframe.isBlank() || requestedTimeframe in SUPPORTED_TIMEFRAMES
         val actionOk = robotAction in setOf("WAIT", "TAP", "SWIPE", "TYPE_TEXT") &&
             (robotAction !in setOf("TAP", "SWIPE") || (actionX.isFinite() && actionY.isFinite() && actionX in 0.0..1.0 && actionY in 0.0..1.0)) &&
             (robotAction != "SWIPE" || (actionEndX.isFinite() && actionEndY.isFinite() && actionEndX in 0.0..1.0 && actionEndY in 0.0..1.0)) &&
@@ -251,7 +251,7 @@ class GeminiVisionFrameProcessor(
         val orderStateOk = orderState in setOf("OPEN", "PENDING", "CLOSED", "REJECTED", "NONE", "UNKNOWN")
         val verificationOk = executionVerification in setOf("VERIFIED", "FAILED", "UNCERTAIN", "NOT_APPLICABLE") &&
             (verifiedCommandId.isBlank() || verifiedCommandId.matches(Regex("[A-Za-z0-9._:-]{16,80}")))
-        val accepted = mt5ScreenVisible && timeframeOk && decisionOk && confidenceOk && nextOk && requestTimeframeOk &&
+        val accepted = mt5ScreenVisible && decisionOk && confidenceOk && nextOk &&
             actionOk && orderStateOk && verificationOk
         GeminiRobotActivityLog.record("IN", "GEMINI DECISION", "screen=$mt5ScreenVisible (Gemini visual label=$modelMt5ScreenVisible, Android package=$foregroundPackage) · symbol=${symbol.ifBlank { "—" }} · timeframe=${timeframe.ifBlank { "—" }} · decision=$decision · confidence=${if (confidence.isFinite()) "${(confidence * 100).toInt()}%" else "unknown"} · account=$accountMode · action=$robotAction · accepted=$accepted · ${rationale.take(130)}")
         val message = if (accepted) {
@@ -425,6 +425,5 @@ class GeminiVisionFrameProcessor(
         private const val MAX_FRAME_AGE_MS = 45_000L
         private const val MAX_MEMORY_NOTES = 8
         private const val MAX_RATE_LIMIT_BACKOFF_MS = 120_000L
-        private val SUPPORTED_TIMEFRAMES = setOf("M1", "M2", "M3", "M4", "M5", "M6", "M10", "M12", "M15", "M20", "M30", "H1", "H2", "H3", "H4", "H6", "H8", "H12", "D1", "W1", "MN1")
     }
 }
