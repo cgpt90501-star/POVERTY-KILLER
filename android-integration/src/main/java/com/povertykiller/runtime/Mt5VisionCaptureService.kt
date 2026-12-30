@@ -26,14 +26,12 @@ import android.graphics.PixelFormat
 import java.io.ByteArrayOutputStream
 
 /**
- * User-started MT5 display sampler.
+ * One user-approved capture session with two separate consumers:
+ * 1) Robot: continuous, bounded rolling screen recording in BodyScreenRecordingBuffer.
+ * 2) Gemini: occasional still screenshots requested by the AI scheduler.
  *
- * The app must launch Android's createScreenCaptureIntent() consent UI first,
- * then start this service with RESULT_OK and the returned result Intent.
- * A fresh consent token is required for each new projection session.
- *
- * This service never writes screenshots to disk. It continuously observes fresh frames
- * on a one-second cadence while the user-authorized projection session remains active.
+ * Robot recording is independent of Gemini response timing and is never written
+ * to Gallery or uploaded. The rolling buffer is kept in phone memory only.
  */
 class Mt5VisionCaptureService : Service() {
     private var projection: MediaProjection? = null
@@ -45,42 +43,42 @@ class Mt5VisionCaptureService : Service() {
     private var height = 0
     private var density = 0
     @Volatile private var immediateCaptureRequested = false
+    @Volatile private var lastRobotFrameAtMs = 0L
 
     private val sampleRunnable = object : Runnable {
         override fun run() {
             if (projection == null) return
-            if (OverlayControlService.hidePanelsForCapture()) {
-                handler?.postDelayed(this, PANEL_HIDE_SETTLE_MS)
+            immediateCaptureRequested = false
+            val latest = BodyScreenRecordingBuffer.latest()
+            if (latest == null || System.currentTimeMillis() - latest.capturedAtEpochMs > MAX_GEMINI_FRAME_AGE_MS) {
+                latest?.jpeg?.fill(0)
+                handler?.postDelayed(this, FRAME_WAIT_RETRY_MS)
                 return
             }
-            immediateCaptureRequested = false
+            val host = PovertyKillerRuntime.host
+            if (host == null) {
+                latest.jpeg.fill(0)
+                PovertyKillerRuntimeStatus.clearVision("Robot recording is active; Gemini screenshot channel is not connected.")
+                MainActivity.dispatchFromRuntime()
+                return
+            }
             try {
-                val image = reader?.acquireLatestImage()
-                if (image == null) {
-                    RuntimeRecoveryManager.recordFailure("CAPTURE")
-                    PovertyKillerRuntime.host?.onVisionUnavailable(
-                        "Android screen capture is active, but ImageReader has no fresh frame. AI must WAIT."
-                    )
-                    scheduleNextCapture(RuntimeRecoveryManager.nextRetryDelayMs("CAPTURE"))
-                } else {
-                    consumeImage(image)
-                }
+                // Gemini receives a still JPEG only when its scheduler requests one.
+                host.onVisionFrame(latest.jpeg, latest.capturedAtEpochMs)
             } catch (error: Exception) {
-                RuntimeRecoveryManager.recordFailure("CAPTURE")
-                GeminiRobotActivityLog.record("IN", "CAPTURE ERROR", error.javaClass.simpleName + ": " + (error.message ?: "no details").take(180))
-                PovertyKillerRuntime.host?.onVisionUnavailable(
-                    "Could not acquire the latest display frame (" + error.javaClass.simpleName + "). AI must WAIT."
-                )
-                scheduleNextCapture(RuntimeRecoveryManager.nextRetryDelayMs("CAPTURE"))
+                latest.jpeg.fill(0)
+                RuntimeRecoveryManager.recordFailure("GEMINI_SCREENSHOT")
+                GeminiRobotActivityLog.record("IN", "GEMINI SCREENSHOT ERROR",
+                    "${error.javaClass.simpleName}: ${(error.message ?: "no details").take(160)}")
+                PovertyKillerRuntime.host?.onVisionUnavailable("Gemini screenshot delivery failed; Robot recording continues.")
+                scheduleNextCapture(RuntimeRecoveryManager.nextRetryDelayMs("GEMINI_SCREENSHOT"))
             }
         }
     }
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
-            PovertyKillerRuntime.host?.onVisionUnavailable(
-                "Android screen-capture permission was stopped or revoked."
-            )
+            PovertyKillerRuntime.host?.onVisionUnavailable("Android screen-capture permission was stopped or revoked.")
             stopCapture()
         }
     }
@@ -89,7 +87,7 @@ class Mt5VisionCaptureService : Service() {
         super.onCreate()
         activeInstance = this
         createNotificationChannel()
-        worker = HandlerThread("PK-MT5-Vision").also { it.start() }
+        worker = HandlerThread("PK-Body-Screen-Recorder").also { it.start() }
         handler = Handler(worker!!.looper)
     }
 
@@ -114,11 +112,6 @@ class Mt5VisionCaptureService : Service() {
         }
 
         startAsForeground()
-        val overlayRequested = getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
-            .getBoolean("overlay_enabled", false)
-        if (overlayRequested && (Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this))) {
-            try { startService(Intent(this, OverlayControlService::class.java)) } catch (_: Exception) { }
-        }
         try {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             projection = manager.getMediaProjection(resultCode, resultData)
@@ -136,29 +129,37 @@ class Mt5VisionCaptureService : Service() {
             reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
             projection?.registerCallback(projectionCallback, handler)
             virtualDisplay = projection?.createVirtualDisplay(
-                "POVERTY-KILLER-MT5-Vision",
+                "POVERTY-KILLER-ROBOT-RECORDING",
                 width, height, density,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 reader?.surface, null, handler
             ) ?: throw IllegalStateException("Virtual display could not be created")
-            PovertyKillerRuntimeStatus.setCaptureActive(true, "System B screen observation is active; waiting for the first fresh frame.")
-            com.povertykiller.app.MainActivity.dispatchFromRuntime()
-            handler?.postDelayed(sampleRunnable, INITIAL_SAMPLE_DELAY_MS)
+            reader?.setOnImageAvailableListener({ source ->
+                val image = try { source.acquireLatestImage() } catch (_: Exception) { null }
+                if (image != null) consumeRobotFrame(image)
+            }, handler)
+            BodyScreenRecordingBuffer.clear()
+            BodyScreenFrameCache.clear()
+            PovertyKillerRuntimeStatus.setCaptureActive(true, "Robot rolling screen recording is active; Gemini receives separate still screenshots.")
+            MainActivity.dispatchFromRuntime()
+            handler?.postDelayed(sampleRunnable, INITIAL_GEMINI_DELAY_MS)
         } catch (error: Exception) {
-            PovertyKillerRuntime.host?.onVisionUnavailable(
-                "Screen capture could not start: ${error.javaClass.simpleName}"
-            )
+            PovertyKillerRuntime.host?.onVisionUnavailable("Screen recording could not start: ${error.javaClass.simpleName}")
             stopCapture()
             stopSelf()
         }
         return START_NOT_STICKY
     }
 
-    private fun consumeImage(capturedImage: Image) {
-        var image: Image? = capturedImage
+    /** Captures up to five timestamped frames per second for the Robot's rolling recording. */
+    private fun consumeRobotFrame(capturedImage: Image) {
         var bitmap: Bitmap? = null
         var cropped: Bitmap? = null
         try {
+            val now = System.currentTimeMillis()
+            if (now - lastRobotFrameAtMs < ROBOT_FRAME_INTERVAL_MS) return
+            lastRobotFrameAtMs = now
+
             val plane = capturedImage.planes[0]
             val pixelStride = plane.pixelStride
             val rowStride = plane.rowStride
@@ -168,36 +169,30 @@ class Mt5VisionCaptureService : Service() {
             bitmap.copyPixelsFromBuffer(plane.buffer)
             cropped = if (paddedWidth == width) bitmap else Bitmap.createBitmap(bitmap, 0, 0, width, height)
             val output = ByteArrayOutputStream()
-            if (!cropped.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)) {
-                throw IllegalStateException("JPEG encoding failed")
+            if (!cropped.compress(Bitmap.CompressFormat.JPEG, ROBOT_JPEG_QUALITY, output)) {
+                throw IllegalStateException("Robot frame encoding failed")
             }
             val bytes = output.toByteArray()
-            GeminiRobotActivityLog.record("OUT", "SCREEN CAPTURE", "Fresh display frame encoded for Gemini · ${width}×${height} · ${bytes.size} bytes.")
             if (bytes.isEmpty() || bytes.size > MAX_FRAME_BYTES) {
-                throw IllegalStateException("Captured frame is empty or exceeds the size limit")
-            }
-            // No file is created. The host sends the in-memory frame to Gemini
-            // and clears its byte buffer after synchronous analysis.
-            RuntimeRecoveryManager.recordSuccess("CAPTURE")
-            val host = PovertyKillerRuntime.host
-            if (host == null) {
                 bytes.fill(0)
-                PovertyKillerRuntimeStatus.clearVision("AI host is not connected; AI must WAIT.")
-                com.povertykiller.app.MainActivity.dispatchFromRuntime()
-            } else {
-                host.onVisionFrame(bytes, System.currentTimeMillis())
+                throw IllegalStateException("Robot frame is empty or exceeds the recording buffer limit")
+            }
+            val sequence = BodyScreenRecordingBuffer.append(bytes, now)
+            bytes.fill(0)
+            if (sequence != null) {
+                BodyScreenFrameCache.store(
+                    BodyScreenRecordingBuffer.latest()?.jpeg ?: ByteArray(0), now
+                )
+                RuntimeRecoveryManager.recordSuccess("ROBOT_RECORDING")
             }
         } catch (error: Exception) {
-            RuntimeRecoveryManager.recordFailure("CAPTURE")
-            GeminiRobotActivityLog.record("IN", "FRAME PROCESSING ERROR", "${error.javaClass.simpleName}: ${(error.message ?: "no details").take(180)}")
-            PovertyKillerRuntime.host?.onVisionUnavailable(
-                "Frame processing failed: ${error.javaClass.simpleName}; AI must WAIT."
-            )
-            scheduleNextCapture(RuntimeRecoveryManager.nextRetryDelayMs("CAPTURE"))
+            RuntimeRecoveryManager.recordFailure("ROBOT_RECORDING")
+            GeminiRobotActivityLog.record("IN", "ROBOT RECORDING ERROR",
+                "${error.javaClass.simpleName}: ${(error.message ?: "no details").take(140)}")
         } finally {
             if (cropped != null && cropped !== bitmap) cropped?.recycle()
             bitmap?.recycle()
-            image?.close()
+            capturedImage.close()
         }
     }
 
@@ -205,77 +200,62 @@ class Mt5VisionCaptureService : Service() {
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        } else startForeground(NOTIFICATION_ID, notification)
     }
 
     private fun buildNotification(): Notification {
         val stopIntent = Intent(this, Mt5VisionCaptureService::class.java).setAction(ACTION_STOP)
-        val stopPending = PendingIntent.getService(
-            this, 101, stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val builder = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, CHANNEL_ID)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-        }
+        val stopPending = PendingIntent.getService(this, 101, stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val openApp = PendingIntent.getActivity(this, 102, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val voicePending = PendingIntent.getActivity(this, 103,
             Intent(this, VoicePermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return builder
-            .setSmallIcon(R.drawable.ic_stat_pk)
-            .setContentTitle("POVERTY KILLER  •  MT5 SESSION")
-            .setContentText("Screen capture is active · AI status is shown in the app.")
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID)
+            else @Suppress("DEPRECATION") Notification.Builder(this)
+        return builder.setSmallIcon(R.drawable.ic_stat_pk)
+            .setContentTitle("POVERTY KILLER • ROBOT SCREEN RECORDING")
+            .setContentText("Robot rolling screen recording is active.")
             .setStyle(Notification.BigTextStyle().bigText(
-                "Your System B screen-observation session is active. The latest frame stays in temporary phone memory; visible app text is recorded when Android exposes it."
+                "Robot records a rolling sequence of screen frames in temporary phone memory. Gemini receives separate still screenshots when requested. Nothing is saved to Gallery."
             ))
             .setContentIntent(openApp)
             .setCategory(Notification.CATEGORY_SERVICE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .addAction(android.R.drawable.ic_btn_speak_now, "Voice Talk", voicePending)
-            .addAction(android.R.drawable.ic_media_pause, "Stop Session", stopPending)
+            .addAction(android.R.drawable.ic_media_pause, "Stop Recording", stopPending)
             .build()
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel(
-                CHANNEL_ID, "AI MT5 screen reading", NotificationManager.IMPORTANCE_LOW
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Robot screen recording", NotificationManager.IMPORTANCE_LOW)
             )
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
 
     private fun stopCapture() {
-        BodyScreenFrameCache.clear()
-        // The floating control is an independent user preference; stopping
-        // screen capture must not remove the user's AssistiveTouch bubble.
         handler?.removeCallbacksAndMessages(null)
+        reader?.setOnImageAvailableListener(null, null)
         virtualDisplay?.release()
         virtualDisplay = null
-        reader?.setOnImageAvailableListener(null, null)
         reader?.close()
         reader = null
         val activeProjection = projection
         projection = null
-        try {
-            activeProjection?.unregisterCallback(projectionCallback)
-        } catch (_: Exception) { }
-        try {
-            activeProjection?.stop()
-        } catch (_: Exception) { }
-        PovertyKillerRuntimeStatus.setCaptureActive(false, "System B screen observation stopped.")
-        com.povertykiller.app.MainActivity.dispatchFromRuntime()
-        PovertyKillerRuntime.host?.onVisionUnavailable("AI MT5 screen reading stopped.")
+        try { activeProjection?.unregisterCallback(projectionCallback) } catch (_: Exception) { }
+        try { activeProjection?.stop() } catch (_: Exception) { }
+        BodyScreenRecordingBuffer.clear()
+        BodyScreenFrameCache.clear()
+        lastRobotFrameAtMs = 0L
+        PovertyKillerRuntimeStatus.setCaptureActive(false, "Robot screen recording stopped.")
+        MainActivity.dispatchFromRuntime()
+        PovertyKillerRuntime.host?.onVisionUnavailable("Gemini still-screen capture and Robot screen recording stopped.")
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
-            @Suppress("DEPRECATION")
-            stopForeground(true)
+            @Suppress("DEPRECATION") stopForeground(true)
         }
     }
 
@@ -301,28 +281,24 @@ class Mt5VisionCaptureService : Service() {
 
     companion object {
         @Volatile private var activeInstance: Mt5VisionCaptureService? = null
-
-        /** Compatibility hook; observation cadence belongs to the body, not an AI response. */
         fun requestNextCapture(delayMs: Long) {
-            activeInstance?.scheduleNextCapture(OBSERVATION_INTERVAL_MS)
+            activeInstance?.scheduleNextCapture(delayMs)
         }
-
-        /** Local Robot watch conditions can request an early fresh Gemini observation. */
         fun requestImmediateCapture() {
             activeInstance?.scheduleNextCapture(1_000L, immediate = true)
         }
         const val ACTION_STOP = "com.povertykiller.runtime.STOP_MT5_VISION"
         const val EXTRA_RESULT_CODE = "projection_result_code"
         const val EXTRA_RESULT_DATA = "projection_result_data"
-        private const val CHANNEL_ID = "pk_ai_vision"
+        private const val CHANNEL_ID = "pk_robot_recording"
         private const val NOTIFICATION_ID = 4101
-        private const val PANEL_HIDE_SETTLE_MS = 220L
         private const val MAX_CAPTURE_WIDTH = 1280
         private const val MAX_CAPTURE_HEIGHT = 720
-        private const val INITIAL_SAMPLE_DELAY_MS = 1_000L
-        private const val OBSERVATION_INTERVAL_MS = 1_000L
-        private const val FRAME_TIMEOUT_MS = 12_000L
+        private const val INITIAL_GEMINI_DELAY_MS = 1_000L
+        private const val GEMINI_FRAME_WAIT_RETRY_MS = 250L
+        private const val MAX_GEMINI_FRAME_AGE_MS = 2_000L
+        private const val ROBOT_FRAME_INTERVAL_MS = 200L
         private const val MAX_FRAME_BYTES = 5 * 1024 * 1024
-        private const val JPEG_QUALITY = 78
+        private const val ROBOT_JPEG_QUALITY = 68
     }
 }
