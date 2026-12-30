@@ -140,7 +140,11 @@ class GeminiVisionFrameProcessor(
             account_mode (DEMO,REAL,UNKNOWN), next_action (WAIT,TAP,SWIPE,TYPE_TEXT),
             action_x (number 0..1), action_y (number 0..1), action_end_x (number 0..1),
             action_end_y (number 0..1), action_text (short string),
-            action_reason (short string), visible_order_state (OPEN,PENDING,CLOSED,REJECTED,NONE,UNKNOWN).
+            action_reason (short string), visible_order_state (OPEN,PENDING,CLOSED,REJECTED,NONE,UNKNOWN),
+            command_id (unique stable ID for this deliberate Robot command, or empty for WAIT),
+            verified_command_id (ID of a previous command being assessed, or empty),
+            execution_verification (VERIFIED,FAILED,UNCERTAIN,NOT_APPLICABLE),
+            execution_verification_detail (short evidence-based explanation).
             No markdown fences and no extra fields.
         """.trimIndent()
         val parsed = try {
