@@ -123,6 +123,15 @@ object BodyStrategyEvaluator {
         val stopPips = if (direction == "BUY") (input.currentPrice - swing.minOf { it.low }) / PIP
             else (swing.maxOf { it.high } - input.currentPrice) / PIP
         if (!stopPips.isFinite() || stopPips !in 12.0..18.0) return wait("Structural stop does not fit the owner's 12–18 pip range.")
+        val maxEmaDistance = maxOf(12.0, minOf(60.0, 1.5 * atrPips))
+        if (kotlin.math.abs(input.currentPrice - m15Fast) / PIP > maxEmaDistance) return wait("Entry is too far from EMA 50; chasing is blocked.")
+        val recentStructure = h1.dropLast(1).takeLast(20)
+        val nextStructureDistance = if (direction == "BUY") {
+            recentStructure.map { it.high }.filter { it > input.currentPrice }.minOrNull()?.let { (it - input.currentPrice) / PIP }
+        } else {
+            recentStructure.map { it.low }.filter { it < input.currentPrice }.maxOrNull()?.let { (input.currentPrice - it) / PIP }
+        }
+        if (nextStructureDistance != null && nextStructureDistance < stopPips * 2.0) return wait("Less than 2R room remains before nearby H1 structure.")
         val minimumBreak = maxOf(2.0, 1.5 * input.spreadPips, 0.15 * atrPips)
         val breakoutPips = if (direction == "BUY") (h1Last.close - resistance) / PIP else (support - h1Last.close) / PIP
         if (breakoutPips < minimumBreak) return wait("Structure break is too small relative to spread and ATR.")
@@ -130,7 +139,8 @@ object BodyStrategyEvaluator {
         reasons += "Five-candle H1 structure break confirmed."
         reasons += "M15 candle and RSI confirmation aligned."
         reasons += "Session, spread, daily limits and structural stop passed."
-        return BodyStrategyAssessment(direction, BodyStrategyLibrary.ownerEurUsdV1.id, 0.80, reasons, stopPips)
+        reasons += "Signal strength is rule-based and not statistically calibrated; confidence is not claimed."
+        return BodyStrategyAssessment(direction, BodyStrategyLibrary.ownerEurUsdV1.id, 0.0, reasons, stopPips)
     }
 
     private fun completed(candles: List<BodyCandle>) = candles.filter { it.completed }
