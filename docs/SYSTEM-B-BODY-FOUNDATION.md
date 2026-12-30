@@ -13,11 +13,13 @@ Preserve the existing project, dashboard appearance, package identity, and worki
 ### 1. Continuous screen observation
 
 - Provide a user-started screen observation/recording session using Android's supported MediaProjection permission flow.
-- While the session is active, acquire fresh screen frames on a continuous schedule with a target of one observation per second.
+- While the session is active, the Robot receives a continuous rolling screen recording stream (target up to five timestamped frames per second) in bounded memory. The Robot recording is separate from Gemini still screenshots.
+- Gemini receives individual still screenshots only when its own screenshot schedule requests them; Gemini response timing must never pause or slow the Robot recording stream.
+- The rolling Robot recording is temporary and memory-bounded by default, not a permanent Gallery video. Do not silently create permanent video or screenshot archives.
 - Read the visible screen and collect useful changes, rather than treating a single screenshot as the whole session.
 - Filter observations into useful events and state: current foreground app, visible screen text, detected changes, task progress, and visible outcomes.
 - Keep observation processing separate from task execution so that recording/observation does not freeze or block commands.
-- Use bounded memory and release frame buffers promptly. Do not silently create permanent video or screenshot archives; raw recording retention requires an explicit owner decision.
+- Use bounded memory and release frame buffers promptly. Keep the Robot rolling recording separate from Gemini still-image delivery; permanent recording retention requires an explicit owner decision.
 - Clearly report when capture permission is absent, revoked, the screen is unavailable, or observations are stale. Never claim to see a screen that is not actually being captured.
 
 ### 2. Voice conversation and command listening
@@ -33,7 +35,8 @@ Preserve the existing project, dashboard appearance, package identity, and worki
 - Use Android Accessibility for supported visible-screen actions such as taps, swipes, and text entry.
 - Maintain a task lifecycle: received, understood, queued, running, action-dispatched, outcome-observed, verified, failed, or cancelled.
 - A request to open an app (for example MetaTrader 5) must result in a real app-open action and a fresh observation confirming what appeared.
-- A tap being dispatched is not proof that the intended screen change or trade occurred. Verify the resulting visible state before reporting completion.
+- A tap being dispatched is not proof that the intended screen change or trade occurred. Verify the Android gesture callback and resulting visible state before reporting completion.
+- Support semantic clicks on visible Accessibility labels as well as coordinate taps, swipes, and focused text entry.
 - Keep actions available to the body controller through a documented command interface.
 
 ### 4. Persistent memory and learning records
@@ -53,7 +56,8 @@ Preserve the existing project, dashboard appearance, package identity, and worki
 
 ## Independence and concurrency
 
-- Screen observation must continue while voice commands are received and tasks are executed, subject to Android permission and device resource limits.
+- Robot rolling screen recording must continue while voice commands are received and tasks are executed, subject to Android permission and device resource limits.
+- Gemini still screenshots must be a separate consumer of the capture session and must not own or gate Robot recording.
 - Voice listening must not cancel or pause an unrelated running task.
 - Task execution must not block the observation pipeline.
 - Use bounded queues, explicit task ownership, cancellation, timeouts, and persistent task state.
