@@ -400,7 +400,9 @@ class OverlayControlService : Service() {
             if (expectedPhase != "READY_BUY") {
                 val pending = GeminiGuidanceMemory(applicationContext).readPendingGuidanceTask()
                 val latest = RobotExecutionLedger(applicationContext).latest()
-                if (pending != null || latest?.optString("stage") != "VERIFIED") {
+                val queuedAt = testPrefs.getLong("queuedAt", 0L)
+                val previousVerified = pending == null && latest?.optString("stage") == "VERIFIED" && latest.optLong("updatedAt", 0L) >= queuedAt
+                if (!previousVerified) {
                     val stage = latest?.optString("stage").orEmpty().ifBlank { "WAITING" }
                     val screenshot = latest?.optString("screenshotPath").orEmpty()
                     GeminiRobotActivityLog.record(
@@ -439,7 +441,7 @@ class OverlayControlService : Service() {
                 .toString()
             try {
                 val task = GeminiGuidanceMemory(applicationContext).saveGuidanceTask(instruction, "EXECUTE_ORDER")
-                testPrefs.edit().putString("phase", nextPhase).apply()
+                testPrefs.edit().putString("phase", nextPhase).putLong("queuedAt", System.currentTimeMillis()).apply()
                 GeminiRobotActivityLog.record(
                     "OUT", "DEMO PRESS TEST QUEUED",
                     "TEST $action 0.01 · task=${task.id} · waiting for screenshot-guided visible MT5 control."
