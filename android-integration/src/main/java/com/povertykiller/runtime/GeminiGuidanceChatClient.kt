@@ -117,6 +117,7 @@ class GeminiGuidanceChatClient(
                         require(instruction.isNotBlank() && instruction.length <= 700)
                         val queued = guidanceMemory.saveGuidanceTask(instruction)
                         GeminiRobotActivityLog.record("OUT", "CHAT → ROBOT TASK", "Queued " + queued.id + ": " + queued.instruction.take(180))
+                        Mt5VisionCaptureService.requestImmediateCapture()
                     }
                     "CLEAR" -> {
                         val active = guidanceMemory.readPendingGuidanceTask()
