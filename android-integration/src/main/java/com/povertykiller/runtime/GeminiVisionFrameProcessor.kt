@@ -302,7 +302,7 @@ class GeminiVisionFrameProcessor(
                 if (id.isBlank() || type !in setOf("PRICE_ABOVE", "PRICE_BELOW", "CANDLE_CLOSE", "TIME_AT", "PNL_ABOVE", "PNL_BELOW", "SPREAD_ABOVE", "SPREAD_BELOW", "TEXT_CONTAINS") ||
                     !value.isFinite() || (type !in setOf("PNL_ABOVE", "PNL_BELOW", "TEXT_CONTAINS") && value <= 0.0) ||
                     (type == "TEXT_CONTAINS" && item.optString("match").isBlank())
-                ) null else RobotWatchCondition(id, type, value, item.optString("reason", "").take(120))
+                ) null else RobotWatchCondition(id, type, value, item.optString("reason", "").take(120), item.optString("match", "").take(80))
             }
         }.orEmpty()
         guidanceMemory?.saveRuntimeState("trade", JSONObject()
