@@ -53,9 +53,10 @@ class GeminiVisionFrameProcessor(
             "Task ID: ${it.id}\nTask kind: ${it.kind}\nUser-authorized task: ${it.instruction}\nCreated at: ${it.createdAtEpochMs}\nExpires at: ${if (it.expiresAtEpochMs > 0L) it.expiresAtEpochMs else "until user cancels or replaces it"}"
         } ?: "No active conversational Robot task."
         val foregroundPackage = Mt5RobotAccessibilityService.activePackage()
-        val pendingExecution = executionLedger?.latest()?.takeIf {
+        val pendingExecutionRecord = executionLedger?.latest()?.takeIf {
             it.optString("stage") in setOf("DISPATCHING", "AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN")
-        }?.let {
+        }
+        val pendingExecution = pendingExecutionRecord?.let {
             "Command ID: ${it.optString("id")}\nCurrent stage: ${it.optString("stage")}\n" +
                 "Original dispatch detail: ${it.optString("dispatchDetail").ifBlank { it.optString("detail") }}"
         } ?: "No command is currently awaiting visual verification."
@@ -212,7 +213,8 @@ class GeminiVisionFrameProcessor(
             execution_verification (VERIFIED,FAILED,UNCERTAIN,NOT_APPLICABLE),
             execution_verification_detail (short evidence-based explanation),
             guidance_task_id (exact active task ID or empty),
-            guidance_task_status (ACTIVE,COMPLETED,NEEDS_USER,NOT_APPLICABLE).
+            guidance_task_status (ACTIVE,COMPLETED,NEEDS_USER,NOT_APPLICABLE),
+            guidance_task_evidence (short description of what is visibly confirmed in this screenshot, or empty).
             No markdown fences and no extra fields.
         """.trimIndent()
         val parsed = try {
@@ -269,6 +271,7 @@ class GeminiVisionFrameProcessor(
         val executionVerificationDetail = parsed.optString("execution_verification_detail", "").take(200)
         val guidanceTaskId = parsed.optString("guidance_task_id", "").trim().take(100)
         val guidanceTaskStatus = parsed.optString("guidance_task_status", "NOT_APPLICABLE").uppercase()
+        val guidanceTaskEvidence = parsed.optString("guidance_task_evidence", "").trim().take(220)
         val identityOk = visible
         val decisionOk = decision in setOf("BUY", "SELL", "WAIT")
         val confidenceOk = confidence.isFinite() && confidence in 0.0..1.0
@@ -304,11 +307,23 @@ class GeminiVisionFrameProcessor(
         } else {
             "Gemini could not verify a clear MT5 screen or valid reasoning response. AI must WAIT."
         }
-        if (accepted && guidanceTaskStatus == "COMPLETED" && activeGuidanceTask != null &&
-            guidanceTaskId == activeGuidanceTask.id
-        ) {
+        val taskCompletionEvidenceOk = accepted &&
+            activeGuidanceTask != null &&
+            activeGuidanceTask.kind == "MT5_CONTROL" &&
+            guidanceTaskId == activeGuidanceTask.id &&
+            guidanceTaskEvidence.isNotBlank() &&
+            robotAction == "WAIT" &&
+            (pendingExecutionRecord == null ||
+                (verifiedCommandId == pendingExecutionRecord.optString("id") &&
+                    executionVerification == "VERIFIED" &&
+                    executionVerificationDetail.isNotBlank()))
+        if (guidanceTaskStatus == "COMPLETED" && activeGuidanceTask?.kind == "MONITORING") {
+            GeminiRobotActivityLog.record("BLOCKED", "MONITORING TASK RETAINED", "Ongoing monitoring tasks remain active until the user cancels or replaces them.")
+        } else if (guidanceTaskStatus == "COMPLETED" && !taskCompletionEvidenceOk && activeGuidanceTask != null) {
+            GeminiRobotActivityLog.record("BLOCKED", "TASK COMPLETION NOT VERIFIED", "Completion was withheld because this screenshot did not include sufficient matching task evidence.")
+        } else if (taskCompletionEvidenceOk && activeGuidanceTask != null) {
             if (guidanceMemory?.clearGuidanceTask(activeGuidanceTask.id) == true) {
-                GeminiRobotActivityLog.record("IN", "CHAT TASK COMPLETED", "Gemini visually confirmed completion of " + activeGuidanceTask.id + ".")
+                GeminiRobotActivityLog.record("IN", "CHAT TASK COMPLETED", "Gemini supplied matching visible evidence for " + activeGuidanceTask.id + ": " + guidanceTaskEvidence)
             }
         }
         if (accepted && guidanceTaskStatus == "NEEDS_USER" && activeGuidanceTask != null &&
