@@ -84,6 +84,14 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running and waiting for MT5 to be in the foreground.")
             return
         }
+        val activeTestTask = GeminiGuidanceMemory(appContext).readPendingGuidanceTask()
+        if (activeTestTask?.kind != "EXECUTE_ORDER") {
+            PovertyKillerRuntimeStatus.setRobotRunning(
+                true,
+                "Manual DEMO press-test mode: no active TEST BUY/SELL/CLOSE command. Robot hands are idle; no strategy or monitoring action is allowed."
+            )
+            return
+        }
         if (result.capturedAtEpochMs == lastConsumedFrameAt) return
         lastConsumedFrameAt = result.capturedAtEpochMs
         val unresolved = ledger.latest()?.takeIf {
