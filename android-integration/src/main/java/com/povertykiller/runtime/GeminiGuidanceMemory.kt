@@ -57,7 +57,6 @@ class GeminiGuidanceMemory(context: Context) {
         approved
     }
 
-    @Synchronized
     /** An explicit user request from Gemini Guidance Chat for visible Robot/monitoring work. */
     @Synchronized
     fun saveGuidanceTask(instruction: String): PendingGuidanceTask {
@@ -98,6 +97,7 @@ class GeminiGuidanceMemory(context: Context) {
         return prefs.edit().remove(KEY_PENDING_GUIDANCE_TASK).commit()
     }
 
+    @Synchronized
     fun readApprovedMindset(): ApprovedMindset? {
         val raw = prefs.getString(KEY_APPROVED_MINDSET, null) ?: return null
         return try {
