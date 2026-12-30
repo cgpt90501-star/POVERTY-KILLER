@@ -494,6 +494,17 @@ def test_owner_authorized_order_tasks_require_visual_ticket_and_execution_verifi
     assert 'ticket validation' in brain
     assert 'execution verification' in brain
     assert 'APPROVE AS MINDSET' in chat
+    assert 'CLOSE needs a visible position ticket or explicit position volume.' in chat
+    assert 'MODIFY needs at least one explicit new SL or TP value.' in chat
+    assert 'owner_instruction_verbatim in BOSS STATE as the highest operating authority' in chat
+    memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    assert 'fun saveOwnerInstruction(instruction: String)' in memory
+    assert 'readOwnerInstruction()' in memory
+    assert 'owner_instruction_verbatim' in memory
+    assert 'showOwnerInstructionEditor()' in overlay
+    assert 'saveOwnerInstruction(exact)' in overlay
+    assert 'The exact owner_instruction_verbatim field in BOSS STATE' in brain
 
 
 def test_active_chat_task_can_authorize_chart_timeframe_changes_without_being_overridden_by_default_guidance():
