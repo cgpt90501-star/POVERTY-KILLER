@@ -6,7 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.ArrayDeque
 
-/** Separate market conversation. User messages become trading guidance for the vision brain; chat replies never drive Robot directly. */
+/** Separate market conversation. Only a Gemini-authored proposal explicitly approved by the user becomes persistent mindset; chat never drives Robot directly. */
 class GeminiGuidanceChatClient(
     private val keyStore: GeminiApiKeyStore,
     private val guidanceMemory: GeminiGuidanceMemory
