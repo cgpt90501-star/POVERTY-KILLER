@@ -69,7 +69,7 @@ object BodyStrategyEvaluator {
         val h4 = completed(input.h4)
         val h1 = completed(input.h1)
         val m15 = completed(input.m15)
-        if (h4.size < 200 || h1.size < 200 || m15.size < 20) return wait("Insufficient completed candles for EMA 50/200 and RSI/ATR 14.")
+        if (h4.size < 200 || h1.size < 200 || m15.size < 50) return wait("Insufficient completed candles for EMA 50/200 and RSI/ATR 14.")
         if (!fresh(h4.last(), input.nowEpochMs, MAX_H4_AGE_MS) ||
             !fresh(h1.last(), input.nowEpochMs, MAX_H1_AGE_MS) ||
             !fresh(m15.last(), input.nowEpochMs, MAX_M15_AGE_MS)
@@ -110,10 +110,13 @@ object BodyStrategyEvaluator {
         val rsiBuy = rsi in 40.0..70.0
         val rsiSell = rsi in 30.0..60.0
 
+        val retestTolerance = maxOf(2.0, 0.15 * atrPips) * PIP
+        val bullishRetest = m15Last.low <= resistance + retestTolerance && m15Last.close > resistance
+        val bearishRetest = m15Last.high >= support - retestTolerance && m15Last.close < support
         val direction = when {
-            bullishTrend && bullishBreak && bullishCandle && rsiBuy && m15Last.close > m15Fast -> "BUY"
-            bearishTrend && bearishBreak && bearishCandle && rsiSell && m15Last.close < m15Fast -> "SELL"
-            else -> return wait("Trend, five-candle structure break, M15 confirmation and RSI evidence do not align.")
+            bullishTrend && bullishBreak && bullishRetest && bullishCandle && rsiBuy && m15Last.close > m15Fast -> "BUY"
+            bearishTrend && bearishBreak && bearishRetest && bearishCandle && rsiSell && m15Last.close < m15Fast -> "SELL"
+            else -> return wait("Trend, five-candle structure break, M15 retest, candle confirmation and RSI evidence do not align.")
         }
 
         val swing = m15.takeLast(5)
