@@ -1,17 +1,34 @@
 # POVERTY KILLER
 
-A lightweight cTrader-based trading application. Initial development and verification are DEMO-only. LIVE execution remains disabled unless the owner explicitly authorizes it.
+POVERTY KILLER is being rebuilt as two separate systems under the owner's control.
 
-## Upload locations
+## System A — Isaac Brainy Formation and Control
 
-- `design/dashboard-reference/`: upload the approved dashboard image as `dashboard-reference.png` (JPG/WebP also accepted if extension is retained).
-- `dashboard-code/`: upload the dashboard implementation source code, preserving its original extension.
-- `docs/`: architecture and implementation requirements.
+The owner-level controller. It will coordinate the project and later assign work to the Gemini worker.
 
-Never commit passwords, API secrets, access tokens, refresh tokens, or broker credentials.
+## System B — Upgraded Android Body
 
-## Core architecture
+The Android body is built independently of Gemini. It provides:
 
-Manual execution, AI trading and the rule-based Robot engine remain separate modes. They share one cTrader connection, one market-data gateway, cached historical candles, streaming updates where supported, local indicator calculations, shared risk validation and idempotent order execution. Avoid repeated candle/tick polling and duplicate orders.
+- User-approved MT5 screen capture and a bounded rolling frame buffer.
+- On-device screen text recognition.
+- Android Accessibility hands for permitted visible-screen actions.
+- Local voice commands and spoken replies.
+- Durable owner, observation, and learning memory.
+- A structured trading-strategy research catalog.
+- A local evidence-based EUR/USD strategy evaluator that returns BUY, SELL, or WAIT when complete verified candle evidence is supplied.
 
-Initial instrument: EUR/USD. DEMO only during development and testing. LIVE stays disabled until explicitly authorized.
+## Gemini worker
+
+Gemini adapters are preserved in the repository but are not activated in the body-only build. They can be connected later through the runtime interfaces after the body foundation is verified.
+
+## Operating boundaries
+
+- MT5 is the visible trading surface. No broker API, MQL5 Expert Advisor, or external execution gateway is introduced in this body phase.
+- Screen capture requires Android permission and cannot read a hidden or covered MT5 window.
+- The rolling frame buffer is temporary phone memory, not an MP4 recording.
+- OCR text is not automatically verified OHLC market data.
+- Strategy templates are not proof of profitability. The body must collect measured DEMO results before a strategy can be reviewed.
+- No live trading is enabled by this body foundation.
+
+See [SYSTEM_B_BODY_SPEC.md](SYSTEM_B_BODY_SPEC.md) for the implementation details and current completion boundary.
