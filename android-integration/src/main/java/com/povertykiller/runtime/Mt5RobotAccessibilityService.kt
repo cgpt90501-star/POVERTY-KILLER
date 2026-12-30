@@ -29,7 +29,12 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
                     Mt5VisionCaptureService.requestImmediateCapture()
                 }
             }
-            watcherHandler.postDelayed(this, LOCAL_WATCHDOG_INTERVAL_MS)
+            val delay = if (RobotLocalObservationEngine.hasActiveWatchConditions(applicationContext)) {
+                LOCAL_WATCHDOG_INTERVAL_MS
+            } else {
+                IDLE_WATCHDOG_INTERVAL_MS
+            }
+            watcherHandler.postDelayed(this, delay)
         }
     }
 
@@ -156,6 +161,7 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
         @Volatile
         private var lastWindowPackage: String = ""
         private const val LOCAL_WATCHDOG_INTERVAL_MS = 1_000L
+        private const val IDLE_WATCHDOG_INTERVAL_MS = 10_000L
 
         fun isEnabled(context: Context): Boolean {
             val enabled = Settings.Secure.getString(
