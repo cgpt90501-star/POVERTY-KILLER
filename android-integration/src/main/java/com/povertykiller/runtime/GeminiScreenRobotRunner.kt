@@ -19,7 +19,7 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
         latest = result
         val pending = ledger.latest()
         val freshEvidenceForPending = pending != null &&
-            pending.optString("stage") in setOf("AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN") &&
+            pending.optString("stage") in setOf("DISPATCHING", "AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN") &&
             result.capturedAtEpochMs > pending.optLong("updatedAt", 0L)
         if (freshEvidenceForPending && pending != null) {
             ledger.record(pending.optString("id"), "FRESH_EVIDENCE_RECEIVED",
