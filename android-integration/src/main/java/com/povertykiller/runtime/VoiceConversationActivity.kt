@@ -17,8 +17,7 @@ import androidx.core.content.ContextCompat
 import java.util.Locale
 
 /**
- * Voice conversation shell. Speech is routed only to the AI conversation port;
- * it cannot directly create or execute Robot instructions.
+ * Voice conversation shell. Spoken commands enter the independent local body controller.
  */
 class VoiceConversationActivity : Activity(), TextToSpeech.OnInitListener {
     private var recognizer: SpeechRecognizer? = null
@@ -69,8 +68,7 @@ class VoiceConversationActivity : Activity(), TextToSpeech.OnInitListener {
                     val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                     if (spoken.isBlank()) { status.text = "I did not hear a clear question."; return }
                     transcript.text = "You: $spoken"
-                    val reply = PovertyKillerRuntime.host?.onVoiceMessage(spoken)
-                        ?: "I heard you, but the AI brain is not connected yet. I cannot analyse the chart until it is connected."
+                    val reply = BodyCommandController.handle(applicationContext, spoken)
                     transcript.append("\n\nPOVERTY KILLER: $reply")
                     status.text = "Conversation response"
                     if (ttsReady) speaker?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "pk_voice_reply")
