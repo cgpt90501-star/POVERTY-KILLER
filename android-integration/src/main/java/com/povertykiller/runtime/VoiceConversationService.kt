@@ -19,11 +19,11 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.core.content.ContextCompat
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /**
  * Background, user-started voice conversation. It never opens an Activity over MT5.
- * Until an AI provider is connected, it can acknowledge speech but cannot analyse
- * the live chart or provide trading decisions.
+ * Spoken messages use the same Gemini Guidance Chat task bridge as typed messages.
  */
 class VoiceConversationService : Service(), TextToSpeech.OnInitListener {
     private val handler = Handler(Looper.getMainLooper())
@@ -33,6 +33,8 @@ class VoiceConversationService : Service(), TextToSpeech.OnInitListener {
     private var listening = false
     private var speaking = false
     private var stopped = false
+    private val guidanceExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "PK-Gemini-Voice").apply { isDaemon = true } }
+    private val guidanceClient by lazy { GeminiGuidanceChatClient(GeminiApiKeyStore(applicationContext), GeminiGuidanceMemory(applicationContext)) }
 
     override fun onCreate() {
         super.onCreate()
@@ -123,12 +125,21 @@ class VoiceConversationService : Service(), TextToSpeech.OnInitListener {
                         listening = false
                         val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                         if (spoken.isBlank()) { handler.postDelayed({ beginListening() }, 500); return }
-                        val reply = PovertyKillerRuntime.host?.onVoiceMessage(spoken)
-                            ?: "I heard you. The AI brain is not connected yet, so I cannot analyse the live MT5 chart or give chart-based trading decisions."
-                        updateNotification("You said: " + spoken.take(75))
-                        if (ttsReady) {
-                            speaker?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
-                        } else handler.postDelayed({ beginListening() }, 500)
+                        updateNotification("Sending your message to Gemini…")
+                        guidanceExecutor.execute {
+                            val reply = try { guidanceClient.send(spoken) }
+                            catch (error: Exception) {
+                                "I couldn't reach Gemini: " + (error.message ?: error.javaClass.simpleName).take(160)
+                            }
+                            handler.post {
+                                if (!stopped) {
+                                    updateNotification("Gemini replied to: " + spoken.take(55))
+                                    if (ttsReady) {
+                                        speaker?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
+                                    } else handler.postDelayed({ beginListening() }, 500)
+                                }
+                            }
+                        }
                     }
                     override fun onPartialResults(partialResults: android.os.Bundle?) {}
                     override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
@@ -178,6 +189,7 @@ class VoiceConversationService : Service(), TextToSpeech.OnInitListener {
         recognizer = null
         try { speaker?.stop(); speaker?.shutdown() } catch (_: Exception) {}
         speaker = null
+        guidanceExecutor.shutdownNow()
         super.onDestroy()
     }
 
