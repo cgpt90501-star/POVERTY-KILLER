@@ -70,6 +70,51 @@ class GeminiGuidanceMemory(context: Context) {
     fun readMindsetHistoryJson(): String = readMindsetHistory().toString()
 
     @Synchronized
+    fun saveVerifiedProcedure(
+        commandId: String,
+        dispatchDetail: String,
+        verificationDetail: String,
+        symbol: String,
+        timeframe: String,
+        verifiedAtEpochMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (commandId.isBlank() || dispatchDetail.isBlank() || verificationDetail.isBlank()) return false
+        val history = readProcedureHistory()
+        if ((0 until history.length()).any { history.optJSONObject(it)?.optString("commandId") == commandId }) {
+            return true
+        }
+        history.put(JSONObject()
+            .put("commandId", commandId.take(80))
+            .put("verifiedAtEpochMs", verifiedAtEpochMs)
+            .put("mindsetVersion", readApprovedMindset()?.version ?: 0L)
+            .put("symbol", symbol.uppercase().take(16))
+            .put("timeframe", timeframe.uppercase().take(8))
+            .put("dispatch", dispatchDetail.take(240))
+            .put("verification", verificationDetail.take(240)))
+        while (history.length() > MAX_VERIFIED_PROCEDURES) history.remove(0)
+        return prefs.edit().putString(KEY_VERIFIED_PROCEDURES, history.toString()).commit()
+    }
+
+    @Synchronized
+    fun readVerifiedProcedures(): String {
+        val history = readProcedureHistory()
+        return (0 until history.length()).mapNotNull { index ->
+            val item = history.optJSONObject(index) ?: return@mapNotNull null
+            "Verified procedure on ${item.optString("symbol")} ${item.optString("timeframe")}: " +
+                "${item.optString("dispatch")} Result: ${item.optString("verification")} " +
+                "(mindset v${item.optLong("mindsetVersion")})."
+        }.joinToString("\\n").take(MAX_PROCEDURE_CONTEXT_CHARS)
+    }
+
+    @Synchronized
+    fun readVerifiedProcedureHistoryJson(): String = readProcedureHistory().toString()
+
+    private fun readProcedureHistory(): JSONArray {
+        val raw = prefs.getString(KEY_VERIFIED_PROCEDURES, null) ?: return JSONArray()
+        return try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+    }
+
+    @Synchronized
     fun saveLatestMarketContext(context: String) {
         prefs.edit().putString(KEY_MARKET_CONTEXT, context.trim().take(1200)).apply()
     }
@@ -90,10 +135,13 @@ class GeminiGuidanceMemory(context: Context) {
         private const val KEY_MINDSET_VERSION = "approved_mindset_version"
         private const val KEY_APPROVED_MINDSET = "approved_mindset_current"
         private const val KEY_MINDSET_HISTORY = "approved_mindset_history"
+        private const val KEY_VERIFIED_PROCEDURES = "verified_mt5_procedures"
         private const val MAX_NOTES = 12
         private const val MAX_NOTE_CHARS = 700
         private const val MAX_TOTAL_CHARS = 3200
         private const val MAX_MINDSET_CHARS = 1200
         private const val MAX_MINDSET_VERSIONS = 20
+        private const val MAX_VERIFIED_PROCEDURES = 30
+        private const val MAX_PROCEDURE_CONTEXT_CHARS = 3600
     }
 }
