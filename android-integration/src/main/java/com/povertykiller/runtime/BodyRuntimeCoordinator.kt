@@ -20,6 +20,22 @@ object BodyRuntimeCoordinator {
         }
     }
 
+    fun assessMarket(context: Context, evidence: BodyMarketEvidence): BodyStrategyAssessment {
+        val assessment = BodyStrategyEvaluator.assess(evidence)
+        BodyMemoryStore.add(
+            context,
+            "LOCAL_STRATEGY_ASSESSMENT",
+            "decision=" + assessment.decision + "; strategy=" + assessment.strategyId +
+                "; confidence=" + assessment.confidence + "; reasons=" + assessment.reasons.joinToString(" | "),
+            "SYSTEM_B_LOCAL_STRATEGY",
+            if (assessment.decision == "WAIT") "WAIT" else "SIGNAL_ONLY"
+        )
+        return assessment
+    }
+
+    fun recordWorkerLesson(context: Context, lesson: String, strategyId: String, evidence: String = ""): String =
+        BodyLearningEngine.recordLesson(context, lesson, source = "GEMINI_WORKER", strategyId = strategyId, evidence = evidence)
+
     fun status(context: Context): String {
         val lessons = BodyLearningEngine.recentLessons(context, 100).size
         val strategies = BodyStrategyCatalog.snapshot(context).length()
