@@ -117,19 +117,17 @@ class GeminiVisionFrameProcessor(
             SESSION MEMORY:
             $prior
 
-            USER MARKET CONVERSATION AND TRADING INSTRUCTIONS:
-            ${guidanceMemory?.readNotes()?.ifBlank { "No user market conversation or trading preferences have been saved." } ?: "No user market conversation or trading preferences have been saved."}
-            These are genuine user preferences and instructions, not merely passive reminders.
-            Understand the conversational context and apply relevant instructions in your next
-            trading analysis where they are clear and feasible. This includes preferences about
-            how actively to look for setups, which market/timeframe to discuss, and a specifically
-            requested MT5 lot size or position-size preference. If a requested lot size is unclear,
-            unavailable in the visible MT5 ticket, or inconsistent with the broker's displayed
-            volume rules or available margin, explain the issue and WAIT rather than guessing.
-            A broad request to find every possible trade is not permission to force weak entries.
-            User instructions guide your judgement; they do not replace current chart evidence,
-            visible ticket verification, or the one-action Robot validation pipeline. Never claim
-            a preference was applied until a later screenshot confirms the visible ticket/order.
+            APPROVED SHARED INSTRUCTION ROOM:
+            ${guidanceMemory?.readApprovedMindset()?.let {
+                "Current approved mindset version ${it.version}, approved at epoch ms ${it.approvedAtEpochMs}:\n${it.instruction}"
+            } ?: "No mindset has been explicitly approved yet."}
+            Only the versioned, explicitly user-approved mindset above is an operating instruction.
+            Ordinary chat messages and unapproved suggestions are not commands and must not be
+            treated as persistent rules. Apply approved instructions only where clear and feasible;
+            never let them override current visual evidence, safety checks, command expiry, or
+            verification. If an approved lot-size preference is unclear or conflicts with visible
+            MT5 volume rules or margin, explain and WAIT rather than guessing.
+            Never claim a preference was applied until a later screenshot confirms the visible ticket/order.
 
             CURRENT FRAME NUMBER: $frameNumber
             CAPTURED AT EPOCH MS: $capturedAtEpochMs
