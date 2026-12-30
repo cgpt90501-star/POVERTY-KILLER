@@ -10,6 +10,35 @@ import java.security.MessageDigest
 import java.util.ArrayDeque
 
 /** Stateful Gemini agent adapter with bounded session memory and no broker execution. */
+/** In-memory latest MT5 frame shared by chat and autonomous Gemini calls; never written to disk. */
+object LatestMt5FrameCache {
+    private const val MAX_AGE_MS = 45_000L
+    @Volatile private var latestJpeg: ByteArray? = null
+    @Volatile private var capturedAtEpochMs: Long = 0L
+
+    @Synchronized
+    fun update(jpeg: ByteArray, capturedAt: Long) {
+        latestJpeg?.fill(0)
+        latestJpeg = jpeg.copyOf()
+        capturedAtEpochMs = capturedAt
+    }
+
+    @Synchronized
+    fun snapshot(now: Long = System.currentTimeMillis()): Pair<ByteArray, Long>? {
+        val current = latestJpeg ?: return null
+        val age = now - capturedAtEpochMs
+        if (age !in 0L..MAX_AGE_MS) return null
+        return current.copyOf() to capturedAtEpochMs
+    }
+
+    @Synchronized
+    fun clear() {
+        latestJpeg?.fill(0)
+        latestJpeg = null
+        capturedAtEpochMs = 0L
+    }
+}
+
 class GeminiVisionFrameProcessor(
     private val keyStore: GeminiApiKeyStore,
     private val guidanceMemory: GeminiGuidanceMemory? = null,
@@ -45,6 +74,7 @@ class GeminiVisionFrameProcessor(
         if (capturedAtEpochMs <= 0L || System.currentTimeMillis() - capturedAtEpochMs > MAX_FRAME_AGE_MS) {
             throw IllegalArgumentException("The MT5 screen frame is stale. AI must WAIT.")
         }
+        LatestMt5FrameCache.update(jpeg, capturedAtEpochMs)
         frameNumber += 1
         GeminiRobotActivityLog.record("OUT", "FRAME → GEMINI", "Sending fresh MT5 screen frame #$frameNumber (${jpeg.size} bytes, captured ${capturedAtEpochMs}). Image stays in memory; no screenshot is saved by the monitor.")
         val prior = sessionHistory.joinToString("\n") { "- $it" }.ifBlank { "No previous observations in this session." }
@@ -426,6 +456,7 @@ class GeminiVisionFrameProcessor(
                         ?: parseGeminiRetryDelayMs(responseText)
                         ?: rateLimitBackoffMs
                     nextRequestAllowedAtMs = System.currentTimeMillis() + retryDelayMs
+                    guidanceMemory?.saveQuotaState(nextRequestAllowedAtMs, "HTTP $status")
                     rateLimitBackoffMs = (retryDelayMs * 2L).coerceAtMost(MAX_RATE_LIMIT_BACKOFF_MS)
                     GeminiRobotActivityLog.record(
                         "IN", "GEMINI RETRY SCHEDULED",
@@ -438,6 +469,7 @@ class GeminiVisionFrameProcessor(
                     if (!detail.isNullOrBlank()) ": " + detail.take(220) else ".")
             }
             nextRequestAllowedAtMs = 0L
+            guidanceMemory?.saveQuotaState(0L, "CLEAR")
             rateLimitBackoffMs = 15_000L
             return JSONObject(responseText)
         } catch (error: SocketTimeoutException) {

@@ -24,8 +24,15 @@ class GeminiGuidanceChatClient(
             contents.put(JSONObject().put("role", role)
                 .put("parts", JSONArray().put(JSONObject().put("text", text))))
         }
-        contents.put(JSONObject().put("role", "user")
-            .put("parts", JSONArray().put(JSONObject().put("text", clean))))
+        val userParts = JSONArray().put(JSONObject().put("text", clean))
+        val latestFrame = LatestMt5FrameCache.snapshot()
+        if (latestFrame != null) {
+            userParts.put(JSONObject().put("inline_data", JSONObject()
+                .put("mime_type", "image/jpeg")
+                .put("data", android.util.Base64.encodeToString(latestFrame.first, android.util.Base64.NO_WRAP))))
+            latestFrame.first.fill(0)
+        }
+        contents.put(JSONObject().put("role", "user").put("parts", userParts))
         val system = """
             You are GEMINI, the boss/main controller trader of POVERTY KILLER. The owner is above you. The Robot is your Android body: eyes, hands, local watcher and persistent memory. You make trading and navigation decisions; do not describe yourself as merely an advisor or observer. Treat the exact owner instruction and approved mindset in BOSS STATE as operating authority. Preserve owner wording verbatim. This API is stateless: reconstruct working context from the complete BOSS STATE and conversation history on EVERY call. Continue from last decision, active task, watch conditions and execution journal; do not restart from zero.
             This is a genuine, open-ended conversation about the financial markets, the visible
