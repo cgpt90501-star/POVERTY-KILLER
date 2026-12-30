@@ -13,8 +13,8 @@ data class RobotWatchCondition(
 
 /**
  * Small local MT5 text observer. It does not make trading decisions. It only
- * records unambiguous visible text and wakes Gemini when an approved numeric
- * price condition can be verified from Android Accessibility text.
+ * records visible MT5 text and may wake Gemini when a unique labelled price
+ * can be read. Missing or ambiguous local prices never block screenshot analysis.
  */
 object RobotLocalObservationEngine {
     private const val PREFS = "pk_robot_local_observer"
@@ -40,7 +40,7 @@ object RobotLocalObservationEngine {
         conditions.take(MAX_CONDITIONS).forEach { condition ->
             if (condition.id.matches(Regex("[A-Za-z0-9._:-]{1,64}")) &&
                 condition.type in setOf("PRICE_ABOVE", "PRICE_BELOW") &&
-                condition.value.isFinite() && condition.value in 0.5..2.0
+                condition.value.isFinite() && condition.value > 0.0
             ) {
                 val old = previousById[condition.id]
                 val unchanged = old != null &&
@@ -62,17 +62,18 @@ object RobotLocalObservationEngine {
         prefs.edit().putString(KEY_CONDITIONS, array.toString()).commit()
     }
 
-    /** Returns true once when a currently armed EUR/USD price condition is met. */
+    /** Returns true once when an armed price condition is met on the visible MT5 screen. */
     @Synchronized
     fun observe(context: Context, packageName: String, visibleText: String, now: Long = System.currentTimeMillis()): Boolean {
         if (packageName != RobotInstructionRouter.MT5_PACKAGE || visibleText.isBlank()) return false
         val text = visibleText.take(6_000)
-        val symbolVisible = Regex("EUR\\s*/?\\s*USD(?:M)?", RegexOption.IGNORE_CASE).containsMatchIn(text)
-        val prices = Regex("\\b[0-9]{1,2}\\.[0-9]{4,5}\\b")
-            .findAll(text).mapNotNull { it.value.toDoubleOrNull() }
-            .filter { it in 0.5..2.0 }.distinct().toList()
-        val price = if (symbolVisible && prices.size == 1) prices.first() else null
-        val timeframe = Regex("\\b(?:M1|M2|M3|M4|M5|M6|M10|M12|M15|M20|M30|H1|H2|H3|H4|H6|H8|H12|D1|W1|MN1)\\b")
+        val labelledPrices = Regex("(?:BID|ASK|PRICE)\\D{0,16}([0-9]+(?:\\.[0-9]+)?)", RegexOption.IGNORE_CASE)
+            .findAll(text).mapNotNull { it.groupValues.getOrNull(1)?.toDoubleOrNull() }
+            .filter { it.isFinite() && it > 0.0 }.distinct().toList()
+        val price = labelledPrices.singleOrNull()
+        val symbol = Regex("\\b[A-Z]{3,8}[A-Z0-9._-]{0,8}\\b")
+            .find(text.uppercase())?.value.orEmpty()
+        val timeframe = Regex("\\b(?:M|H|D|W|MN)[0-9]{1,2}\\b", RegexOption.IGNORE_CASE)
             .find(text.uppercase())?.value.orEmpty()
         val accountMode = when {
             Regex("\\b(?:DEMO|PRACTICE)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "DEMO"
@@ -82,7 +83,7 @@ object RobotLocalObservationEngine {
         val snapshot = JSONObject()
             .put("observedAtEpochMs", now)
             .put("package", packageName)
-            .put("symbol", if (symbolVisible) "EURUSD" else "")
+            .put("symbol", symbol)
             .put("timeframe", timeframe)
             .put("price", price ?: JSONObject.NULL)
             .put("accountMode", accountMode)
@@ -109,7 +110,7 @@ object RobotLocalObservationEngine {
                 triggered = true
                 GeminiRobotActivityLog.record(
                     "IN", "LOCAL WATCH TRIGGERED",
-                    "${item.optString("id")} $type ${target}; visible EUR/USD text price=$price. Gemini will reassess."
+                    "${item.optString("id")} $type ${target}; unique labelled MT5 price=$price. Gemini will reassess."
                 )
             }
         }
