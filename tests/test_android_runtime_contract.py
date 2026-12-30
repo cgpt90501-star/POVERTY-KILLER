@@ -1,4 +1,5 @@
 """Regression checks for Gemini agent memory, capture freshness and execution separation."""
+# Includes owner-selected MT5 symbols, timeframes and account modes.
 from pathlib import Path
 
 
