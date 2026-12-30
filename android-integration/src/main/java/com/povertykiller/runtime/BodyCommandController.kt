@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import java.util.Locale
+import java.util.UUID
 
 /** Independent local command entry point. It does not require a remote AI service. */
 object BodyCommandController {
@@ -32,6 +33,30 @@ object BodyCommandController {
             } catch (error: Exception) {
                 "Android could not open MetaTrader 5: ${error.javaClass.simpleName}."
             }
+        }
+
+
+        if (normalized.matches(Regex("^(tap|click)(?: at)?\\\\s+[0-9.]+[, ]+[0-9.]+%?$"))) {
+            val values = Regex("[0-9]+(?:\\\\.[0-9]+)?").findAll(normalized).mapNotNull { it.value.toFloatOrNull() }.toList()
+            if (values.size == 2) {
+                val x = if (values[0] > 1f) values[0] / 100f else values[0]
+                val y = if (values[1] > 1f) values[1] / 100f else values[1]
+                return dispatch(app, RobotActionType.TAP, x, y)
+            }
+        }
+
+        if (normalized.matches(Regex("^swipe\\\\s+[0-9.]+[, ]+[0-9.]+\\\\s+to\\\\s+[0-9.]+[, ]+[0-9.]+$"))) {
+            val values = Regex("[0-9]+(?:\\\\.[0-9]+)?").findAll(normalized).mapNotNull { it.value.toFloatOrNull() }.toList()
+            if (values.size == 4) {
+                val coords = values.map { if (it > 1f) it / 100f else it }
+                return dispatch(app, RobotActionType.SWIPE, coords[0], coords[1], coords[2], coords[3])
+            }
+        }
+
+        if (normalized.startsWith("type ")) {
+            val value = command.substringAfter("type ").trim()
+            if (value.isBlank() || value.length > 120) return "Text must be between 1 and 120 characters."
+            return dispatch(app, RobotActionType.TYPE_TEXT, text = value)
         }
 
         if (normalized.startsWith("remember ") || normalized.startsWith("save instruction ")) {
