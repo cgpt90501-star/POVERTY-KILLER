@@ -13,6 +13,7 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
     @Volatile private var latest: VisionFrameResult? = null
     @Volatile private var lastConsumedFrameAt = 0L
     private val router = RobotInstructionRouter(context.applicationContext)
+    private val ledger = RobotExecutionLedger(context.applicationContext)
 
     override fun onVisionResult(result: VisionFrameResult) {
         latest = result
