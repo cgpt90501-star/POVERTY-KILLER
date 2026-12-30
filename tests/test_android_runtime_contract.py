@@ -268,16 +268,14 @@ def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
     memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
-    assert "guidanceMemory.saveNote(clean)" in chat
-    assert "fun readNotes()" in memory
-    assert "fun saveLatestMarketContext(context: String)" in memory
-    assert "fun readLatestMarketContext()" in memory
-    assert "genuine user preferences and instructions" in brain
-    assert "specifically" in brain and "requested MT5 lot size" in brain
-    assert "apply relevant instructions in your next" in brain
+    assert "guidanceMemory.saveNote(clean)" not in chat
+    assert "fun approveMindset(instruction: String)" in memory
+    assert "fun readApprovedMindset()" in memory
+    assert "approved_mindset_version" in memory
+    assert "APPROVED AS MINDSET" in source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    assert "APPROVED SHARED INSTRUCTION ROOM" in brain
+    assert "Only the versioned, explicitly user-approved mindset" in brain
     assert "saveLatestMarketContext(marketSnapshot)" in brain
-    assert "User instructions guide your judgement" in brain
-    assert "do not perform an action merely because a note mentions it" not in brain
 
 
 def test_gemini_controls_next_capture_timing_and_robot_actions_are_response_driven():
@@ -290,3 +288,46 @@ def test_gemini_controls_next_capture_timing_and_robot_actions_are_response_driv
     assert "Mt5VisionCaptureService.requestNextCapture(result.nextCaptureDelayMs)" in host
     assert "then follows the next-observation delay selected by Gemini" in capture
     assert "SAMPLE_INTERVAL_MS" not in capture
+
+def test_robot_command_ledger_persists_deduplication_and_execution_stages():
+    ledger = source("android-integration/src/main/java/com/povertykiller/runtime/RobotExecutionLedger.kt")
+    router = source("android-integration/src/main/java/com/povertykiller/runtime/RobotInstructionRouter.kt")
+    assert "getSharedPreferences(PREFS" in ledger
+    assert "commit()" in ledger
+    assert "MAX_RECORDS = 128" in ledger
+    assert "ledger.hasSeen(instruction.id)" in router
+    assert 'ledger.record(instruction.id, "DISPATCHING"' in router
+    assert '"AWAITING_FRESH_EVIDENCE"' in router
+    assert '"EXPIRED"' in router
+    assert '"FAILED"' in router
+
+
+def test_gemini_command_identity_and_verification_are_tied_to_fresh_screenshots():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    model = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    assert "command_id" in brain and "verified_command_id" in brain
+    assert "execution_verification" in brain
+    assert "verifiedCommandId" in model and "executionVerification" in model
+    assert "FRESH_EVIDENCE_RECEIVED" in runner
+    assert '"VERIFIED" -> "VERIFIED"' in runner
+    assert "result.commandId" in runner
+    assert "awaiting Gemini verification" in runner
+
+
+def test_quota_retry_uses_server_retry_after_and_host_does_not_retry_early():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
+    assert "Retry-After" in brain
+    assert "parseGeminiRetryDelayMs" in brain
+    assert "retryAfterMs()" in brain
+    assert "processor.retryAfterMs()" in host
+    assert "serverCooldown" in host
+
+
+def test_boss_control_centre_shows_mindset_confidence_and_command_stage():
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    assert "BOSS CONTROL CENTRE" in overlay
+    assert "MINDSET v" in overlay
+    assert "confidence" in overlay
+    assert "commandStage" in overlay
