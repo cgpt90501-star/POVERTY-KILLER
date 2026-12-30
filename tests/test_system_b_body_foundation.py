@@ -60,3 +60,20 @@ def test_body_memory_and_screen_frames_remain_bounded_and_local():
     assert "MAX_FRAMES = 60" in recording
     assert "MAX_BYTES = 8 * 1024 * 1024" in recording
     assert "removed.jpeg.fill(0)" in recording
+
+
+
+def test_local_strategy_evaluator_requires_verified_market_evidence_and_never_executes():
+    evaluator = (RUNTIME / "BodyStrategyEvaluator.kt").read_text(encoding="utf-8")
+    coordinator = (RUNTIME / "BodyRuntimeCoordinator.kt").read_text(encoding="utf-8")
+    assert "fun assess(input: BodyMarketEvidence)" in evaluator
+    assert "EMA 50/200" in evaluator
+    assert "RSI/ATR 14" in evaluator
+    assert "highImpactNewsBlocked" in evaluator
+    assert "dailyLosses >= 2" in evaluator
+    assert "dailyEntries >= 3" in evaluator
+    assert "openPositions >= 1" in evaluator
+    assert "bullishRetest" in evaluator and "bearishRetest" in evaluator
+    assert "executionAuthorized: Boolean = false" in evaluator
+    assert "fun assessMarket(context: Context, evidence: BodyMarketEvidence)" in coordinator
+    assert "RobotInstructionRouter" not in evaluator
