@@ -23,15 +23,8 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
     private val localWatchdog = object : Runnable {
         override fun run() {
             if (activeService !== this@Mt5RobotAccessibilityService) return
-            val watchActive = RobotLocalObservationEngine.hasActiveWatchConditions(applicationContext)
-            if (watchActive && lastWindowPackage == RobotInstructionRouter.MT5_PACKAGE) {
-                val visibleText = readActiveWindowText(6000)
-                if (RobotLocalObservationEngine.observe(applicationContext, lastWindowPackage, visibleText)) {
-                    Mt5VisionCaptureService.requestImmediateCapture()
-                }
-            }
-            val delay = if (watchActive) LOCAL_WATCHDOG_INTERVAL_MS else IDLE_WATCHDOG_INTERVAL_MS
-            watcherHandler.postDelayed(this, delay)
+            sampleVisibleWindow()
+            watcherHandler.postDelayed(this, LOCAL_WATCHDOG_INTERVAL_MS)
         }
     }
 
@@ -44,14 +37,20 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         lastWindowPackage = event?.packageName?.toString().orEmpty()
+        sampleVisibleWindow()
+    }
+
+
+    private fun sampleVisibleWindow() {
+        if (lastWindowPackage.isBlank() || !RobotLocalObservationEngine.shouldSample()) return
+        val visibleText = readActiveWindowText(6000)
+        if (visibleText.isBlank()) return
+        BodyMemoryStore.recordScreenObservation(applicationContext, lastWindowPackage, visibleText)
         if (lastWindowPackage == RobotInstructionRouter.MT5_PACKAGE &&
             RobotLocalObservationEngine.hasActiveWatchConditions(applicationContext) &&
-            RobotLocalObservationEngine.shouldSample()
+            RobotLocalObservationEngine.observe(applicationContext, lastWindowPackage, visibleText)
         ) {
-            val visibleText = readActiveWindowText(6000)
-            if (RobotLocalObservationEngine.observe(applicationContext, lastWindowPackage, visibleText)) {
-                Mt5VisionCaptureService.requestImmediateCapture()
-            }
+            Mt5VisionCaptureService.requestImmediateCapture()
         }
     }
 
