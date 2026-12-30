@@ -17,6 +17,24 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
 
     override fun onVisionResult(result: VisionFrameResult) {
         latest = result
+        val pending = ledger.latest()
+        if (pending != null && pending.optString("stage") == "AWAITING_FRESH_EVIDENCE" &&
+            result.capturedAtEpochMs > pending.optLong("updatedAt", 0L)) {
+            ledger.record(pending.optString("id"), "FRESH_EVIDENCE_RECEIVED",
+                "New MT5 frame received after gesture. Visible order state=${result.visibleOrderState}; awaiting Gemini verification.")
+        }
+        if (result.verifiedCommandId.isNotBlank()) {
+            val verificationStage = when (result.executionVerification) {
+                "VERIFIED" -> "VERIFIED"
+                "FAILED" -> "FAILED"
+                "UNCERTAIN" -> "UNCERTAIN"
+                else -> ""
+            }
+            if (verificationStage.isNotBlank() && ledger.get(result.verifiedCommandId) != null) {
+                ledger.record(result.verifiedCommandId, verificationStage,
+                    result.executionVerificationDetail.ifBlank { "Gemini supplied a $verificationStage execution assessment." })
+            }
+        }
         GeminiRobotActivityLog.record("IN", "ROBOT ← GEMINI", "Validated ${result.decision} analysis · ${result.timeframe.ifBlank { "screen inspection" }} · ${result.robotAction} · account=${result.accountMode}.")
     }
 
