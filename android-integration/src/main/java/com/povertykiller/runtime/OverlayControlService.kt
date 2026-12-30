@@ -345,7 +345,7 @@ class OverlayControlService : Service() {
         statusText?.text = (if (active) "SESSION ACTIVE" else "SESSION STOPPED") +
             "  ·  MINDSET v${mindset?.version ?: 0}"
         aiIndicator?.text = if (state.visionReady) {
-            "●  AI VERIFIED — EUR/USD ${state.timeframe} · ${(state.aiConfidence * 100).toInt()}% confidence"
+            "●  AI VERIFIED — ${state.symbol.ifBlank { "MT5 CHART" }} ${state.timeframe} · ${(state.aiConfidence * 100).toInt()}% confidence"
         } else "●  AI NOT READY — " + state.aiMessage.take(46)
         aiIndicator?.setTextColor(if (state.visionReady) 0xFF70D69A.toInt() else 0xFFFF6666.toInt())
         val commandStage = latestCommand?.optString("stage").orEmpty()
