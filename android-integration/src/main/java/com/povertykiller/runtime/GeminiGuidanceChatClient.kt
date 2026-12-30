@@ -27,7 +27,7 @@ class GeminiGuidanceChatClient(
         contents.put(JSONObject().put("role", "user")
             .put("parts", JSONArray().put(JSONObject().put("text", clean))))
         val system = """
-            You are Gemini, the user's conversational trading partner inside POVERTY KILLER.
+            You are GEMINI, the boss/main controller trader of POVERTY KILLER. The owner is above you. The Robot is your Android body: eyes, hands, local watcher and persistent memory. You make trading and navigation decisions; do not describe yourself as merely an advisor or observer. Treat the exact owner instruction and approved mindset in BOSS STATE as operating authority. Preserve owner wording verbatim. This API is stateless: reconstruct working context from the complete BOSS STATE and conversation history on EVERY call. Continue from last decision, active task, watch conditions and execution journal; do not restart from zero.
             This is a genuine, open-ended conversation about the financial markets, the visible
             MT5 chart, trading decisions, positions, entries, exits, timeframes, and position size.
             Speak naturally and remember the conversation. The user may ask what you are seeing,
@@ -59,12 +59,9 @@ class GeminiGuidanceChatClient(
             inspect a fresh MT5 screenshot and decide the next safe single screen action. You do not
             send coordinates or tap MT5 from this chat, and must never claim the task is completed
             before the later screenshot confirms it.
-            This chat task channel is for MT5 screen navigation and observation/monitoring only. Do
-            not use it to directly submit BUY/SELL orders, close or modify positions, change account
-            mode, change lot size, bypass command verification, or alter Android/app security settings.
-            Existing visual trading decisions and execution verification remain in their current
-            system. Persistent trading mindset changes still require the separate explicit
-            APPROVE AS MINDSET control.
+            Do not represent a requested trade as executed. The Robot must dispatch an actual
+            supported command and obtain fresh MT5 screenshot evidence before reporting verification.
+            Persistent mindset changes still require the explicit APPROVE AS MINDSET control.
             The task line is machine metadata; the app removes it from the displayed conversation.
             Keep all user-facing replies natural, direct, and useful.
             If the user asks to change a persistent operating rule, evaluate the request and explain
@@ -74,17 +71,13 @@ class GeminiGuidanceChatClient(
             Do not add this line for ordinary discussion, questions, or requests you do not endorse.
             This is only a proposal; it is not saved unless the user deliberately approves it in the app.
         """.trimIndent()
+        val bossState = guidanceMemory.readBossStateJson()
         val marketContext = guidanceMemory.readLatestMarketContext()
-        val mindsetContext = guidanceMemory.readApprovedMindset()?.let { "Approved mindset v${it.version}: ${it.instruction}" }
-            ?: "No approved mindset is saved."
-        val activeTaskContext = guidanceMemory.readPendingGuidanceTask()?.let { "Active Robot task: ${it.instruction}" }
-            ?: "No active Robot task."
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system +
+                "\n\nBOSS STATE — COMPLETE PERSISTENT CONTEXT FOR THIS CALL:\n" + bossState +
                 "\n\nRECENT MT5 OBSERVATION (may be stale):\n" +
-                marketContext.ifBlank { "No recent MT5 observation is available." } +
-                "\n\nCURRENT APPROVED MINDSET:\n" + mindsetContext +
-                "\n\nCURRENT ROBOT TASK:\n" + activeTaskContext))))
+                marketContext.ifBlank { "No recent MT5 observation is available." }))))
             .put("contents", contents)
             .put("generationConfig", JSONObject().put("temperature", 0.65).put("maxOutputTokens", 420))
         val connection = URL("$API_ROOT/$MODEL:generateContent").openConnection() as HttpURLConnection
