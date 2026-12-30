@@ -35,8 +35,7 @@ data class RuntimeStatusSnapshot(
      * chart to be visually inspected; symbol and timeframe are not fixed here.
      */
     val canStartAutomatic: Boolean
-        get() = androidBridgeReady && visionProcessorConfigured &&
-            captureActive && robotRunnerConfigured
+        get() = androidBridgeReady && captureActive && Mt5RobotAccessibilityService.isConnected()
 
     fun blockers(): List<String> = buildList {
         if (!androidBridgeReady) add("Android bridge is unavailable.")
