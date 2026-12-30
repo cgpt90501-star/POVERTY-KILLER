@@ -318,6 +318,9 @@ def test_gemini_command_identity_and_verification_are_tied_to_fresh_screenshots(
     assert '"VERIFIED" -> "VERIFIED"' in runner
     assert "result.commandId" in runner
     assert "awaiting Gemini verification" in runner
+    assert "PENDING ROBOT EXECUTION:" in brain
+    assert "$pendingExecution" in brain
+    assert 'optString("dispatchDetail").ifBlank' in brain
 
 
 def test_quota_retry_uses_server_retry_after_and_host_does_not_retry_early():
