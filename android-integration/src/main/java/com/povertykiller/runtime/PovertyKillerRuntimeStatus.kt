@@ -102,6 +102,15 @@ object PovertyKillerRuntimeStatus {
         val normalizedSymbol = symbol.trim().uppercase().replace("/", "")
         val normalizedTimeframe = timeframe.trim().uppercase()
         val identityMatches = verified
+        val normalizedDecision = decision.trim().uppercase()
+        // Sound only for a fresh, accepted BUY/SELL signal while the Robot is running.
+        // It never blocks, authorizes or submits an order.
+        if (accepted && screenVerified && identityMatches && current.robotRunning &&
+            normalizedDecision in setOf("BUY", "SELL") && confidence.isFinite() &&
+            normalizedSymbol.isNotBlank() && normalizedTimeframe.isNotBlank()
+        ) {
+            EntrySignalNotifier.play(normalizedDecision, normalizedSymbol, normalizedTimeframe)
+        }
         current = current.copy(
             chartIdentityVerified = identityMatches,
             analysisAccepted = accepted && screenVerified,
