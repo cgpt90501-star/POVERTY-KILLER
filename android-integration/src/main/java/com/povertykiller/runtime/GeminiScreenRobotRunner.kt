@@ -92,6 +92,17 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             )
             return
         }
+        val failedTestCommand = ledger.latest()?.takeIf {
+            it.optString("stage") == "FAILED" && it.optLong("updatedAt", 0L) >= activeTestTask.createdAtEpochMs
+        }
+        if (failedTestCommand != null) {
+            val failedAction = try { org.json.JSONObject(activeTestTask.instruction).optString("action") } catch (_: Exception) { "TEST" }
+            PovertyKillerRuntimeStatus.setRobotRunning(
+                true,
+                "TEST $failedAction FAILED. Robot stopped this test step; no automatic retry. Check the execution journal screenshot."
+            )
+            return
+        }
         if (result.capturedAtEpochMs == lastConsumedFrameAt) return
         lastConsumedFrameAt = result.capturedAtEpochMs
         val unresolved = ledger.latest()?.takeIf {
@@ -131,7 +142,12 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
         )
         GeminiRobotActivityLog.record("OUT", "ROBOT ACTION", "Sending ${action.name} to visible MT5 · x=${result.actionX} y=${result.actionY} · ${result.actionReason.take(120)}")
         val outcome = router.execute(instruction)
-        GeminiRobotActivityLog.record(if (outcome.status == RobotInstructionStatus.EXECUTION_ACCEPTED) "IN" else "BLOCKED", "ROBOT RESULT", outcome.message.take(220))
+        GeminiRobotActivityLog.record(if (outcome.status == RobotInstructionStatus.EXECUTION_ACCEPTED) "IN" else "FAILED", "ROBOT RESULT", outcome.message.take(220))
+        if (outcome.status != RobotInstructionStatus.EXECUTION_ACCEPTED) {
+            val failedAction = try { org.json.JSONObject(activeTestTask.instruction).optString("action") } catch (_: Exception) { "TEST" }
+            ledger.record(instruction.id, "FAILED", "TEST $failedAction press failed: ${outcome.message}")
+            Mt5VisionCaptureService.requestImmediateCapture()
+        }
         val message = if (outcome.status == RobotInstructionStatus.EXECUTION_ACCEPTED) {
             "Robot hands accepted Gemini's ${action.name} request. Waiting for a new screen observation to inspect the visible result."
         } else {
