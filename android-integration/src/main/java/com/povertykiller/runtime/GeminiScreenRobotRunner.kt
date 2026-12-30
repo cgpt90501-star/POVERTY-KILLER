@@ -34,8 +34,25 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
                 else -> ""
             }
             if (verificationStage.isNotBlank()) {
+                val dispatchDetail = pending.optString("dispatchDetail").ifBlank { pending.optString("detail") }
                 ledger.record(pending.optString("id"), verificationStage,
                     result.executionVerificationDetail.ifBlank { "Gemini supplied a $verificationStage execution assessment." })
+                if (verificationStage == "VERIFIED" && result.executionVerificationDetail.isNotBlank()) {
+                    val stored = GeminiGuidanceMemory(appContext).saveVerifiedProcedure(
+                        commandId = pending.optString("id"),
+                        dispatchDetail = dispatchDetail,
+                        verificationDetail = result.executionVerificationDetail,
+                        symbol = result.symbol,
+                        timeframe = result.timeframe,
+                        verifiedAtEpochMs = result.capturedAtEpochMs
+                    )
+                    GeminiRobotActivityLog.record(
+                        if (stored) "IN" else "BLOCKED",
+                        "VERIFIED PROCEDURE MEMORY",
+                        if (stored) "Verified Robot procedure was added to shared experience memory."
+                        else "Verified procedure could not be saved; it will not be reused as learned experience."
+                    )
+                }
             }
         }
         GeminiRobotActivityLog.record("IN", "ROBOT ← GEMINI", "Validated ${result.decision} analysis · ${result.timeframe.ifBlank { "screen inspection" }} · ${result.robotAction} · account=${result.accountMode}.")
