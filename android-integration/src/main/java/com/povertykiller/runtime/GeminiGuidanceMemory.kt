@@ -89,6 +89,47 @@ class GeminiGuidanceMemory(context: Context) {
         approved
     }
 
+    /** Exact owner instruction is durable and is never paraphrased before being sent to Gemini. */
+    @Synchronized
+    fun saveOwnerInstruction(instruction: String): String {
+        val exact = instruction.trim()
+        require(exact.isNotBlank()) { "Owner instruction cannot be empty." }
+        check(prefs.edit().putString(KEY_OWNER_INSTRUCTION, exact.take(MAX_OWNER_INSTRUCTION_CHARS)).commit()) {
+            "Owner instruction could not be saved."
+        }
+        return prefs.getString(KEY_OWNER_INSTRUCTION, "").orEmpty()
+    }
+
+    @Synchronized
+    fun readOwnerInstruction(): String = prefs.getString(KEY_OWNER_INSTRUCTION, "").orEmpty()
+
+    /** Durable state bundle included in every Gemini request, independent of API session state. */
+    @Synchronized
+    fun readBossStateJson(): String {
+        val task = readPendingGuidanceTask()
+        val mindset = readApprovedMindset()
+        return JSONObject()
+            .put("owner_instruction_verbatim", readOwnerInstruction())
+            .put("approved_mindset", mindset?.let {
+                JSONObject().put("version", it.version).put("instruction", it.instruction)
+                    .put("approved_at_epoch_ms", it.approvedAtEpochMs)
+            } ?: JSONObject.NULL)
+            .put("active_task", task?.let {
+                JSONObject().put("id", it.id).put("kind", it.kind)
+                    .put("instruction_verbatim", it.instruction)
+                    .put("created_at_epoch_ms", it.createdAtEpochMs)
+                    .put("expires_at_epoch_ms", it.expiresAtEpochMs)
+            } ?: JSONObject.NULL)
+            .put("latest_mt5_observation", readLatestMarketContext())
+            .put("verified_procedures", readVerifiedProcedureHistoryJson())
+            .put("conversation_history", JSONArray().also { array ->
+                readConversationHistory().forEach { (role, content) ->
+                    array.put(JSONObject().put("role", role).put("text", content))
+                }
+            })
+            .toString()
+    }
+
     /** An explicit user request from Gemini Guidance Chat for visible Robot/monitoring work. */
     @Synchronized
     fun saveGuidanceTask(instruction: String, kind: String = "MT5_CONTROL"): PendingGuidanceTask {
@@ -225,6 +266,7 @@ class GeminiGuidanceMemory(context: Context) {
         private val CONVERSATION_LOCK = Any()
         private const val PREFS = "pk_gemini_guidance"
         private const val KEY_NOTES = "advisory_notes"
+        private const val KEY_OWNER_INSTRUCTION = "owner_instruction_verbatim"
         private const val KEY_MARKET_CONTEXT = "latest_market_context"
         private const val KEY_PENDING_GUIDANCE_TASK = "pending_guidance_task"
         private const val KEY_CONVERSATION_HISTORY = "conversation_history"
@@ -232,6 +274,7 @@ class GeminiGuidanceMemory(context: Context) {
         private const val KEY_APPROVED_MINDSET = "approved_mindset_current"
         private const val KEY_MINDSET_HISTORY = "approved_mindset_history"
         private const val KEY_VERIFIED_PROCEDURES = "verified_mt5_procedures"
+        private const val MAX_OWNER_INSTRUCTION_CHARS = 5000
         private const val MAX_NOTES = 12
         private const val MAX_NOTE_CHARS = 700
         private const val MAX_TOTAL_CHARS = 3200
