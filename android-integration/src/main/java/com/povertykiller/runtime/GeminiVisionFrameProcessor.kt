@@ -128,8 +128,8 @@ class GeminiVisionFrameProcessor(
             ${guidanceMemory?.readVerifiedProcedures()?.ifBlank { "No verified MT5 procedures have been learned yet." }
                 ?: "No verified MT5 procedures have been learned yet."}
             Reuse this only as contextual experience when the visible screen and task match.
-            Revalidate every screen and target. Never assume old coordinates still point to the
-            same control. If the task is unfamiliar, inspect carefully and proceed one visible
+            Revalidate every screen and target. Never assume old coordinates still point to the same control.
+            If the task is unfamiliar, inspect carefully and proceed one visible
             action at a time; store no procedure unless a later fresh screenshot verifies success.
 
             APPROVED SHARED INSTRUCTION ROOM:
