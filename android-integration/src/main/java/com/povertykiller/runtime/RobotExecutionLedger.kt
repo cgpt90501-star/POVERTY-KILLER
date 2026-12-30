@@ -1,6 +1,10 @@
 package com.povertykiller.runtime
 
 import android.content.Context
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -48,15 +52,42 @@ class RobotExecutionLedger(context: Context) {
         val index = records.indexOfFirst { it.optString("id") == commandId }
         if (index < 0) return null
         return try {
-            val directory = java.io.File(appContext.filesDir, "mt5_test_failures")
-            if (!directory.exists() && !directory.mkdirs()) return null
             val safeId = commandId.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80)
-            val file = java.io.File(directory, "$safeId.jpg")
-            file.writeBytes(jpeg)
-            records[index].put("screenshotPath", file.absolutePath)
+            val screenshotReference = if (Build.VERSION.SDK_INT >= 29) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, "PK_TEST_FAILURE_$safeId.jpg")
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                    put(
+                        MediaStore.Images.Media.RELATIVE_PATH,
+                        Environment.DIRECTORY_PICTURES + "/POVERTY KILLER Test Failures"
+                    )
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val uri = appContext.contentResolver.insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+                ) ?: return null
+                try {
+                    val output = appContext.contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("Could not open screenshot output.")
+                    output.use { it.write(jpeg) }
+                    val ready = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+                    appContext.contentResolver.update(uri, ready, null, null)
+                    uri.toString()
+                } catch (error: Exception) {
+                    appContext.contentResolver.delete(uri, null, null)
+                    throw error
+                }
+            } else {
+                val directory = java.io.File(appContext.filesDir, "mt5_test_failures")
+                if (!directory.exists() && !directory.mkdirs()) return null
+                val file = java.io.File(directory, "$safeId.jpg")
+                file.writeBytes(jpeg)
+                file.absolutePath
+            }
+            records[index].put("screenshotPath", screenshotReference)
             val array = JSONArray().also { values -> records.forEach { values.put(it) } }
             if (!prefs.edit().putString(KEY_RECORDS, array.toString()).commit()) return null
-            file.absolutePath
+            screenshotReference
         } catch (_: Exception) { null }
     }
 
