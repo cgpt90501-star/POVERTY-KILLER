@@ -125,8 +125,11 @@ object RobotLocalObservationEngine {
                 "PRICE_BELOW", "PNL_BELOW", "SPREAD_BELOW" -> observed != null && observed <= target
                 "TIME_AT" -> now.toDouble() >= target
                 "TEXT_CONTAINS" -> matchText.isNotBlank() && text.contains(matchText, ignoreCase = true)
-                "CANDLE_CLOSE" -> target >= 1.0 && (now / (target.toLong() * 1000L)) >
-                    ((now - 1_000L) / (target.toLong() * 1000L))
+                "CANDLE_CLOSE" -> {
+                    val candleSeconds = timeframeSeconds.takeIf { it > 0L } ?: target.toLong()
+                    candleSeconds > 0L && (now / (candleSeconds * 1000L)) >
+                        ((now - 1_000L) / (candleSeconds * 1000L))
+                }
                 else -> false
             }
             if (met && (target.isFinite() || type == "TEXT_CONTAINS")) {
