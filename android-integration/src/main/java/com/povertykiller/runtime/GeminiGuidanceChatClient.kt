@@ -138,6 +138,35 @@ class GeminiGuidanceChatClient(
                 .put("description", "Choose WAIT and do not request a Robot action.")
                 .put("parameters", JSONObject().put("type", "OBJECT")
                     .put("properties", JSONObject().put("reason", JSONObject().put("type", "STRING")))))
+            .put(JSONObject()
+                .put("name", "tap")
+                .put("description", "Request one visible MT5 tap. Coordinates must be based on a current screenshot; Robot rechecks the screen before acting.")
+                .put("parameters", JSONObject().put("type", "OBJECT")
+                    .put("properties", JSONObject()
+                        .put("x", JSONObject().put("type", "NUMBER"))
+                        .put("y", JSONObject().put("type", "NUMBER"))
+                        .put("reason", JSONObject().put("type", "STRING")))
+                    .put("required", JSONArray().put("x").put("y").put("reason"))))
+            .put(JSONObject()
+                .put("name", "swipe")
+                .put("description", "Request one visible MT5 swipe. Coordinates must be based on a current screenshot; Robot rechecks the screen before acting.")
+                .put("parameters", JSONObject().put("type", "OBJECT")
+                    .put("properties", JSONObject()
+                        .put("x", JSONObject().put("type", "NUMBER"))
+                        .put("y", JSONObject().put("type", "NUMBER"))
+                        .put("end_x", JSONObject().put("type", "NUMBER"))
+                        .put("end_y", JSONObject().put("type", "NUMBER"))
+                        .put("duration_ms", JSONObject().put("type", "INTEGER"))
+                        .put("reason", JSONObject().put("type", "STRING")))
+                    .put("required", JSONArray().put("x").put("y").put("end_x").put("end_y").put("reason"))))
+            .put(JSONObject()
+                .put("name", "type_text")
+                .put("description", "Request text entry only into a visibly focused MT5 field. Never type passwords or credentials.")
+                .put("parameters", JSONObject().put("type", "OBJECT")
+                    .put("properties", JSONObject()
+                        .put("text", JSONObject().put("type", "STRING"))
+                        .put("reason", JSONObject().put("type", "STRING")))
+                    .put("required", JSONArray().put("text").put("reason"))))
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system +
                 "\n\nBOSS STATE — COMPLETE PERSISTENT CONTEXT FOR THIS CALL:\n" + bossState +
@@ -184,17 +213,36 @@ class GeminiGuidanceChatClient(
                         .put("tp", if (args.has("tp")) args.opt("tp") else JSONObject.NULL)
                         .put("ticket", args.optString("ticket", ""))
                         .put("instruction", args.optString("instruction"))
-                    "set_watch" -> JSONObject().put("kind", "MONITORING")
-                        .put("instruction", JSONObject().put("type", args.optString("type"))
-                            .put("value", args.optDouble("value", Double.NaN))
-                            .put("match", args.optString("match"))
-                            .put("reason", args.optString("reason")).toString())
+                    "set_watch" -> {
+                        val watchType = args.optString("type").uppercase()
+                        val watchValue = args.optDouble("value", Double.NaN)
+                        require(watchType in setOf("PRICE_ABOVE", "PRICE_BELOW", "CANDLE_CLOSE", "TIME_AT", "PNL_ABOVE", "PNL_BELOW", "SPREAD_ABOVE", "SPREAD_BELOW", "TEXT_CONTAINS"))
+                        require(watchValue.isFinite() && (watchType in setOf("PNL_ABOVE", "PNL_BELOW", "TEXT_CONTAINS") || watchValue > 0.0))
+                        require(watchType != "TEXT_CONTAINS" || args.optString("match").isNotBlank())
+                        JSONObject().put("kind", "MONITORING")
+                            .put("instruction", JSONObject().put("type", watchType)
+                                .put("value", watchValue).put("match", args.optString("match"))
+                                .put("reason", args.optString("reason")).toString())
+                    }
                     "set_next_wake" -> JSONObject().put("kind", "SET_NEXT_WAKE")
                         .put("delay_ms", args.optLong("delay_ms", 0L)).put("reason", args.optString("reason"))
                     "capture_again" -> JSONObject().put("kind", "CAPTURE_AGAIN").put("reason", args.optString("reason"))
                     "update_mindset" -> JSONObject().put("kind", "UPDATE_MINDSET").put("instruction", args.optString("instruction"))
                     "ask_user" -> JSONObject().put("kind", "ASK_USER").put("question", args.optString("question"))
                     "wait" -> JSONObject().put("kind", "WAIT").put("reason", args.optString("reason"))
+                    "tap" -> JSONObject().put("kind", "MT5_CONTROL")
+                        .put("instruction", JSONObject().put("action", "TAP")
+                            .put("x", args.optDouble("x", Double.NaN)).put("y", args.optDouble("y", Double.NaN))
+                            .put("reason", args.optString("reason")).toString())
+                    "swipe" -> JSONObject().put("kind", "MT5_CONTROL")
+                        .put("instruction", JSONObject().put("action", "SWIPE")
+                            .put("x", args.optDouble("x", Double.NaN)).put("y", args.optDouble("y", Double.NaN))
+                            .put("end_x", args.optDouble("end_x", Double.NaN)).put("end_y", args.optDouble("end_y", Double.NaN))
+                            .put("duration_ms", args.optLong("duration_ms", 350L))
+                            .put("reason", args.optString("reason")).toString())
+                    "type_text" -> JSONObject().put("kind", "MT5_CONTROL")
+                        .put("instruction", JSONObject().put("action", "TYPE_TEXT")
+                            .put("text", args.optString("text")).put("reason", args.optString("reason")).toString())
                     else -> null
                 }
             }
@@ -218,24 +266,24 @@ class GeminiGuidanceChatClient(
                         val reason = task.optString("reason").take(180)
                         guidanceMemory.saveNextWake(System.currentTimeMillis() + delay, delay, reason)
                         Mt5VisionCaptureService.requestNextCapture(delay)
-                        displayAnswer += "\\n\\nGEMINI NEXT WAKE SET: " + delay + " ms · " + reason
+                        displayAnswer += "\n\nGEMINI NEXT WAKE SET: " + delay + " ms · " + reason
                     }
                     "CAPTURE_AGAIN" -> {
                         Mt5VisionCaptureService.requestImmediateCapture()
-                        displayAnswer += "\\n\\nGEMINI REQUESTED ONE FRESH MT5 SCREENSHOT."
+                        displayAnswer += "\n\nGEMINI REQUESTED ONE FRESH MT5 SCREENSHOT."
                     }
                     "UPDATE_MINDSET" -> {
                         val proposal = task.optString("instruction").trim()
                         require(proposal.isNotBlank() && proposal.length <= 1200)
-                        displayAnswer += "\\n\\nMINDSET PROPOSAL: " + proposal
+                        displayAnswer += "\n\nMINDSET PROPOSAL: " + proposal
                     }
                     "ASK_USER" -> {
                         val question = task.optString("question").trim()
                         require(question.isNotBlank() && question.length <= 500)
-                        displayAnswer += "\\n\\n" + question
+                        displayAnswer += "\n\n" + question
                     }
                     "WAIT" -> {
-                        displayAnswer += if (task.optString("reason").isBlank()) "" else "\\n\\nGEMINI WAIT: " + task.optString("reason").take(180)
+                        displayAnswer += if (task.optString("reason").isBlank()) "" else "\n\nGEMINI WAIT: " + task.optString("reason").take(180)
                     }
                     "MT5_CONTROL", "MONITORING", "EXECUTE_ORDER" -> {
                         val instruction = if (kind == "EXECUTE_ORDER") {
