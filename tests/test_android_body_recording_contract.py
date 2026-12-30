@@ -1,0 +1,68 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNTIME = ROOT / "android-integration/src/main/java/com/povertykiller/runtime"
+
+
+def read(name: str) -> str:
+    return (RUNTIME / name).read_text(encoding="utf-8")
+
+
+def test_robot_has_bounded_continuous_screen_recording_buffer():
+    source = read("BodyScreenRecordingBuffer.kt")
+    assert "MAX_FRAMES" in source
+    assert "MAX_BYTES" in source
+    assert "MIN_FRAME_INTERVAL_MS = 200L" in source
+    assert "fun after(" in source
+    assert "fun latest(" in source
+
+
+def test_media_projection_records_for_robot_separately_from_gemini_stills():
+    source = read("Mt5VisionCaptureService.kt")
+    assert "setOnImageAvailableListener" in source
+    assert "BodyScreenRecordingBuffer.append" in source
+    assert "host.onVisionFrame(latest.jpeg" in source
+    assert "Gemini receives a still JPEG only when its scheduler requests one" in source
+    assert "Robot recording is independent of Gemini response timing" in source
+
+
+def test_robot_body_runs_local_ocr_without_gemini_gate():
+    service = read("RobotBackgroundService.kt")
+    assert "BodyScreenTextRecognizer" in service
+    assert "BodyScreenRecordingBuffer.latest()" in service
+    assert "Robot body started independently" in service
+    assert "snapshot().canStartAutomatic" not in service
+
+
+def test_body_has_local_hands_for_coordinates_and_accessibility_text_controls():
+    router = read("RobotInstructionRouter.kt")
+    hands = read("Mt5RobotAccessibilityService.kt")
+    controller = read("BodyCommandController.kt")
+    assert "CLICK_TEXT" in router
+    assert "clickVisibleText" in hands
+    assert "dispatchTap" in hands and "dispatchSwipe" in hands
+    assert "launchInstalledApp" in controller
+    assert "RobotInstructionRouter(context).execute(instruction)" in controller
+
+
+def test_owner_eurusd_strategy_is_stored_as_full_versioned_rule_set():
+    source = read("BodyStrategyLibrary.kt")
+    required = [
+        "emaFast = 50", "emaSlow = 200", "rsiPeriod = 14", "atrPeriod = 14",
+        "structureLookbackCandles = 5", "riskPercent = 1.0",
+        "stopMinPips = 12.0", "stopMaxPips = 18.0",
+        "maxDailyLosses = 2", "maxDailyEntries = 3",
+        "dailyLossStopPercent = 3.0", "dailyProfitProtectionPercent = 4.0",
+        "London 10:00–13:00 EAT", "New York 15:30–19:00 EAT",
+        "close 50% at 2R", "4R", "Martingale: prohibited",
+        "30-minute blackout around high-impact news",
+    ]
+    for item in required:
+        assert item in source
+
+
+def test_voice_routes_spoken_commands_to_local_body():
+    source = read("VoiceConversationService.kt")
+    assert "BodyCommandController.handle(applicationContext, spoken)" in source
+    assert "PK-Body-Voice" in source
+    assert "TextToSpeech" in source
