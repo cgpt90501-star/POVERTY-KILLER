@@ -765,7 +765,7 @@ def test_floating_oval_recovers_detached_window_and_dismisses_menu_outside_its_b
     assert "if (bubble?.isAttachedToWindow != true)" in start
     assert "showBubble()" in start
     assert "return START_NOT_STICKY" in start
-    menu = overlay.split("val window = PopupWindow(ScrollView(this)", 1)[1].split("popup = window", 1)[0]
+    menu = overlay.split("val scroll = ScrollView(this)", 1)[1].split("popup = window", 1)[0]
     assert "isOutsideTouchable = true" in menu
     assert "isFocusable = true" in menu
 
@@ -779,7 +779,8 @@ def test_floating_overlay_uses_foreground_service_and_touchable_focusable_contro
     assert "if (!com.povertykiller.runtime.OverlayControlService.isRunning()) startOverlayControlService()" in activity
     assert "chip.setOnTouchListener(BubbleTouch())" in overlay
     assert "MotionEvent.ACTION_UP ->" in overlay
-    assert "else toggleMenu()" in overlay
+    assert "toggleMenu()" in overlay
+    assert "view.performClick()" in overlay
     assert "isFocusable = true" in overlay
     assert "isTouchable = true" in overlay
     assert "setOnDismissListener" in overlay
