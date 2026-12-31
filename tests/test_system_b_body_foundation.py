@@ -99,6 +99,7 @@ def test_gemini_body_training_asks_50_questions_with_fresh_mt5_frames_for_two_mi
     questions = [line for line in question_block.splitlines() if line.strip().startswith('"')]
     assert len(questions) == 50
     assert "SESSION_MINIMUM_MS = 120_000L" in training
+    assert "if (stopRequested)" in training
     assert "QUESTION_INTERVAL_MS = 2_400L" in training
     assert "BodyScreenRecordingBuffer.latest()" in training
     assert "activePackage() != RobotInstructionRouter.MT5_PACKAGE" in training
