@@ -867,3 +867,20 @@ def test_robot_pause_cancels_wake_lock_refresh_and_resume_rearms_only_while_runn
     assert "handler?.removeCallbacks(wakeLockRefresh)" in pause
     assert "handler?.removeCallbacks(wakeLockRefresh)" in acquire
     assert "handler?.postDelayed(wakeLockRefresh, WAKELOCK_REFRESH_MS / 2)" in acquire
+
+def test_robot_background_ocr_obeys_one_second_local_sampling_limit():
+    robot = source("android-integration/src/main/java/com/povertykiller/runtime/RobotBackgroundService.kt")
+    observer = robot.split("private val bodyObserver", 1)[1].split("override fun onCreate()", 1)[0]
+    assert "RobotLocalObservationEngine.shouldSample()" in observer
+    assert "BODY_OBSERVER_INTERVAL_MS = 200L" in robot
+    local_observer = source("android-integration/src/main/java/com/povertykiller/runtime/RobotLocalObservationEngine.kt")
+    assert "private const val SAMPLE_INTERVAL_MS = 1_000L" in local_observer
+
+
+def test_floating_overlay_permission_start_enables_gemini_automatic_mode():
+    permission_flow = source("android-integration/src/main/java/com/povertykiller/runtime/ProjectionPermissionActivity.kt")
+    assert "GeminiAutoMode.setEnabled(this, true)" in permission_flow
+    assert permission_flow.index("GeminiAutoMode.setEnabled(this, true)") < permission_flow.index("startForegroundService(serviceIntent)")
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    assert "private fun openAppForStart()" in overlay
+    assert "ProjectionPermissionActivity::class.java" in overlay
