@@ -37,6 +37,8 @@ data class BodyTradingModeProfile(
  * These profiles are strategy specifications only. No order is authorised by
  * this class; verified chart evidence and the separate execution safety gates
  * are required before an execution controller can act.
+ * Selecting a mode does not start/stop the Robot.
+ * No order is authorised by this class.
  */
 object BodyTradingModes {
     private const val PREFS = "pk_body_trading_modes"
