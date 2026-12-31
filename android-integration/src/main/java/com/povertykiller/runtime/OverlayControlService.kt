@@ -709,6 +709,7 @@ class OverlayControlService : Service() {
             val robotIntent = Intent(this, RobotBackgroundService::class.java).setAction(RobotBackgroundService.ACTION_START)
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(robotIntent) else startService(robotIntent)
         } catch (error: Exception) {
+            GeminiAutoMode.setEnabled(applicationContext, false)
             GeminiRobotActivityLog.record("FAILED", "SCREEN SESSION START", error.message ?: error.javaClass.simpleName)
         }
         popup?.dismiss()
@@ -727,6 +728,7 @@ class OverlayControlService : Service() {
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(robotIntent) else startService(robotIntent)
             GeminiRobotActivityLog.record("IN", "ROBOT + GEMINI START", "Owner resumed the existing screen-capture session and started Robot.")
         } catch (error: Exception) {
+            GeminiAutoMode.setEnabled(applicationContext, false)
             GeminiRobotActivityLog.record("FAILED", "ROBOT + GEMINI START", error.message ?: error.javaClass.simpleName)
         }
         popup?.dismiss()
