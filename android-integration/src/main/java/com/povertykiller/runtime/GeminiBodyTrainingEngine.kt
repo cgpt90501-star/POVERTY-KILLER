@@ -137,22 +137,22 @@ object GeminiBodyTrainingEngine {
                 } finally {
                     frame.jpeg.fill(0)
                 }
-                val lesson = "MT5 UI TRAINING QUESTION \${index + 1}/50\nQuestion: $question\nGemini visual answer: $answer"
+                val lesson = "MT5 UI TRAINING QUESTION ${index + 1}/50\nQuestion: $question\nGemini visual answer: $answer"
                 BodyLearningEngine.recordLesson(
                     context, lesson, source = "GEMINI_WORKER", strategyId = "MT5_UI_TRAINING",
-                    evidence = "Fresh MT5 screenshot sequence=\${frame.sequence}; capturedAtEpochMs=\${frame.capturedAtEpochMs}; read-only training; no gesture or trade was requested."
+                    evidence = "Fresh MT5 screenshot sequence=${frame.sequence}; capturedAtEpochMs=${frame.capturedAtEpochMs}; read-only training; no gesture or trade was requested."
                 )
                 completed = index + 1
                 check(prefs.edit().putInt(KEY_COMPLETED, completed)
                     .putString(KEY_STATUS, "RUNNING")
-                    .putString(KEY_LAST_DETAIL, "Saved Gemini answer $completed of 50 from MT5 screenshot sequence \${frame.sequence}.").commit())
+                    .putString(KEY_LAST_DETAIL, "Saved Gemini answer $completed of 50 from MT5 screenshot sequence ${frame.sequence}.").commit())
                 val nextSlot = startedAt + (index + 1) * QUESTION_INTERVAL_MS
                 sleepUntil(nextSlot)
             }
             sleepUntil(startedAt + SESSION_MINIMUM_MS)
             saveStatus(prefs, "COMPLETE", questions.size, "All 50 Gemini questions and screenshot-based answers are stored. Session lasted at least two minutes. No MT5 action was sent.")
         } catch (error: Exception) {
-            saveStatus(prefs, "FAILED", completed, "Training stopped at question \${completed + 1}/50: \${(error.message ?: error.javaClass.simpleName).take(180)}. Completed answers are saved and can be resumed.")
+            saveStatus(prefs, "FAILED", completed, "Training stopped at question ${completed + 1}/50: ${(error.message ?: error.javaClass.simpleName).take(180)}. Completed answers are saved and can be resumed.")
         } finally {
             running.set(false)
             stopRequested = false
@@ -199,7 +199,7 @@ object GeminiBodyTrainingEngine {
                 "You are a careful visual MT5 interface teacher. Use only the attached screenshot. Do not control the device or trade. Clearly separate visible facts from general navigation guidance."))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
             .put("generationConfig", JSONObject().put("temperature", 0.1).put("maxOutputTokens", 260))
-        val connection = URL("https://generativelanguage.googleapis.com/v1beta/models/\${GeminiVisionFrameProcessor.MODEL}:generateContent")
+        val connection = URL("https://generativelanguage.googleapis.com/v1beta/models/${GeminiVisionFrameProcessor.MODEL}:generateContent")
             .openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
