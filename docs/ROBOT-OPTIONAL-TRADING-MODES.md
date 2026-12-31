@@ -29,7 +29,7 @@ Use H4 for broad context, H1 for trend and structure, and M15 for entry. Preserv
 
 ## Combined mode
 
-Each profile returns BUY, SELL or WAIT with its evidence and reason. If both return the same direction, the shared execution controller may consider one order only after all common safety gates. If one returns WAIT and the other returns a direction, the direction is eligible for the common gates. If directions conflict, the combined decision is WAIT. Never double the risk or create one order per profile.
+Each profile returns BUY, SELL or WAIT with its evidence and reason. If both return the same direction, the shared execution controller may consider one order only after all common safety gates. If either returns WAIT, the combined decision is WAIT. Both modes must independently agree on the same direction. If directions conflict, the combined decision is WAIT. Never double the risk or create one order per profile.
 
 ## Current implementation boundary
 
