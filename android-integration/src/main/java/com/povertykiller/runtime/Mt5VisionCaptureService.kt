@@ -44,11 +44,12 @@ class Mt5VisionCaptureService : Service() {
     private var height = 0
     private var density = 0
     @Volatile private var immediateCaptureRequested = false
+    @Volatile private var paused = false
     @Volatile private var lastRobotFrameAtMs = 0L
 
     private val sampleRunnable = object : Runnable {
         override fun run() {
-            if (projection == null) return
+            if (projection == null || paused) return
             immediateCaptureRequested = false
             // Hide optional floating panels only for the Gemini still; Robot recording remains continuous.
             if (OverlayControlService.hidePanelsForCapture()) {
@@ -99,10 +100,14 @@ class Mt5VisionCaptureService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopCapture()
-            stopSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_PAUSE -> { pauseCapture(); return START_STICKY }
+            ACTION_RESUME -> { resumeCapture(); return START_STICKY }
+            ACTION_STOP -> {
+                stopCapture()
+                stopSelf()
+                return START_NOT_STICKY
+            }
         }
         if (projection != null) return START_NOT_STICKY
 
@@ -141,10 +146,8 @@ class Mt5VisionCaptureService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 reader?.surface, null, handler
             ) ?: throw IllegalStateException("Virtual display could not be created")
-            reader?.setOnImageAvailableListener({ source ->
-                val image = try { source.acquireLatestImage() } catch (_: Exception) { null }
-                if (image != null) consumeRobotFrame(image)
-            }, handler)
+            paused = false
+            attachFrameListener()
             BodyScreenRecordingBuffer.clear()
             BodyScreenFrameCache.clear()
             PovertyKillerRuntimeStatus.setCaptureActive(true, "Robot rolling screen recording is active; Gemini receives separate still screenshots.")
@@ -156,6 +159,43 @@ class Mt5VisionCaptureService : Service() {
             stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    private fun attachFrameListener() {
+        reader?.setOnImageAvailableListener({ source ->
+            val image = try { source.acquireLatestImage() } catch (_: Exception) { null }
+            if (image != null) {
+                if (paused) image.close() else consumeRobotFrame(image)
+            }
+        }, handler)
+    }
+
+    // Keep MediaProjection alive while paused so the overlay can resume inside MT5.
+    private fun pauseCapture() {
+        if (projection == null || paused) return
+        paused = true
+        handler?.removeCallbacks(sampleRunnable)
+        reader?.setOnImageAvailableListener(null, null)
+        BodyScreenRecordingBuffer.clear()
+        BodyScreenFrameCache.clear()
+        LatestMt5FrameCache.clear()
+        lastRobotFrameAtMs = 0L
+        PovertyKillerRuntimeStatus.setCaptureActive(false, "Screen observation paused; Android capture permission is retained for quick resume.")
+        MainActivity.dispatchFromRuntime()
+        PovertyKillerRuntime.host?.onVisionUnavailable("Screen observation paused by owner.")
+    }
+
+    private fun resumeCapture() {
+        if (projection == null || !paused) return
+        paused = false
+        BodyScreenRecordingBuffer.clear()
+        BodyScreenFrameCache.clear()
+        LatestMt5FrameCache.clear()
+        attachFrameListener()
+        PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen observation resumed using the existing Android capture permission.")
+        MainActivity.dispatchFromRuntime()
+        handler?.removeCallbacks(sampleRunnable)
+        handler?.postDelayed(sampleRunnable, INITIAL_GEMINI_DELAY_MS)
     }
 
     /** Captures up to five timestamped frames per second for the Robot's rolling recording. */
@@ -245,6 +285,7 @@ class Mt5VisionCaptureService : Service() {
     }
 
     private fun stopCapture() {
+        paused = false
         handler?.removeCallbacksAndMessages(null)
         reader?.setOnImageAvailableListener(null, null)
         virtualDisplay?.release()
@@ -294,6 +335,9 @@ class Mt5VisionCaptureService : Service() {
         fun requestImmediateCapture() {
             activeInstance?.scheduleNextCapture(1_000L, immediate = true)
         }
+        fun hasProjectionSession(): Boolean = activeInstance?.projection != null
+        const val ACTION_PAUSE = "com.povertykiller.runtime.PAUSE_MT5_VISION"
+        const val ACTION_RESUME = "com.povertykiller.runtime.RESUME_MT5_VISION"
         const val ACTION_STOP = "com.povertykiller.runtime.STOP_MT5_VISION"
         const val EXTRA_RESULT_CODE = "projection_result_code"
         const val EXTRA_RESULT_DATA = "projection_result_data"
