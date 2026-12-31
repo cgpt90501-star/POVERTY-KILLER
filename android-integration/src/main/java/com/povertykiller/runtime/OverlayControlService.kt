@@ -252,7 +252,7 @@ class OverlayControlService : Service() {
         aiIndicator = indicatorText()
         robotIndicator = indicatorText()
         startButton = menuButton("START", 0xFF493515.toInt(), 0xFFFFE7B5.toInt()) {
-            startRobotGeminiSession()
+            startScreenSession()
             updateMenuState()
         }
         stopButton = menuButton("STOP", 0xFF351414.toInt(), 0xFFFFB7B7.toInt()) {
@@ -793,6 +793,7 @@ class OverlayControlService : Service() {
     }
 
     private fun stopSession() {
+        GeminiAutoMode.setEnabled(applicationContext, false)
         if (Mt5VisionCaptureService.hasProjectionSession()) {
             startService(Intent(this, Mt5VisionCaptureService::class.java).setAction(Mt5VisionCaptureService.ACTION_PAUSE))
         }
@@ -801,7 +802,25 @@ class OverlayControlService : Service() {
         updateMenuState()
     }
 
+    private fun startScreenSession() {
+        GeminiAutoMode.setEnabled(applicationContext, false)
+        if (!Mt5VisionCaptureService.hasProjectionSession()) {
+            openAppForStart()
+            return
+        }
+        try {
+            startService(Intent(this, Mt5VisionCaptureService::class.java).setAction(Mt5VisionCaptureService.ACTION_RESUME))
+            val robotIntent = Intent(this, RobotBackgroundService::class.java).setAction(RobotBackgroundService.ACTION_START)
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(robotIntent) else startService(robotIntent)
+        } catch (error: Exception) {
+            GeminiRobotActivityLog.record("FAILED", "SCREEN SESSION START", error.message ?: error.javaClass.simpleName)
+        }
+        popup?.dismiss()
+        updateMenuState()
+    }
+
     private fun startRobotGeminiSession() {
+        GeminiAutoMode.setEnabled(applicationContext, true)
         if (!Mt5VisionCaptureService.hasProjectionSession()) {
             openAppForStart()
             return
