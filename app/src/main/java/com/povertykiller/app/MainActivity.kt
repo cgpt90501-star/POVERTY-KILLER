@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
             publishDashboardEvent(
                 "pk:automatic-status",
                 JSONObject().put("running", true)
-                    .put("message", "Robot body started independently. Screen recording and local eyes are active; Gemini is optional.")
+                    .put("message", "Robot body started independently. Screen recording and local eyes are active; Gemini visual analysis is enabled and will WAIT when evidence is insufficient.")
                     .toString()
             )
         } catch (error: Exception) {
