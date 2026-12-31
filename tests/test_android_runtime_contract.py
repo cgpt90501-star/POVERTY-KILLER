@@ -904,7 +904,7 @@ def test_gemini_vision_and_chat_use_supported_flash_lite_model_without_deprecate
     assert 'const val MODEL = "gemini-3.5-flash-lite"' in vision
     assert 'private const val MODEL = "gemini-3.5-flash-lite"' in chat
     vision_request = vision.split('val body = JSONObject().put("contents"', 1)[1].split('val connection = URL', 1)[0]
-    chat_request = chat.split('val body = JSONObject().put("contents"', 1)[1].split('val connection = URL', 1)[0]
+    chat_request = chat.split('val body = JSONObject()', 1)[1].split('val connection = URL', 1)[0]
     assert '"temperature"' not in vision_request
     assert '"temperature"' not in chat_request
     assert '"maxOutputTokens"' in vision_request
