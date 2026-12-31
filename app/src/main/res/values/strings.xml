@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">POVERTY KILLER</string>
-    <string name="pk_robot_accessibility_description">Allows Poverty Killer to read the visible MetaTrader 5 screen and perform user-authorized gestures when the Robot receives a validated AI instruction. It does not make trading decisions.</string>
-</resources>

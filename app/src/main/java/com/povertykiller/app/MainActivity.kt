@@ -441,43 +441,7 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
-        fun startAutomatic(): String {
-            val state = PovertyKillerRuntimeStatus.snapshot()
-            if (!state.canStartAutomatic) {
-                val bodyBlockers = mutableListOf<String>()
-                if (!state.captureActive) bodyBlockers += "Start Android screen capture first."
-                if (!com.povertykiller.runtime.Mt5RobotAccessibilityService.isConnected()) bodyBlockers += "Enable and connect the Poverty Killer Accessibility service."
-                return JSONObject()
-                    .put("ok", false)
-                    .put("running", false)
-                    .put("message", bodyBlockers.joinToString(" "))
-                    .toString()
-            }
-
-            com.povertykiller.runtime.GeminiAutoMode.setEnabled(this@MainActivity, true)
-            return try {
-                val intent = Intent(this@MainActivity, RobotBackgroundService::class.java)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    startForegroundService(intent)
-                } else {
-                    startService(intent)
-                }
-                getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
-                    .edit().putBoolean("robot_start_pending", false).apply()
-                JSONObject()
-                    .put("ok", true)
-                    .put("running", false)
-                    .put("message", "System B body start request accepted. Local eyes and hands will run without Gemini; no trading orders are enabled in this body-only phase.")
-                    .toString()
-            } catch (error: Exception) {
-                com.povertykiller.runtime.GeminiAutoMode.setEnabled(this@MainActivity, false)
-                JSONObject()
-                    .put("ok", false)
-                    .put("running", false)
-                    .put("message", "Robot service could not start: ${error.javaClass.simpleName}")
-                    .toString()
-            }
-        }
+        fun startAutomatic(): String = startSession()
 
         @JavascriptInterface
         fun stopAutomatic(): String {

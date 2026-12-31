@@ -222,6 +222,11 @@ class GeminiVisionFrameProcessor(
               Scale out 50% at 2R and target 4R on the remainder only when the visible structure
               supports it. If a required price, indicator, timeframe, risk value or session condition
               cannot be verified from current permitted evidence, WAIT; never estimate or invent it.
+            - WAIT means no new entry is justified. It does not prohibit a separate, clearly
+              justified on-chart position-management action (modify SL/TP or close) when the exact
+              visible position and chart control are unambiguous. For such management actions keep
+              decision=WAIT, provide one TAP/SWIPE/TYPE_TEXT action with a specific action_reason,
+              and verify the result from a later screenshot. Never open a new position on a WAIT decision.
             - After an apparent order-submit tap, wait for a later screenshot and inspect the visible
               result. A tap is not proof of an order; report only what MT5 visibly confirms.
             - Identify whether this is a visible MetaTrader 5 screen even when it is NOT a chart.
@@ -546,7 +551,7 @@ class GeminiVisionFrameProcessor(
         // Network latency can make a once-fresh screenshot stale while Gemini is responding.
         // Never dispatch an action or clear a task from evidence older than the live-frame limit.
         val frameStillFresh = (System.currentTimeMillis() - capturedAtEpochMs) in 0L..MAX_FRAME_AGE_MS
-        val accepted = mt5ScreenVisible && frameStillFresh && decisionOk && confidenceOk && nextOk &&
+        val accepted = mt5ScreenVisible && visible && frameStillFresh && decisionOk && confidenceOk && nextOk &&
             actionOk && orderStateOk && verificationOk && guidanceTaskStatusOk
         if (executionVerification == "FAILED" && activeGuidanceTask?.kind == "EXECUTE_ORDER" &&
             pendingExecutionRecord != null

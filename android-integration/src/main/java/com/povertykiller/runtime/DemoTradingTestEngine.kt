@@ -8,6 +8,7 @@ import org.json.JSONObject
 object DemoTradingTestEngine {
     private const val PREFS = "pk_demo_press_test"
     private const val EXPIRY_MS = 1800000L
+    private const val WATCH_TIMEOUT_MS = 300000L
 
     @Synchronized fun start(context: Context) {
         val app = context.applicationContext
@@ -32,7 +33,8 @@ object DemoTradingTestEngine {
             notify(app, "TEST TRADING ALREADY RUNNING", "The automatic test sequence is already active.")
             return
         }
-        prefs.edit().putBoolean("automatic_test_active", true).putString("phase", "BUY_OPEN").apply()
+        prefs.edit().putBoolean("automatic_test_active", true).putString("phase", "BUY_OPEN")
+            .putLong("watchStartedAt", 0L).apply()
         try {
             queue(app, "BUY", false, "Open exactly one EURUSD BUY on the visible MT5 chart. Read and preserve the lot size already configured in the MT5 order ticket; never hardcode or substitute a volume.  Verify the actual open position, direction, symbol and visible volume from a later screenshot.")
             notify(app, "TEST TRADING STARTED", "Automatic test sequence started.")
@@ -45,8 +47,16 @@ object DemoTradingTestEngine {
         if (!p.getBoolean("automatic_test_active", false)) return
         val activeTask = GeminiGuidanceMemory(app).readPendingGuidanceTask()
         if (activeTask != null) return
+        val phaseNow = p.getString("phase", "").orEmpty()
+        if (phaseNow in setOf("BUY_WATCH", "SELL_WATCH")) {
+            val watchStartedAt = p.getLong("watchStartedAt", 0L)
+            if (watchStartedAt <= 0L || System.currentTimeMillis() - watchStartedAt > WATCH_TIMEOUT_MS) {
+                fail(app, phaseNow, "Visible P/L did not reach either test threshold within five minutes. The test stopped; inspect MT5 and close any remaining test position manually if it is still open.")
+                return
+            }
+        }
         val latest = RobotExecutionLedger(app).latest()
-        if (latest == null || latest.optLong("updatedAt", 0L) < p.getLong("queuedAt", 0L)) {
+        if (latest == null || latest.optLong("updatedAt", 0L) <= p.getLong("queuedAt", 0L)) {
             val phase = p.getString("phase", "").orEmpty()
             val queuedAt = p.getLong("queuedAt", 0L)
             if (phase !in setOf("BUY_WATCH", "SELL_WATCH") && queuedAt > 0L &&
@@ -62,8 +72,10 @@ object DemoTradingTestEngine {
             "BUY_CLOSE" -> { p.edit().putString("phase", "SELL_OPEN").apply(); notify(app, "BUY TEST PASSED", "BUY opened and its threshold-triggered closure was verified."); queue(app, "SELL", false, "Open one EURUSD SELL using the same MT5-configured volume proven in the BUY test. Verify the open position on a fresh screenshot.") }
             "SELL_OPEN" -> { p.edit().putString("phase", "SELL_WATCH").apply(); watch(app, "SELL"); notify(app, "SELL OPEN VERIFIED", "Watching P/L for +0.05 or -0.10 account currency.") }
             "SELL_CLOSE" -> { p.edit().putString("phase", "BUY_SLTP").apply(); notify(app, "SELL TEST PASSED", "SELL opened and its threshold-triggered closure was verified."); queue(app, "BUY", true, "Open one EURUSD BUY using the MT5-configured volume. Set SL and TP using existing visible configured values only; do not invent values. Verify both non-zero values on the open position in a fresh screenshot. If configured values are not visible, stop and report NEEDS_USER.") }
-            "BUY_SLTP" -> { p.edit().putString("phase", "SELL_SLTP").apply(); notify(app, "BUY SL/TP TEST PASSED", "BUY position and both SL/TP values were verified."); queue(app, "SELL", true, "Open one EURUSD SELL using the MT5-configured volume. Set SL and TP using existing visible configured values only; do not invent values. Verify both non-zero values on the open position in a fresh screenshot. If configured values are not visible, stop and report NEEDS_USER.") }
-            "SELL_SLTP" -> { p.edit().putBoolean("automatic_test_active", false).putString("phase", "ALL_TESTS_PASSED").apply(); clearWatch(app); notify(app, "SELL SL/TP TEST PASSED", "SELL position and both SL/TP values were verified."); notify(app, "ALL TESTS PASSED", "BUY, SELL, BUY SL/TP and SELL SL/TP verified from fresh MT5 screenshots.") }
+            "BUY_SLTP" -> { p.edit().putString("phase", "BUY_SLTP_CLOSE").apply(); notify(app, "BUY SL/TP TEST PASSED", "BUY position and both SL/TP values were verified."); queue(app, "CLOSE", false, "Close only the EURUSD BUY position whose SL and TP were just verified in this test. Confirm the matching position and verify CLOSED from a fresh screenshot.") }
+            "BUY_SLTP_CLOSE" -> { p.edit().putString("phase", "SELL_SLTP").apply(); notify(app, "BUY SL/TP POSITION CLOSED", "BUY test position closure was verified."); queue(app, "SELL", true, "Open one EURUSD SELL using the MT5-configured volume. Set SL and TP using existing visible configured values only; do not invent values. Verify both non-zero values on the open position in a fresh screenshot. If configured values are not visible, stop and report NEEDS_USER.") }
+            "SELL_SLTP" -> { p.edit().putString("phase", "SELL_SLTP_CLOSE").apply(); notify(app, "SELL SL/TP TEST PASSED", "SELL position and both SL/TP values were verified."); queue(app, "CLOSE", false, "Close only the EURUSD SELL position whose SL and TP were just verified in this test. Confirm the matching position and verify CLOSED from a fresh screenshot.") }
+            "SELL_SLTP_CLOSE" -> { p.edit().putBoolean("automatic_test_active", false).putString("phase", "ALL_TESTS_PASSED").apply(); clearWatch(app); notify(app, "SELL SL/TP POSITION CLOSED", "SELL test position closure was verified."); notify(app, "ALL TESTS PASSED", "BUY and SELL threshold-close tests passed; BUY and SELL SL/TP were verified and both test positions were closed from fresh MT5 screenshots.") }
         }
     }
 
@@ -89,6 +101,8 @@ object DemoTradingTestEngine {
     }
 
     private fun watch(c: Context, side: String) {
+        c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putLong("watchStartedAt", System.currentTimeMillis()).apply()
         RobotLocalObservationEngine.replaceWatchConditions(c, listOf(
             RobotWatchCondition("demo-${side}-profit", "PNL_ABOVE", 0.05, "Close at +0.05 account currency."),
             RobotWatchCondition("demo-${side}-loss", "PNL_BELOW", -0.10, "Close at -0.10 account currency.")
@@ -96,9 +110,13 @@ object DemoTradingTestEngine {
         Mt5VisionCaptureService.requestImmediateCapture()
     }
 
-    private fun clearWatch(c: Context) = RobotLocalObservationEngine.replaceWatchConditions(c, emptyList())
+    private fun clearWatch(c: Context) {
+        RobotLocalObservationEngine.replaceWatchConditions(c, emptyList())
+        c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove("watchStartedAt").apply()
+    }
     private fun fail(c: Context, stage: String, reason: String) {
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("automatic_test_active", false).putString("phase", "FAILED").apply()
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("automatic_test_active", false).putString("phase", "FAILED").remove("watchStartedAt").apply()
         clearWatch(c)
         notify(c, "TEST FAILED — $stage", "$reason Remaining stages stopped. Check the execution journal.")
     }

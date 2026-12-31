@@ -101,8 +101,12 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             return
         }
         if (automaticTradingMode && activeTestTask == null && !chatControlTask) {
-            if (result.decision !in setOf("BUY", "SELL") || result.robotAction != "TAP") {
-                PovertyKillerRuntimeStatus.setRobotRunning(true, "Gemini is watching both BUY and SELL opportunities. No clear entry yet.")
+            // WAIT blocks a new entry, but does not block a clearly justified on-chart
+            // position-management gesture (for example, modifying SL/TP or closing).
+            // The action still requires fresh chart evidence, a validated action type,
+            // an explicit reason and the normal duplicate/ledger checks below.
+            if (result.robotAction !in setOf("TAP", "SWIPE", "TYPE_TEXT") || result.actionReason.isBlank()) {
+                PovertyKillerRuntimeStatus.setRobotRunning(true, "Gemini is watching BUY and SELL opportunities and visible position-management controls. No safe action is currently available.")
                 return
             }
         }

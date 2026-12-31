@@ -53,3 +53,36 @@ def test_failed_test_step_saves_screenshot_and_journals_path():
     assert 'put("screenshotPath"' in ledger
     assert "MediaStore.Images.Media.EXTERNAL_CONTENT_URI" in ledger
     assert 'put("screenshotPath", screenshotReference)' in ledger
+
+
+def test_test_trading_closes_both_sl_tp_positions_before_reporting_success():
+    engine = read_source("android-integration/src/main/java/com/povertykiller/runtime/DemoTradingTestEngine.kt")
+    assert '"BUY_SLTP_CLOSE"' in engine
+    assert '"SELL_SLTP_CLOSE"' in engine
+    assert 'queue(app, "CLOSE", false' in engine
+    assert "both test positions were closed" in engine
+
+
+def test_test_trading_stops_if_visible_pnl_never_reaches_a_threshold():
+    engine = read_source("android-integration/src/main/java/com/povertykiller/runtime/DemoTradingTestEngine.kt")
+    assert "WATCH_TIMEOUT_MS = 300000L" in engine
+    assert 'putLong("watchStartedAt"' in engine
+    assert "Visible P/L did not reach either test threshold within five minutes" in engine
+
+
+def test_automatic_mode_allows_verified_chart_position_management_while_waiting_for_entries():
+    runner = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    brain = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert 'result.robotAction !in setOf("TAP", "SWIPE", "TYPE_TEXT")' in runner
+    assert "WAIT means no new entry is justified" in brain
+    assert "modify SL/TP or close" in brain
+
+
+def test_gemini_rejects_non_chart_mt5_screens_for_robot_actions():
+    brain = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "val accepted = mt5ScreenVisible && visible && frameStillFresh" in brain
+
+
+def test_legacy_start_automatic_uses_the_same_connected_start_session_path():
+    activity = read_source("app/src/main/java/com/povertykiller/app/MainActivity.kt")
+    assert "fun startAutomatic(): String = startSession()" in activity
