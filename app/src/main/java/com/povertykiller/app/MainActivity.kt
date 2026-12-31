@@ -155,6 +155,7 @@ class MainActivity : ComponentActivity() {
     private fun maybeStartPendingRobot() {
         val prefs = getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
         if (!prefs.getBoolean("robot_start_pending", false)) return
+        com.povertykiller.runtime.GeminiAutoMode.setEnabled(this, true)
         try {
             val intent = Intent(this, RobotBackgroundService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent)
@@ -372,7 +373,6 @@ class MainActivity : ComponentActivity() {
                         .put("message", "Could not open Accessibility settings: ${error.javaClass.simpleName}").toString()
                 }
             }
-            com.povertykiller.runtime.GeminiAutoMode.setEnabled(this@MainActivity, true)
             getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
                 .edit().putBoolean("robot_start_pending", true).apply()
             if (PovertyKillerRuntimeStatus.snapshot().captureActive) {
