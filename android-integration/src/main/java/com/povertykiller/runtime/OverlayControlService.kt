@@ -803,8 +803,8 @@ class OverlayControlService : Service() {
         if (Mt5VisionCaptureService.hasProjectionSession()) {
             startService(Intent(this, Mt5VisionCaptureService::class.java).setAction(Mt5VisionCaptureService.ACTION_PAUSE))
         }
-        stopService(Intent(this, RobotBackgroundService::class.java))
-        GeminiRobotActivityLog.record("IN", "ROBOT + GEMINI PAUSED", "Owner paused screen observation and Robot without ending Android's screen-capture permission.")
+        startService(Intent(this, RobotBackgroundService::class.java).setAction(RobotBackgroundService.ACTION_PAUSE))
+        GeminiRobotActivityLog.record("IN", "ROBOT + GEMINI PAUSED", "Owner paused screen observation and Robot. Both services remain alive for one-tap resume; Android screen-capture permission is retained.")
         updateMenuState()
     }
 
