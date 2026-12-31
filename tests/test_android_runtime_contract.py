@@ -888,3 +888,12 @@ def test_floating_overlay_permission_start_enables_gemini_automatic_mode():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     assert "private fun openAppForStart()" in overlay
     assert "ProjectionPermissionActivity::class.java" in overlay
+
+def test_floating_overlay_consent_path_checks_accessibility_and_cleans_up_failed_start():
+    flow = source("android-integration/src/main/java/com/povertykiller/runtime/ProjectionPermissionActivity.kt")
+    assert "if (!Mt5RobotAccessibilityService.isEnabled(this))" in flow
+    assert "Settings.ACTION_ACCESSIBILITY_SETTINGS" in flow
+    assert "GeminiAutoMode.setEnabled(this, true)" in flow
+    assert "GeminiAutoMode.setEnabled(this, false)" in flow
+    assert "stopService(Intent(this, Mt5VisionCaptureService::class.java))" in flow
+    assert "stopService(Intent(this, RobotBackgroundService::class.java))" in flow
