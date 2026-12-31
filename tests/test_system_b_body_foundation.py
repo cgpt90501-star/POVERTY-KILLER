@@ -8,12 +8,13 @@ def read(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def test_system_b_is_installed_without_starting_gemini_worker():
+def test_system_b_installs_gemini_vision_and_robot_adapters():
     app = read("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     assert "BodyRuntimeCoordinator.initialize(this)" in app
-    assert "vision = null" in app
-    assert "robot = null" in app
-    assert "GeminiVisionFrameProcessor" not in app
+    assert "GeminiVisionFrameProcessor(keyStore, memory, ledger)" in app
+    assert "GeminiScreenRobotRunner(this)" in app
+    assert "vision = vision" in app
+    assert "robot = robot" in app
 
 
 def test_strategy_catalog_is_disabled_and_unvalidated_by_default():
@@ -146,3 +147,42 @@ def test_stored_gemini_training_lessons_are_injected_into_future_brain_context()
     assert "TRAIN MT5 MEMORY" in dashboard
     assert "STOP TRAINING" in dashboard
     assert read("dashboard-code/index.html") == read("app/src/main/assets/index.html")
+
+
+def test_floating_start_stop_pause_capture_without_reopening_permission_activity():
+    capture = read("Mt5VisionCaptureService.kt")
+    overlay = read("OverlayControlService.kt")
+    assert "ACTION_PAUSE" in capture and "ACTION_RESUME" in capture
+    assert "private fun pauseCapture()" in capture
+    assert "private fun resumeCapture()" in capture
+    assert "activeInstance?.projection != null" in capture
+    assert "startService(Intent(this, Mt5VisionCaptureService::class.java).setAction(Mt5VisionCaptureService.ACTION_PAUSE))" in overlay
+    assert "setAction(Mt5VisionCaptureService.ACTION_RESUME)" in overlay
+    assert "stopService(Intent(this, Mt5VisionCaptureService::class.java))" not in overlay
+
+
+def test_floating_gemini_controls_and_voice_are_wired():
+    overlay = read("OverlayControlService.kt")
+    voice = read("VoiceConversationService.kt")
+    assert "GEMINI CONVERSATION" in overlay
+    assert "ROBOT + GEMINI WORKING" in overlay
+    assert "VOICE CONVERSATION" in overlay
+    assert "TEST TRADING" in overlay
+    assert "geminiChat.send(spoken)" in voice
+
+
+def test_gemini_automatic_mode_considers_both_directions_and_requires_demo():
+    mode = read("GeminiAutoMode.kt")
+    processor = read("GeminiVisionFrameProcessor.kt")
+    runner = read("GeminiScreenRobotRunner.kt")
+    assert "fun setEnabled(context: Context, value: Boolean)" in mode
+    assert "Examine BOTH BUY and SELL opportunities" in processor
+    assert "accountMode == \"DEMO\"" in processor
+    assert "automaticDemoMode" in runner
+    assert "result.accountMode != \"DEMO\"" in runner
+
+
+def test_gemini_order_verification_requires_both_sl_and_tp_when_requested():
+    processor = read("GeminiVisionFrameProcessor.kt")
+    assert 'expected.optBoolean("require_sl_tp", false)' in processor
+    assert "requiredSlTpVisible" in processor
