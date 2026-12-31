@@ -1,29 +1,32 @@
-# POVERTY KILLER — Architecture requirements
+# POVERTY KILLER — architecture requirements and current boundary
 
-## Three independent trading modes
+## User-selected architecture
 
-1. Manual: user-initiated BUY/SELL orders.
-2. AI Trading: AI analyses prepared market context and submits orders only when enabled and all risk checks pass.
-3. Robot: deterministic, explicitly documented rule-based strategy.
+- MetaTrader 5 on Android is the visible trading surface.
+- Android MediaProjection is the eyes; Android Accessibility is the hands.
+- Gemini is the visual reasoning worker and owns its configured account/risk protections.
+- The local Robot strategy engine is a separate deterministic decision-maker. It must use independently extracted and validated market evidence, not Gemini's BUY/SELL result.
+- Manual actions remain owner-initiated.
+- No broker API, MQL5 EA, cTrader API, or external order gateway is part of this project.
 
-## Shared, lightweight infrastructure
+## Shared Android runtime responsibilities
 
-- One authenticated cTrader connection per environment/account session where supported.
-- One market-data gateway shared by all three modes; no duplicate subscriptions.
-- Historical candle cache; incremental/streaming updates rather than repeated full-history downloads.
-- Local indicator calculations from cached data.
-- Event-driven, rate-limited AI analysis using compact prepared market context; no continuous screenshot analysis or repeated full candle requests.
-- Shared risk validation, order idempotency, order submission and broker confirmation handling.
-- Heartbeats, controlled reconnect/backoff, subscription lifecycle management and safe shutdown.
-- Dashboard reads cached application state; screen refresh must not trigger broker polling.
+- One user-approved MediaProjection session with explicit lifecycle and revocation handling.
+- A bounded in-memory frame buffer and controlled OCR/visual sampling.
+- One Accessibility command router with target, freshness and idempotency checks.
+- A durable execution ledger and fresh-screen verification before reporting an action as successful.
+- Separate status and pause/resume lifecycle for capture, Gemini visual analysis, local Robot observation and floating controls.
+- The dashboard reads cached runtime state; it must not trigger high-frequency screen or market polling.
 
-## Initial constraints
+## Local Robot evidence contract
 
-- Initial instrument: EUR/USD, unless the owner explicitly changes it.
-- DEMO only during development and testing.
-- LIVE execution disabled unless the owner separately and explicitly authorizes it after DEMO verification.
-- Never store credentials or API secrets in the Android app, repository, screenshots or logs.
+The local evaluator consumes completed, timestamped OHLC candles for the required timeframes plus current price, spread and other explicitly validated evidence. It returns a signal candidate or WAIT. It never invents missing candles and never treats OCR text as a price feed without unambiguous labels and freshness checks.
 
 ## Current implementation status
 
-This document records requirements only. It does not claim that broker connectivity, AI, strategy logic, risk controls or order execution have been implemented or tested.
+- Android app, dashboard, floating overlay, capture service, local OCR, Accessibility service, Gemini visual processor and visible-action runner are present.
+- Local deterministic strategy code is present, but the live background service does not yet assemble full validated candle evidence or call the strategy engine in an independent decision loop.
+- Python manual/Robot/AI decision modules are present as standalone modules; they are not integrated with the Android MT5 runtime or an execution gateway.
+- Physical-device overlay and MT5 end-to-end verification remain outstanding.
+
+This document describes the current intended design and does not claim that the incomplete integrations are finished.
