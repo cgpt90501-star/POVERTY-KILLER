@@ -46,16 +46,16 @@ object BodyTradingEngine {
         ) return wait("Price or spread evidence is invalid or outside the configured limit.")
         if (input.nowEpochMs <= 0L || !input.dailyEquityChangePercent.isFinite() || input.highImpactNewsBlocked || input.dailyEquityChangePercent <= -3.0 ||
             input.dailyEquityChangePercent >= 4.0 || input.dailyLosses >= 2 ||
-            input.dailyEntries >= 3 || input.openPositions > 0 ||
-            !input.plannedRiskPercent.isFinite() || input.plannedRiskPercent <= 0.0 ||
-            input.plannedRiskPercent > 1.0 || input.martingaleActive
+            input.dailyEntries >= 3 || input.openPositions > 0 || input.martingaleActive
         ) return wait("A news, daily-risk, position, volume-risk or anti-martingale safety gate blocked scalping.")
 
         val m1 = input.m1.filter { it.completed }
         val m5 = input.m5.filter { it.completed }
         val m15 = input.m15.filter { it.completed }
         if (m1.size < 20 || m5.size < 50 || m15.size < 200) return wait("Scalping requires completed M1, M5 and M15 candles.")
-        if ((listOf(m1.last(), m5.last(), m15.last()).any { it.closeTimeEpochMs <= 0L || input.nowEpochMs - it.closeTimeEpochMs !in 0L..(20 * 60 * 1000L) })) {
+        if (m1.last().closeTimeEpochMs <= 0L || input.nowEpochMs - m1.last().closeTimeEpochMs !in 0L..120_000L ||
+            m5.last().closeTimeEpochMs <= 0L || input.nowEpochMs - m5.last().closeTimeEpochMs !in 0L..480_000L ||
+            m15.last().closeTimeEpochMs <= 0L || input.nowEpochMs - m15.last().closeTimeEpochMs !in 0L..1_200_000L) {
             return wait("Scalping candle evidence is stale.")
         }
         if (listOf(m1, m5, m15).any { candles -> candles.any {
@@ -94,6 +94,9 @@ object BodyTradingEngine {
         val maximumStop = input.instrumentSpec?.maxStopPips ?: 18.0
         if (!stop.isFinite() || stop !in minimumStop..maximumStop || stop < input.spreadPips * 1.5)
             return wait("Scalping structural stop is invalid or too small for the current spread.")
+        val calculatedRisk = BodyRiskCalculator.riskPercent(input, stop)
+            ?: return wait("Account equity, configured MT5 volume or broker tick-value metadata is missing; risk cannot be verified.")
+        if (calculatedRisk > 1.0) return wait("Configured MT5 volume would risk more than the 1% equity ceiling.")
         return BodyStrategyAssessment(
             direction, "ROBOT_SCALPING_V1", 0.0,
             listOf("M5 EMA 20/50 direction, M15 EMA context, M1 RSI 14 crossing and completed candle aligned.",
