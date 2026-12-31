@@ -17,7 +17,7 @@ Status: trading strategy implementation baseline. The Robot does not restrict op
 - RSI BUY range 40-70 (preferred 45-65); SELL range 30-60 (preferred 35-55). RSI is supporting evidence, never a standalone trigger.
 
 ## Entry sequence
-1. Fresh EUR/USD market snapshot and verified DEMO identity.
+1. Fresh market snapshot for the currently selected MT5 instrument.
 2. Approved EAT session and no major-news blackout.
 3. H1 trend and EMA alignment; H4 aligned or neutral, never strongly opposing.
 4. Meaningful H1 resistance break for BUY or support break for SELL.
