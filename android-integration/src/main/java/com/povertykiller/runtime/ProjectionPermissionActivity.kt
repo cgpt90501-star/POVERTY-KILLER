@@ -17,6 +17,10 @@ class ProjectionPermissionActivity : ComponentActivity() {
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == RESULT_OK && result.data != null) {
+            // This consent flow is launched by the floating overlay's START control.
+            // Match the dashboard start path: enable Gemini automatic mode before
+            // bringing up the screen observer and Robot services.
+            GeminiAutoMode.setEnabled(this, true)
             val serviceIntent = Intent(this, Mt5VisionCaptureService::class.java).apply {
                 putExtra(Mt5VisionCaptureService.EXTRA_RESULT_CODE, result.resultCode)
                 putExtra(Mt5VisionCaptureService.EXTRA_RESULT_DATA, result.data)
