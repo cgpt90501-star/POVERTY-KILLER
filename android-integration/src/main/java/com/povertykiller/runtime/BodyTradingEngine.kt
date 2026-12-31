@@ -1,8 +1,6 @@
 package com.povertykiller.runtime
 
 import android.content.Context
-import kotlin.math.abs
-
 /**
  * Deterministic, Gemini-independent Robot strategy engine.
  * It consumes validated OHLC snapshots supplied by the Body; it never fabricates chart data
@@ -46,7 +44,7 @@ object BodyTradingEngine {
             !input.spreadPips.isFinite() || input.spreadPips < 0.0 ||
             input.spreadPips > (input.instrumentSpec?.maxSpreadPips ?: 2.5)
         ) return wait("Price or spread evidence is invalid or outside the configured limit.")
-        if (input.highImpactNewsBlocked || input.dailyEquityChangePercent <= -3.0 ||
+        if (input.nowEpochMs <= 0L || !input.dailyEquityChangePercent.isFinite() || input.highImpactNewsBlocked || input.dailyEquityChangePercent <= -3.0 ||
             input.dailyEquityChangePercent >= 4.0 || input.dailyLosses >= 2 ||
             input.dailyEntries >= 3 || input.openPositions > 0 ||
             !input.plannedRiskPercent.isFinite() || input.plannedRiskPercent <= 0.0 ||
@@ -56,7 +54,7 @@ object BodyTradingEngine {
         val m1 = input.m1.filter { it.completed }
         val m5 = input.m5.filter { it.completed }
         val m15 = input.m15.filter { it.completed }
-        if (m1.size < 20 || m5.size < 50 || m15.size < 50) return wait("Scalping requires completed M1, M5 and M15 candles.")
+        if (m1.size < 20 || m5.size < 50 || m15.size < 200) return wait("Scalping requires completed M1, M5 and M15 candles.")
         if ((listOf(m1.last(), m5.last(), m15.last()).any { it.closeTimeEpochMs <= 0L || input.nowEpochMs - it.closeTimeEpochMs !in 0L..(20 * 60 * 1000L) })) {
             return wait("Scalping candle evidence is stale.")
         }
