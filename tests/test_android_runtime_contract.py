@@ -909,3 +909,11 @@ def test_gemini_vision_and_chat_use_supported_flash_lite_model_without_deprecate
     assert '"temperature"' not in chat_request
     assert '"maxOutputTokens"' in vision_request
     assert '"maxOutputTokens"' in chat_request
+
+def test_mt5_action_router_uses_live_accessibility_window_not_stale_package_event():
+    accessibility = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
+    router = source("android-integration/src/main/java/com/povertykiller/runtime/RobotInstructionRouter.kt")
+    active_package = accessibility.split("fun activePackage(): String", 1)[1].split("fun readVisibleText", 1)[0]
+    assert "rootInActiveWindow?.packageName?.toString()" in active_package
+    assert 'Mt5RobotAccessibilityService.activePackage() != instruction.targetPackage' in router
+    assert 'return ""' in active_package
