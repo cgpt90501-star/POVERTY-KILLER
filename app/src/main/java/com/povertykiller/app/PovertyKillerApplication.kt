@@ -14,9 +14,14 @@ class PovertyKillerApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         BodyRuntimeCoordinator.initialize(this)
+        val keyStore = com.povertykiller.runtime.GeminiApiKeyStore(this)
+        val memory = com.povertykiller.runtime.GeminiGuidanceMemory(this)
+        val ledger = com.povertykiller.runtime.RobotExecutionLedger(this)
+        val vision = com.povertykiller.runtime.GeminiVisionFrameProcessor(keyStore, memory, ledger)
+        val robot = com.povertykiller.runtime.GeminiScreenRobotRunner(this)
         PovertyKillerRuntimeInstaller.install(
-            vision = null,
-            robot = null,
+            vision = vision,
+            robot = robot,
             events = object : RuntimeFeatureEvents {
                 override fun onAiStatus(ready: Boolean, detail: String) {
                     MainActivity.dispatchFromRuntime()
