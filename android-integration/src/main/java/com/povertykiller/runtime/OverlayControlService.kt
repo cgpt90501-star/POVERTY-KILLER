@@ -322,7 +322,7 @@ class OverlayControlService : Service() {
         root.addView(fullAppButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
         val closePanelButton = menuButton("MINIMISE REMOTE", 0xFF29231A.toInt(), 0xFFFFE7B5.toInt()) { popup?.dismiss() }
         root.addView(closePanelButton, LinearLayout.LayoutParams(-1, dp(37)))
-        val window = PopupWindow(ScrollView(this).apply { isFillViewport = true; addView(root, ScrollView.LayoutParams(-1, -2)) }, min(dp(360), resources.displayMetrics.widthPixels - dp(20)), min((resources.displayMetrics.heightPixels * 0.78f).toInt(), dp(640)), false).apply {
+        val window = PopupWindow(ScrollView(this).apply { isFillViewport = true; addView(root, android.view.ViewGroup.LayoutParams(-1, -2)) }, min(dp(360), resources.displayMetrics.widthPixels - dp(20)), min((resources.displayMetrics.heightPixels * 0.78f).toInt(), dp(640)), false).apply {
             setBackgroundDrawable(rounded(0xFF17130C.toInt(), GOLD, 19))
             isOutsideTouchable = false
             isFocusable = false
