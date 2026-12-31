@@ -142,7 +142,12 @@ class OverlayControlService : Service() {
     }
 
     private fun showBubble() {
-        if (bubble != null) return
+        if (bubble?.isAttachedToWindow == true) return
+        bubble?.let { stale ->
+            try { if (stale.isAttachedToWindow) wm?.removeViewImmediate(stale) } catch (_: Exception) { }
+        }
+        bubble = null
+        bubbleParams = null
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val metrics = resources.displayMetrics
         val savedX = prefs.getInt("overlay_x", -1)
@@ -338,7 +343,7 @@ class OverlayControlService : Service() {
         root.addView(closePanelButton, LinearLayout.LayoutParams(-1, dp(37)))
         val window = PopupWindow(ScrollView(this).apply { isFillViewport = true; addView(root, android.view.ViewGroup.LayoutParams(-1, -2)) }, min(dp(360), resources.displayMetrics.widthPixels - dp(20)), min((resources.displayMetrics.heightPixels * 0.78f).toInt(), dp(640)), false).apply {
             setBackgroundDrawable(rounded(0xFF17130C.toInt(), GOLD, 19))
-            isOutsideTouchable = false
+            isOutsideTouchable = true
             isFocusable = false
             isTouchable = true
             setClippingEnabled(true)
@@ -781,7 +786,24 @@ class OverlayControlService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).apply()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        if (bubble?.isAttachedToWindow != true) {
+            showBubble()
+            if (bubble?.isAttachedToWindow != true) {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).apply()
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+            activeInstance = this
+        }
+        return START_STICKY
+    }
 
     companion object {
         private const val GOLD = 0xFFE0B65F.toInt()
