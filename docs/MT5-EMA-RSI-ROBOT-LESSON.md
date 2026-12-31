@@ -34,7 +34,7 @@ This is a decision framework, not a promise of profitable trades. EMA and RSI ar
 
 ## No-trade conditions
 
-Choose WAIT when EMA lines are flat/tangled/repeatedly crossing, RSI whipsaws around 50, indicators/candles conflict, the confirming candle is unfinished, labels are obscured, or spread/volatility/news/execution conditions are unsuitable or unknown.
+Choose WAIT when EMA lines are flat/tangled/repeatedly crossing, RSI repeatedly crosses 50 or whipsaws around 50, indicators/candles conflict, the confirming candle is unfinished, labels are obscured, or spread/volatility/news/execution conditions are unsuitable or unknown.
 
 ## Account, risk and execution
 
