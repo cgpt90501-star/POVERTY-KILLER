@@ -814,3 +814,17 @@ def test_floating_control_centre_is_scrollable_and_window_failure_is_visible():
     assert "if (!window.isShowing)" in menu
     assert "Unable to show floating control centre" in menu
     assert "Control centre could not open:" in menu
+
+
+def test_every_floating_panel_uses_safe_overlay_window_attachment_and_owner_panel_scrolls():
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    assert "private fun showPopupSafely(" in overlay
+    assert "anchor == null || !anchor.isAttachedToWindow" in overlay
+    assert "if (!window.isShowing)" in overlay
+    assert "Unable to show $panelName overlay panel" in overlay
+    assert 'showPopupSafely(window, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42), "Activity monitor")' in overlay
+    assert 'showPopupSafely(window, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42), "Owner instruction")' in overlay
+    assert 'showPopupSafely(window, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42), "Gemini conversation")' in overlay
+    owner = overlay.split("private fun showOwnerInstructionEditor", 1)[1].split("private fun showGuidanceChat", 1)[0]
+    assert "val ownerScroll = ScrollView(this)" in owner
+    assert "PopupWindow(ownerScroll" in owner
