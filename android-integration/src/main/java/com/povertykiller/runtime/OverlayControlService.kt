@@ -85,6 +85,24 @@ class OverlayControlService : Service() {
             setStroke(dp(1), stroke)
         }
 
+    /** All overlay panels use the attached bubble token and report window failures. */
+    private fun showPopupSafely(window: PopupWindow, gravity: Int, x: Int, y: Int, panelName: String): Boolean {
+        return try {
+            val anchor = bubble
+            if (anchor == null || !anchor.isAttachedToWindow) {
+                throw IllegalStateException("Floating oval window is not attached")
+            }
+            window.showAtLocation(anchor, gravity, x, y)
+            if (!window.isShowing) throw IllegalStateException("$panelName window did not become visible")
+            true
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to show $panelName overlay panel", error)
+            try { window.dismiss() } catch (_: Exception) { }
+            Toast.makeText(this, "$panelName could not open: ${error.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+            false
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
@@ -523,8 +541,9 @@ class OverlayControlService : Service() {
         monitorPopup = window
         activityMonitorVisible = true
         refreshMonitorText()
-        window.showAtLocation(bubble, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42))
-        handler.post(monitorRefresh)
+        if (showPopupSafely(window, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42), "Activity monitor")) {
+            handler.post(monitorRefresh)
+        }
     }
 
     private fun showOwnerInstructionEditor() {
@@ -578,7 +597,12 @@ class OverlayControlService : Service() {
         root.addView(close, LinearLayout.LayoutParams(-1, dp(36)))
         val width = min(dp(350), resources.displayMetrics.widthPixels - dp(16)).coerceAtLeast(dp(220))
         val height = min(dp(390), resources.displayMetrics.heightPixels - dp(70)).coerceAtLeast(dp(300))
-        val window = PopupWindow(root, width, height, false).apply {
+        val ownerScroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = true
+            addView(root, android.view.ViewGroup.LayoutParams(-1, -2))
+        }
+        val window = PopupWindow(ownerScroll, width, height, false).apply {
             isFocusable = true
             isTouchable = true
             isOutsideTouchable = false
@@ -588,7 +612,7 @@ class OverlayControlService : Service() {
             setOnDismissListener { ownerPopup = null }
         }
         ownerPopup = window
-        window.showAtLocation(bubble, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42))
+        showPopupSafely(window, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42), "Owner instruction")
     }
 
     private fun showGuidanceChat() {
@@ -703,8 +727,9 @@ class OverlayControlService : Service() {
             }
         }
         guidancePopup = window
-        window.showAtLocation(bubble, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42))
-        guidanceInput?.requestFocus()
+        if (showPopupSafely(window, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(42), "Gemini conversation")) {
+            guidanceInput?.requestFocus()
+        }
     }
 
     private fun extractMindsetProposal(reply: String): String {
