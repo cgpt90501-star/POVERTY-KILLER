@@ -102,7 +102,9 @@ def test_gemini_body_training_asks_50_questions_with_fresh_mt5_frames_for_two_mi
     assert "if (stopRequested)" in training
     assert "QUESTION_INTERVAL_MS = 2_400L" in training
     assert "BodyScreenRecordingBuffer.latest()" in training
-    assert "activePackage() != RobotInstructionRouter.MT5_PACKAGE" in training
+    assert "activePackage() == RobotInstructionRouter.MT5_PACKAGE" in training
+    assert "FRAME_WAIT_MS = 120_000L" in training
+    assert "Switch to MetaTrader 5" in training
     assert "inline_data" in training and "image/jpeg" in training
     assert "BodyLearningEngine.recordLesson(" in training
     assert 'strategyId = "MT5_UI_TRAINING"' in training
