@@ -5,7 +5,7 @@ MT5 Android — chart-only order management lesson for Robot Body
 ## Purpose
 Teach the visual Robot to open, protect, modify and close an MT5 position while keeping the user's candlestick chart as the active working screen. The Robot must not switch to Quotes, Trade/Positions, History, Messages or Profile for this chart-only workflow.
 
-This is a visual operating lesson, not a coordinate map. MT5 layouts, broker skins, screen sizes and enabled chart controls vary. Re-identify every control from the current screenshot. Never reuse stale coordinates.
+Keep the user's candlestick chart as the working screen throughout the workflow. A gesture is not proof of success.\n\nThis is a visual operating lesson, not a coordinate map. MT5 layouts, broker skins, screen sizes and enabled chart controls vary. Re-identify every control from the current screenshot. Never reuse stale coordinates.
 
 ## Safety gates before any trading action
 1. Confirm Android Accessibility says the foreground app is the approved MetaTrader 5 Android package.
