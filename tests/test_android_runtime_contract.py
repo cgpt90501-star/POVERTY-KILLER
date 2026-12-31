@@ -178,7 +178,7 @@ def test_gemini_visual_plan_reaches_accessibility_robot_hands():
     hands = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
     assert "GeminiScreenRobotRunner(this)" in app
     assert "VisionResultConsumer" in host and "onVisionResult(result)" in host
-    assert "next_action" in brain and "account_mode" in brain
+    assert "next_action" in brain and "account_mode" not in brain
     assert "mt5_screen_visible" in brain and "next_options" in brain
     assert "result.mt5ScreenVerified" in runner
     assert "!result.chartIdentityVerified" not in runner
