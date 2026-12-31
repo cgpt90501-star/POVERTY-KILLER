@@ -81,7 +81,7 @@ object BodyStrategyEvaluator {
         val pipSize = BodyInstrumentRules.pipSize(input.symbol, input.instrumentSpec)
             ?: return wait("Instrument price specification is missing or unsupported; no pip or risk values will be guessed.")
         if (input.instrumentSpec != null && !input.instrumentSpec.isValid()) return wait("Instrument tick/contract specification is invalid.")
-        if (input.accountMode.trim().uppercase() != "DEMO") return wait("A verified DEMO/Practice account is required.")
+        if (input.accountMode.trim().uppercase() != "DEMO") return wait("A verified DEMO account is required.")
         if (input.nowEpochMs <= 0L || !input.currentPrice.isFinite() || input.currentPrice <= 0.0) return wait("Current price or clock evidence is invalid.")
         if (!input.spreadPips.isFinite() || input.spreadPips < 0.0 || input.spreadPips > (input.instrumentSpec?.maxSpreadPips ?: MAX_SPREAD_PIPS)) return wait("Spread is invalid or too high.")
         if (input.highImpactNewsBlocked) return wait("High-impact news blackout is active.")
@@ -135,8 +135,8 @@ object BodyStrategyEvaluator {
         val bearishTrend = h1Fast < h1Slow && h1Last.close < h1Fast && h4Fast <= h4Slow
         val bullishBreak = h1Last.close > resistance
         val bearishBreak = h1Last.close < support
-        val bullishCandle = bullishEngulfing(m15Previous, m15Last) || bullishPin(m15Last)
-        val bearishCandle = bearishEngulfing(m15Previous, m15Last) || bearishPin(m15Last)
+        val bullishCandle = bullishEngulfing(m15Previous, m15Last) || bullishPin(m15Last, pipSize)
+        val bearishCandle = bearishEngulfing(m15Previous, m15Last) || bearishPin(m15Last, pipSize)
         val rsiBuy = rsi in 40.0..70.0
         val rsiSell = rsi in 30.0..60.0
 
@@ -150,7 +150,7 @@ object BodyStrategyEvaluator {
         }
 
         val swing = m15.takeLast(5)
-        val stopPips = if (direction == "BUY") (input.currentPrice - swing.minOf { it.low }) / PIP
+        val stopPips = if (direction == "BUY") (input.currentPrice - swing.minOf { it.low }) / pipSize
             else (swing.maxOf { it.high } - input.currentPrice) / PIP
         if (!stopPips.isFinite() || stopPips !in (input.instrumentSpec?.minStopPips ?: 12.0)..(input.instrumentSpec?.maxStopPips ?: 18.0)) return wait("Structural stop does not fit the owner's 12–18 pip range.")
         val maxEmaDistance = maxOf(12.0, minOf(60.0, 1.5 * atrPips))
@@ -212,13 +212,13 @@ object BodyStrategyEvaluator {
     private fun bearishEngulfing(previous: BodyCandle, current: BodyCandle) =
         previous.close > previous.open && current.close < current.open &&
             current.open >= previous.close && current.close <= previous.open
-    private fun bullishPin(candle: BodyCandle): Boolean {
+    private fun bullishPin(candle: BodyCandle, pipSize: Double): Boolean {
         val body = kotlin.math.abs(candle.close - candle.open)
         val lower = minOf(candle.open, candle.close) - candle.low
         val upper = candle.high - maxOf(candle.open, candle.close)
-        return lower >= maxOf(body * 2.0, pipSize * 2.0) && upper <= maxOf(body, PIP * 2.0) && candle.close > candle.open
+        return lower >= maxOf(body * 2.0, pipSize * 2.0) && upper <= maxOf(body, pipSize * 2.0) && candle.close > candle.open
     }
-    private fun bearishPin(candle: BodyCandle): Boolean {
+    private fun bearishPin(candle: BodyCandle, pipSize: Double): Boolean {
         val body = kotlin.math.abs(candle.close - candle.open)
         val upper = candle.high - maxOf(candle.open, candle.close)
         val lower = minOf(candle.open, candle.close) - candle.low
