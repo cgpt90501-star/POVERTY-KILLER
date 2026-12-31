@@ -783,3 +783,11 @@ def test_floating_overlay_uses_foreground_service_and_touchable_focusable_contro
     assert "isFocusable = true" in overlay
     assert "isTouchable = true" in overlay
     assert "setOnDismissListener" in overlay
+
+
+def test_floating_control_centre_does_not_add_voice_button_before_it_is_created():
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    create = overlay.index('voiceButton = menuButton("VOICE CONVERSATION"')
+    add = overlay.index("root.addView(voiceButton,")
+    assert add > create
+    assert overlay.count("root.addView(voiceButton,") == 1
