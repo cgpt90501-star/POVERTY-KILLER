@@ -117,9 +117,7 @@ object BodyTradingModes {
             scalp == null && pro == null -> "WAIT"
             scalp == null -> pro ?: "WAIT"
             pro == null -> scalp
-            scalp == "WAIT" -> pro
-            pro == "WAIT" -> scalp
-            scalp == pro -> scalp
+            scalp == pro && scalp != "WAIT" -> scalp
             else -> "WAIT"
         }
     }
