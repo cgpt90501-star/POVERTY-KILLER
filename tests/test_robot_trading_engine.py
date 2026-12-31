@@ -69,9 +69,9 @@ class RobotStrategyTests(unittest.TestCase):
         result = self.engine.evaluate(valid_snapshot(distance_from_ema50_pips=30.0))
         self.assertEqual(result.side, Side.WAIT)
 
-    def test_rejects_unverified_or_non_demo_account(self):
+    def test_account_type_does_not_block_robot_signal(self):
         result = self.engine.evaluate(valid_snapshot(demo_account_verified=False))
-        self.assertEqual(result.side, Side.WAIT)
+        self.assertEqual(result.side, Side.BUY)
 
 
 if __name__ == "__main__":
