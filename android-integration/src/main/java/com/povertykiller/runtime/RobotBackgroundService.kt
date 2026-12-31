@@ -95,12 +95,13 @@ class RobotBackgroundService : Service() {
         stopping = false
         running = true
         acquireBoundedWakeLock()
-        PovertyKillerRuntimeStatus.setRobotRunning(true, "System B body is running independently. Gemini worker is not connected in this body-only build.")
+        PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot body is running. Gemini visual analysis is installed and may act only when automatic mode is enabled and fresh MT5 evidence is accepted.")
         com.povertykiller.app.MainActivity.dispatchFromRuntime()
         handler?.removeCallbacks(bodyObserver)
         handler?.post(bodyObserver)
-        // Body observation, local OCR and voice-issued commands do not require Gemini.
-        // This does not start trading or resume any trading session.
+        // Body observation and local OCR remain independent of Gemini availability.
+        // Automatic actions are controlled separately by GeminiAutoMode and still require
+        // fresh accepted MT5 evidence plus the connected Android Accessibility service.
         return START_NOT_STICKY
     }
 
