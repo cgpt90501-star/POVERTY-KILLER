@@ -146,10 +146,44 @@ class GeminiVisionFrameProcessor(
             A gesture is not proof. Keep candles visible, remain DEMO-only, and never use broker
             APIs, MQL5 or hidden execution routes for this lesson.
         """.trimIndent()
+        val emaRsiRobotLesson = """
+            EMA + RSI OWNER-CHART TRADING LESSON (OWNER REQUESTED):
+            Use only the EMA lines and RSI already displayed on the owner's MT5 chart. Never add,
+            remove, recolour or reconfigure indicators. Read their visible labels and periods;
+            never assume yellow/white identifies a period. Baseline lesson is EMA 50 + EMA 200 +
+            RSI 14 only when those exact settings are visibly confirmed. If labels/values are
+            unreadable or ambiguous, WAIT and say what cannot be read.
+            EMA 200 gives broad trend context; EMA 50 gives nearer trend/pullback context.
+            RSI 50 is the momentum reference. RSI 70/30 are context zones, not automatic
+            reversal signals. Indicators lag and can fail in sideways markets.
+            BUY evidence: EMA 50 above EMA 200, preferably both rising and price generally above
+            EMA 200; price pulls back toward EMA 50 or visible support; RSI turns upward and
+            regains/holds above 50; then a completed bullish confirmation candle closes. Do not
+            chase an extended candle or act before candle close.
+            SELL evidence: EMA 50 below EMA 200, preferably both falling and price generally below
+            EMA 200; price pulls back toward EMA 50 or visible resistance; RSI turns downward and
+            falls/remains below 50; then a completed bearish confirmation candle closes. Do not
+            chase an extended candle or act before candle close.
+            Prefer H4 broad context, H1 trend alignment and M15 pullback/entry only when those
+            timeframes are already available and authorised. Never claim multi-timeframe evidence
+            you have not actually seen or change the owner's chart settings to obtain it.
+            WAIT if EMA lines are flat/tangled/crossing repeatedly, RSI whipsaws around 50,
+            indicators/candles conflict, the confirming candle is unfinished, evidence is hidden,
+            or structural risk is unclear. Never trade just to create activity.
+            Place BUY SL beyond a visible structural swing low; SELL SL beyond a visible swing high.
+            Choose TP from visible structure and the owner's authorised risk rules. Do not invent
+            prices, force a 1:4 target, widen risk, change configured volume or use martingale.
+            Respect the owner's active risk settings. DEMO only, and require positive DEMO identity
+            in the current visible frame before every order. Follow the chart-only order lesson.
+            One action per fresh screenshot; verify all order and protection changes visually.
+            Missing, contradictory or unreadable evidence means WAIT, never a guessed signal.
+        """.trimIndent()
         val prompt = """
             $modeInstruction
 
             $chartOnlyRobotLesson
+
+            $emaRsiRobotLesson
 
             You are GEMINI, the visual MT5 controller. Inspect the current screenshot and follow
             the active owner-authorized task, or the enabled automatic DEMO mode. Use BUY and SELL
