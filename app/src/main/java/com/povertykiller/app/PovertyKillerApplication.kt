@@ -6,9 +6,9 @@ import com.povertykiller.runtime.PovertyKillerRuntimeInstaller
 import com.povertykiller.runtime.RuntimeFeatureEvents
 
 /**
- * System B is installed as an independent Android body.
- * Gemini adapters remain in the project but are deliberately not activated
- * during this body-only build; System A can connect the worker later.
+ * Installs the Android body and its in-process Gemini visual/Robot adapters.
+ * Gemini automatic actions remain owner-controlled and require a fresh,
+ * verified MT5 screen plus the Android Accessibility service.
  */
 class PovertyKillerApplication : Application() {
     override fun onCreate() {
