@@ -187,7 +187,11 @@ object GeminiBodyTrainingEngine {
         return null
     }
 
-    private fun questionCategory(index: Int): String = when (index) {\n        in 0..24 -> "MT5_UI_TRAINING"\n        in 25..39 -> "TRADING_STRATEGY_TRAINING"\n        else -> "BODY_EYES_HANDS_TRAINING"\n    }\n\n    private fun requestGemini(keyStore: GeminiApiKeyStore, question: String, category: String, jpeg: ByteArray): String {
+    private fun questionCategory(index: Int): String = when (index) {
+        in 0..24 -> "MT5_UI_TRAINING"
+        in 25..39 -> "TRADING_STRATEGY_TRAINING"
+        else -> "BODY_EYES_HANDS_TRAINING"
+    }\n\n    private fun requestGemini(keyStore: GeminiApiKeyStore, question: String, category: String, jpeg: ByteArray): String {
         val apiKey = keyStore.readApiKey() ?: throw IllegalStateException("Gemini API key is no longer available.")
         val prompt = """
             This is read-only Gemini body training for POVERTY KILLER. Training category: $category. The 50-question course has 25 MT5 interface/control questions, 15 trading-strategy education questions and 10 Robot eyes/hands questions.
@@ -210,7 +214,7 @@ object GeminiBodyTrainingEngine {
                 .put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP))))
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text",
-                "You are a careful visual MT5 interface teacher. Use only the attached screenshot. Do not control the device or trade. Clearly separate visible facts from general navigation guidance."))))
+                "You are a careful visual MT5 and trading-education teacher and Android body-training instructor. Do not control the device or trade. Clearly separate screenshot facts from general education. Never claim a guaranteed trading result."))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
             .put("generationConfig", JSONObject().put("temperature", 0.1).put("maxOutputTokens", 260))
         val connection = URL("https://generativelanguage.googleapis.com/v1beta/models/${GeminiVisionFrameProcessor.MODEL}:generateContent")
