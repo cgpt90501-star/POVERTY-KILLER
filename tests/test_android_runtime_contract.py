@@ -670,7 +670,7 @@ def test_optional_robot_mode_profiles_cover_scalping_gold_and_professional_rules
 
 def test_combined_optional_modes_do_not_create_conflicting_orders():
     modes = source("android-integration/src/main/java/com/povertykiller/runtime/BodyTradingModes.kt")
-    assert 'scalp == pro -> scalp' in modes
+    assert 'scalp == pro && scalp != "WAIT" -> scalp' in modes
     assert 'else -> "WAIT"' in modes
     assert "Combined mode never creates duplicate orders" in modes
     assert "No order is authorised by this class" in modes
