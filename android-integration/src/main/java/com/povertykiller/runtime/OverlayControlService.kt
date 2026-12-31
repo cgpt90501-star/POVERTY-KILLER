@@ -699,7 +699,7 @@ class OverlayControlService : Service() {
     }
 
     private fun startScreenSession() {
-        GeminiAutoMode.setEnabled(applicationContext, false)
+        GeminiAutoMode.setEnabled(applicationContext, true)
         if (!Mt5VisionCaptureService.hasProjectionSession()) {
             openAppForStart()
             return
