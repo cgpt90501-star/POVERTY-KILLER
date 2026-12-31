@@ -45,11 +45,13 @@ data class BodyMarketEvidence(
     val dailyLosses: Int,
     val dailyEntries: Int,
     val openPositions: Int,
-    val plannedRiskPercent: Double = 1.0,
+    val plannedRiskPercent: Double = Double.NaN,
     val martingaleActive: Boolean = false,
     val m1: List<BodyCandle> = emptyList(),
     val m5: List<BodyCandle> = emptyList(),
-    val instrumentSpec: BodyInstrumentSpec? = null
+    val instrumentSpec: BodyInstrumentSpec? = null,
+    val accountEquity: Double = Double.NaN,
+    val configuredVolume: Double = Double.NaN
 )
 
 data class BodyStrategyAssessment(
@@ -91,9 +93,6 @@ object BodyStrategyEvaluator {
         if (input.dailyLosses >= 2) return wait("Daily losing-trade limit reached.")
         if (input.dailyEntries >= 3) return wait("Daily entry limit reached.")
         if (input.openPositions >= 1) return wait("One-position limit is already in use.")
-        if (!input.plannedRiskPercent.isFinite() || input.plannedRiskPercent <= 0.0 || input.plannedRiskPercent > 1.0) {
-            return wait("Planned risk exceeds the owner's 1% ceiling or is invalid.")
-        }
         if (input.martingaleActive) return wait("Martingale and loss-recovery size increases are prohibited.")
 
         val h4 = completed(input.h4)
@@ -152,7 +151,10 @@ object BodyStrategyEvaluator {
         val swing = m15.takeLast(5)
         val stopPips = if (direction == "BUY") (input.currentPrice - swing.minOf { it.low }) / pipSize
             else (swing.maxOf { it.high } - input.currentPrice) / pipSize
-        if (!stopPips.isFinite() || stopPips !in (input.instrumentSpec?.minStopPips ?: 12.0)..(input.instrumentSpec?.maxStopPips ?: 18.0)) return wait("Structural stop does not fit the owner's 12–18 pip range.")
+        if (!stopPips.isFinite() || stopPips !in (input.instrumentSpec?.minStopPips ?: 12.0)..(input.instrumentSpec?.maxStopPips ?: 18.0)) return wait("Structural stop does not fit the configured instrument stop range.")
+        val calculatedRisk = BodyRiskCalculator.riskPercent(input, stopPips)
+            ?: return wait("Account equity, configured MT5 volume or broker tick-value metadata is missing; risk cannot be verified.")
+        if (calculatedRisk > 1.0) return wait("Configured MT5 volume would risk more than the 1% equity ceiling.")
         val maxEmaDistance = maxOf(12.0, minOf(60.0, 1.5 * atrPips))
         if (kotlin.math.abs(input.currentPrice - m15Fast) / pipSize > maxEmaDistance) return wait("Entry is too far from EMA 50; chasing is blocked.")
         val recentStructure = h1.dropLast(1).takeLast(20)
@@ -168,7 +170,7 @@ object BodyStrategyEvaluator {
         reasons += "H1/H4 trend alignment confirmed."
         reasons += "Five-candle H1 structure break confirmed."
         reasons += "M15 candle and RSI confirmation aligned."
-        reasons += "Session, spread, daily limits and structural stop passed."
+        reasons += "Session, spread, daily limits, structural stop and calculated 1% volume risk passed."
         reasons += "Signal strength is rule-based and not statistically calibrated; confidence is not claimed."
         return BodyStrategyAssessment(direction, "OWNER_MULTI_ASSET_V1", 0.0, reasons, stopPips)
     }
