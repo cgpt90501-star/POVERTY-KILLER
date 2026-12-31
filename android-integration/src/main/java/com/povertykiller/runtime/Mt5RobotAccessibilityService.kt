@@ -196,10 +196,10 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
         fun isConnected(): Boolean = activeService != null
 
         /** Re-check the actual active Accessibility window at dispatch time; never trust a stale event package. */
-        fun activePackage(): String = try {
-            activeService?.rootInActiveWindow?.packageName?.toString().orEmpty()
-        } catch (_: Exception) {
-            ""
+        fun activePackage(): String {
+            val service = activeService ?: return ""
+            val root = try { service.rootInActiveWindow } catch (_: Exception) { null } ?: return ""
+            return try { root.packageName?.toString().orEmpty() } catch (_: Exception) { "" }
         }
 
         /** Returns only text currently exposed by Android's active accessibility window. */
