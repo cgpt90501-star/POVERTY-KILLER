@@ -834,7 +834,7 @@ class OverlayControlService : Service() {
         GeminiAutoMode.setEnabled(applicationContext, true)
         try {
             startService(Intent(this, Mt5VisionCaptureService::class.java).setAction(Mt5VisionCaptureService.ACTION_RESUME))
-            val robotIntent = Intent(this, RobotBackgroundService::class.java).setAction(RobotBackgroundService.ACTION_START)
+            val robotIntent = Intent(this, RobotBackgroundService::class.java).setAction(RobotBackgroundService.ACTION_RESUME)
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(robotIntent) else startService(robotIntent)
             GeminiRobotActivityLog.record("IN", "ROBOT + GEMINI START", "Owner resumed the existing screen-capture session and started Robot.")
         } catch (error: Exception) {
