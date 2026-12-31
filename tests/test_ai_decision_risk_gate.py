@@ -70,7 +70,6 @@ def test_wait_never_authorizes_execution():
 @pytest.mark.parametrize(
     "changes, expected",
     [
-        ({"demo_account_verified": False}, "DEMO"),
         ({"daily_losses": 2}, "Daily loss"),
         ({"daily_entries": 3}, "Daily trade"),
         ({"daily_equity_change_percent": -3.0}, "equity-loss"),
@@ -85,6 +84,12 @@ def test_account_protection_blocks_proposal(changes, expected):
     assert result.accepted is False
     assert result.execution_authorized is False
     assert expected.lower() in result.reason.lower()
+
+
+def test_account_type_does_not_block_ai_risk_validation():
+    result = AIDecisionRiskGate().validate(proposal(), account(demo_account_verified=False), now=NOW)
+    assert result.accepted is True
+    assert result.decision == "BUY"
 
 
 def test_stale_ai_analysis_is_rejected():
