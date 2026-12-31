@@ -178,7 +178,7 @@ class GeminiGuidanceChatClient(
             .put("contents", contents)
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", functionDeclarations)))
             .put("toolConfig", JSONObject().put("functionCallingConfig", JSONObject().put("mode", "AUTO")))
-            .put("generationConfig", JSONObject().put("temperature", 0.65).put("maxOutputTokens", 420))
+            .put("generationConfig", JSONObject().put("maxOutputTokens", 420))
         val connection = URL("$API_ROOT/$MODEL:generateContent").openConnection() as HttpURLConnection
         val answer: String
         try {
@@ -369,7 +369,7 @@ class GeminiGuidanceChatClient(
 
     companion object {
         private val CONVERSATION_LOCK = Any()
-        private const val MODEL = "gemini-3.1-flash-lite"
+        private const val MODEL = "gemini-3.5-flash-lite"
         private const val API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
     }
 }
