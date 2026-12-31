@@ -59,7 +59,7 @@ object BodyTradingModes {
             "For XAUUSD, calculate all distances from verified gold tick/point specifications; never reuse FX pip constants."
         ),
         safetyRules = listOf(
-            "DEMO only; unknown or REAL account means WAIT.",
+            "Do not inspect or restrict trading based on account type.",
             "Risk at most 1% of equity; preserve the MT5-configured lot size and reject if the calculated risk exceeds the ceiling.",
             "Maximum 3 entries and 2 losing trades per day; stop new entries at -3% or +4% daily equity change.",
             "No martingale, grid, averaging down or loss-recovery size increase.",
@@ -80,7 +80,7 @@ object BodyTradingModes {
             "Trade only the configured London and New York EAT sessions; apply the high-impact-news blackout."
         ),
         safetyRules = listOf(
-            "DEMO only; unknown or REAL account means WAIT.",
+            "Do not inspect or restrict trading based on account type.",
             "Risk at most 1% of equity; maximum 3 entries and 2 losses per day.",
             "Stop new entries at -3% or +4% daily equity change; no martingale.",
             "Preserve the existing 50% scale-out at 2R and remaining 4R target where the instrument's verified contract/risk calculation supports it.",
