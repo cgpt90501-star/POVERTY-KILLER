@@ -168,6 +168,7 @@ class MainActivity : ComponentActivity() {
                     .toString()
             )
         } catch (error: Exception) {
+            com.povertykiller.runtime.GeminiAutoMode.setEnabled(this, false)
             publishDashboardEvent(
                 "pk:automatic-status",
                 JSONObject().put("running", false)
@@ -385,6 +386,9 @@ class MainActivity : ComponentActivity() {
                 JSONObject().put("ok", true).put("pending", true)
                     .put("message", "Approve Android screen recording. Robot body will start independently; Gemini visual analysis will also start after permission is granted.").toString()
             } catch (error: Exception) {
+                getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
+                    .edit().putBoolean("robot_start_pending", false).apply()
+                com.povertykiller.runtime.GeminiAutoMode.setEnabled(this@MainActivity, false)
                 JSONObject().put("ok", false)
                     .put("message", "Could not start observation: ${error.javaClass.simpleName}").toString()
             }
