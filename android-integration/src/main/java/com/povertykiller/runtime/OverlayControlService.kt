@@ -293,7 +293,6 @@ class OverlayControlService : Service() {
             addView(stopButton, LinearLayout.LayoutParams(0, dp(43), 1f).apply { leftMargin = dp(5) })
         }
         root.addView(sessionRow, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
-        root.addView(voiceButton, LinearLayout.LayoutParams(-1, dp(41)).apply { bottomMargin = dp(6) })
         val guidanceButton = menuButton("GEMINI CONVERSATION", 0xFF20251C.toInt(), 0xFFFFE7B5.toInt()) {
             popup?.dismiss()
             showGuidanceChat()
