@@ -707,3 +707,25 @@ def test_combined_robot_modes_require_same_non_wait_direction():
     assert 'scalp.decision == professional.decision && scalp.decision != "WAIT"' in engine
     assert 'else "WAIT"' in engine
     assert "executionAuthorized = false" in engine
+
+
+def test_robot_risk_gate_uses_broker_tick_value_account_equity_and_existing_mt5_volume():
+    evaluator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyStrategyEvaluator.kt")
+    engine = source("android-integration/src/main/java/com/povertykiller/runtime/BodyTradingEngine.kt")
+    risk = source("android-integration/src/main/java/com/povertykiller/runtime/BodyRiskCalculator.kt")
+    assert "val accountEquity: Double = Double.NaN" in evaluator
+    assert "val configuredVolume: Double = Double.NaN" in evaluator
+    assert "spec.tickSize" in risk and "spec.tickValue" in risk
+    assert "input.configuredVolume" in risk and "input.accountEquity" in risk
+    assert "riskPercent(input, stopPips)" in evaluator
+    assert "riskPercent(input, stop)" in engine
+    assert "executionAuthorized = false" in engine
+
+
+def test_both_optional_robot_modes_block_when_either_strategy_waits_or_disagrees():
+    modes = source("android-integration/src/main/java/com/povertykiller/runtime/BodyTradingModes.kt")
+    engine = source("android-integration/src/main/java/com/povertykiller/runtime/BodyTradingEngine.kt")
+    assert 'scalp == pro && scalp != "WAIT"' in modes
+    assert 'scalp.decision == professional.decision && scalp.decision != "WAIT"' in engine
+    assert "else -> \"WAIT\"" in modes
+    assert "else \"WAIT\"" in engine
