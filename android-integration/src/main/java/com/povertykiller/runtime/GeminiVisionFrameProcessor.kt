@@ -213,9 +213,15 @@ class GeminiVisionFrameProcessor(
               TYPE_TEXT is allowed only when the intended input field is visibly focused.
               Never enter passwords, API keys or account credentials.
             - Before submitting a trade, confirm the visible ticket matches the symbol and direction
-              you intend and preserve the user-set volume. Do not impose fixed indicator, session,
-              strategy, stop-loss or take-profit values; use only what the approved mindset requests
-              and what the current visible evidence supports.
+              you intend and preserve the user-set volume. Follow the owner's baseline strategy:
+              EMA 50/200, RSI 14, H4/H1 trend context, five completed H1 candles for support/resistance,
+              M15 entry confirmation, and a completed engulfing or pin-bar candle. Trade only the
+              London 10:00-13:00 EAT or New York 15:30-19:00 EAT sessions. Use a structural 12-18 pip
+              stop, never exceed 1% equity risk, stop new entries after 2 daily losses or 3 entries,
+              and stop at -3% or +4% daily equity change. No martingale or loss-recovery sizing.
+              Scale out 50% at 2R and target 4R on the remainder only when the visible structure
+              supports it. If a required price, indicator, timeframe, risk value or session condition
+              cannot be verified from current permitted evidence, WAIT; never estimate or invent it.
             - After an apparent order-submit tap, wait for a later screenshot and inspect the visible
               result. A tap is not proof of an order; report only what MT5 visibly confirms.
             - Identify whether this is a visible MetaTrader 5 screen even when it is NOT a chart.
@@ -242,7 +248,7 @@ class GeminiVisionFrameProcessor(
             - When useful, offer short optional next steps in next_options: inspect account balance/equity/margin,
               inspect open orders, change timeframe, or inspect an order Close/Modify menu. Without an active user-authorized chat task, suggestions
               are not actions; choose WAIT until acting is safe.
-            - Do not assume a fixed strategy, indicator combination, session or trade frequency.
+            - Do not replace, loosen or silently change the owner's baseline strategy or risk limits.
             - YOU control the next observation request. After each analysis choose next_capture_delay_ms
               based on what you need to inspect next: use a short delay when confirming a UI action or fast
               market change, and a longer delay when waiting for a meaningful candle or setup. Do not use
