@@ -252,14 +252,14 @@ class OverlayControlService : Service() {
         aiIndicator = indicatorText()
         robotIndicator = indicatorText()
         startButton = menuButton("START", 0xFF493515.toInt(), 0xFFFFE7B5.toInt()) {
-            popup?.dismiss()
-            if (!PovertyKillerRuntimeStatus.snapshot().captureActive) openAppForStart()
+            startRobotGeminiSession()
+            updateMenuState()
         }
         stopButton = menuButton("STOP", 0xFF351414.toInt(), 0xFFFFB7B7.toInt()) {
             stopSession()
             updateMenuState()
         }
-        voiceButton = menuButton("VOICE TALK", 0xFF252017.toInt(), 0xFFF4D694.toInt()) {
+        voiceButton = menuButton("VOICE CONVERSATION", 0xFF252017.toInt(), 0xFFF4D694.toInt()) {
             popup?.dismiss()
             if (VoiceConversationService.isRunning()) {
                 stopService(Intent(this@OverlayControlService, VoiceConversationService::class.java)
@@ -293,24 +293,22 @@ class OverlayControlService : Service() {
         }
         root.addView(sessionRow, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
         root.addView(voiceButton, LinearLayout.LayoutParams(-1, dp(41)).apply { bottomMargin = dp(6) })
-        val activityButton = menuButton("GEMINI + ROBOT ACTIVITY", 0xFF202A32.toInt(), 0xFFB9DDF5.toInt()) {
-            popup?.dismiss()
-            showActivityMonitor()
-        }
-        root.addView(activityButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
-        val guidanceButton = menuButton("MESSAGE GEMINI", 0xFF20251C.toInt(), 0xFFFFE7B5.toInt()) {
+        val guidanceButton = menuButton("GEMINI CONVERSATION", 0xFF20251C.toInt(), 0xFFFFE7B5.toInt()) {
             popup?.dismiss()
             showGuidanceChat()
         }
         root.addView(guidanceButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
-        val ownerInstructionButton = menuButton("OWNER INSTRUCTION", 0xFF2B2417.toInt(), 0xFFFFD88A.toInt()) {
-            popup?.dismiss()
-            showOwnerInstructionEditor()
+        val activityButton = menuButton("ROBOT + GEMINI WORKING", 0xFF202A32.toInt(), 0xFFB9DDF5.toInt()) {
+            startRobotGeminiSession()
+            if (PovertyKillerRuntimeStatus.snapshot().captureActive) {
+                popup?.dismiss()
+                showActivityMonitor()
+            }
         }
-        root.addView(ownerInstructionButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
-        val demoTestButton = menuButton("MT5 DEMO PRESS TEST", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
+        root.addView(activityButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
+        val demoTestButton = menuButton("TEST TRADING", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
             popup?.dismiss()
-            showDemoPressTest()
+            startDemoTradingTest()
         }
         root.addView(demoTestButton, LinearLayout.LayoutParams(-1, dp(39)))
         val window = PopupWindow(root, dp(226), WindowManager.LayoutParams.WRAP_CONTENT, false).apply {
@@ -795,9 +793,33 @@ class OverlayControlService : Service() {
     }
 
     private fun stopSession() {
-        stopService(Intent(this, Mt5VisionCaptureService::class.java))
+        if (Mt5VisionCaptureService.hasProjectionSession()) {
+            startService(Intent(this, Mt5VisionCaptureService::class.java).setAction(Mt5VisionCaptureService.ACTION_PAUSE))
+        }
         stopService(Intent(this, RobotBackgroundService::class.java))
+        GeminiRobotActivityLog.record("IN", "ROBOT + GEMINI PAUSED", "Owner paused screen observation and Robot without ending Android's screen-capture permission.")
         updateMenuState()
+    }
+
+    private fun startRobotGeminiSession() {
+        if (!Mt5VisionCaptureService.hasProjectionSession()) {
+            openAppForStart()
+            return
+        }
+        try {
+            startService(Intent(this, Mt5VisionCaptureService::class.java).setAction(Mt5VisionCaptureService.ACTION_RESUME))
+            val robotIntent = Intent(this, RobotBackgroundService::class.java).setAction(RobotBackgroundService.ACTION_START)
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(robotIntent) else startService(robotIntent)
+            GeminiRobotActivityLog.record("IN", "ROBOT + GEMINI START", "Owner resumed the existing screen-capture session and started Robot.")
+        } catch (error: Exception) {
+            GeminiRobotActivityLog.record("FAILED", "ROBOT + GEMINI START", error.message ?: error.javaClass.simpleName)
+        }
+        popup?.dismiss()
+        updateMenuState()
+    }
+
+    private fun startDemoTradingTest() {
+        DemoTradingTestEngine.start(applicationContext)
     }
 
     override fun onDestroy() {
