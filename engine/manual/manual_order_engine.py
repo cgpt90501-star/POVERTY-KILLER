@@ -1,7 +1,7 @@
 """POVERTY KILLER manual-order preparation and safety gate.
 
 The user explicitly chooses BUY/SELL and the lot in the dashboard. This module
-validates that intent against a fresh quote, verified DEMO account, broker
+validates that intent against a fresh quote, broker
 volume rules, structural SL/TP direction, and the 1% risk ceiling. It does not
 connect to cTrader or submit an order. A trusted executor must revalidate and
 submit once, then return the broker's actual confirmation.
@@ -124,8 +124,8 @@ class ManualOrderEngine:
             return _rejected(request, "Order side must be BUY or SELL.")
         if request.created_at.tzinfo is None or broker.quote_observed_at.tzinfo is None:
             return _rejected(request, "Request and quote timestamps must include a timezone.")
-        if broker.environment != "DEMO" or not broker.account_verified:
-            return _rejected(request, "A verified DEMO account is required; LIVE is disabled.")
+        if not broker.account_verified:
+            return _rejected(request, "The connected account context is not verified.")
         if not broker.trading_permission:
             return _rejected(request, "The connected cTrader account has no verified trading permission.")
 
@@ -216,7 +216,7 @@ class ManualOrderEngine:
             json.dumps(identity, sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest()
         return ManualOrderPlan(
-            True, "Validated manual DEMO order intent; broker submission is still required.",
+            True, "Validated manual order intent; broker submission is still required.",
             request.request_id, request.symbol, request.side,
             request.user_selected_lot, entry, request.stop_loss, request.take_profit,
             sl_pips, tp_pips, risk_percent, key,
