@@ -50,8 +50,11 @@ object BodyRuntimeCoordinator {
         val voice = if (VoiceConversationService.isRunning()) "active" else "not active"
         val training = GeminiBodyTrainingEngine.status(context)
         val trainingProgress = training.optInt("completed", 0).toString() + "/50 Gemini training questions stored (" + training.optString("status") + ")"
+        val modes = BodyTradingModes.snapshot(context)
+        val selectedModes = modes.selected.joinToString { it.key.uppercase() }.ifBlank { "NONE (existing Robot behaviour preserved)" }
         return "System B body is active. Rolling screen buffer: " + BodyScreenRecordingBuffer.status() +
             ". Android hands: " + hands + ". Voice: " + voice +
-            ". Strategy templates: " + strategies + " (research-only until validated). Stored recent lessons: " + lessons + ". Gemini training: " + trainingProgress + "."
+            ". Optional Robot trading modes: " + selectedModes + ". Strategy templates: " + strategies +
+            " (research-only until validated). Stored recent lessons: " + lessons + ". Gemini training: " + trainingProgress + "."
     }
 }
