@@ -594,3 +594,17 @@ def test_gemini_decision_and_watch_conditions_reach_robot_runtime():
     assert 'RobotLocalObservationEngine.replaceWatchConditions(appContext, result.watchConditions)' in runner
     assert 'requestedCaptureDelayMs.coerceIn(1_000L, 120_000L)' in brain
     assert "} else requestedCaptureDelayMs.coerceIn(1_000L, 120_000L)" in brain
+
+
+def test_floating_remote_opens_staged_mt5_demo_test_panel():
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    assert 'menuButton("MT5 DEMO TEST SYSTEM"' in overlay
+    assert "showDemoPressTest()" in overlay
+    assert "MT5 DEMO PRESS TEST" in overlay
+    assert 'queueTest("BUY", "READY_BUY", "WAIT_BUY_VERIFIED")' in overlay
+    assert 'queueTest("CLOSE", "WAIT_BUY_VERIFIED", "WAIT_CLOSE_BUY_VERIFIED")' in overlay
+    assert 'queueTest("SELL", "WAIT_CLOSE_BUY_VERIFIED", "WAIT_SELL_VERIFIED")' in overlay
+    assert 'queueTest("CLOSE", "WAIT_SELL_VERIFIED", "WAIT_CLOSE_SELL_VERIFIED")' in overlay
+    assert "positively identify the account as DEMO" in overlay
+    assert "Mt5VisionCaptureService.requestImmediateCapture()" in overlay
+    assert "showAtLocation(bubble" in overlay
