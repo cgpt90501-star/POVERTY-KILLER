@@ -102,6 +102,12 @@ def test_gemini_body_training_has_25_mt5_15_strategy_and_10_eyes_hands_questions
     question_block = training.split("private val questions = listOf(", 1)[1].split("\n    )", 1)[0]
     questions = [line for line in question_block.splitlines() if line.strip().endswith(",")]
     assert len(questions) == 50
+    mt5_questions = questions[:25]
+    assert any("BUY" in q for q in mt5_questions)
+    assert any("SELL" in q for q in mt5_questions)
+    assert any("Stop Loss" in q for q in mt5_questions)
+    assert any("Take Profit" in q for q in mt5_questions)
+    assert any("close-position" in q for q in mt5_questions)
     assert "in 0..24 -> \"MT5_UI_TRAINING\"" in training
     assert "in 25..39 -> \"TRADING_STRATEGY_TRAINING\"" in training
     assert "else -> \"BODY_EYES_HANDS_TRAINING\"" in training
