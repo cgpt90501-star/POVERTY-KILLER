@@ -2,7 +2,7 @@ package com.povertykiller.runtime
 
 import android.content.Context
 
-/** Owner-controlled switch for Gemini visual DEMO trading. */
+/** Owner-controlled switch for Gemini visual automatic trading. */
 object GeminiAutoMode {
     private const val PREFS = "pk_gemini_auto_mode"
     private const val KEY_ENABLED = "enabled"
@@ -19,8 +19,8 @@ object GeminiAutoMode {
             .edit().putBoolean(KEY_ENABLED, value).apply()
         enabled = value
         GeminiRobotActivityLog.record(
-            "IN", if (value) "GEMINI DEMO MODE ENABLED" else "GEMINI DEMO MODE DISABLED",
-            if (value) "Gemini may act only on a clear visible DEMO opportunity." else "Autonomous trading is disabled."
+            "IN", if (value) "GEMINI AUTOMATIC MODE ENABLED" else "GEMINI AUTOMATIC MODE DISABLED",
+            if (value) "Gemini may act only when fresh visible MT5 evidence supports an approved action." else "Autonomous trading is disabled."
         )
     }
 
