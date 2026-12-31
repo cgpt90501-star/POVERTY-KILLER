@@ -127,7 +127,7 @@ class VoiceConversationService : Service(), TextToSpeech.OnInitListener {
                         if (spoken.isBlank()) { handler.postDelayed({ beginListening() }, 500); return }
                         updateNotification("Body is handling your command…")
                         commandExecutor.execute {
-                            val reply = try { BodyCommandController.handle(applicationContext, spoken) }
+                            val reply = try { geminiChat.send(spoken) }
                             catch (error: Exception) {
                                 "The body could not complete that command: " + (error.message ?: error.javaClass.simpleName).take(160)
                             }
