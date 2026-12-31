@@ -90,8 +90,8 @@ object BodyTradingEngine {
         val swing = m1.takeLast(5)
         val stop = if (buy) (input.currentPrice - swing.minOf { it.low }) / pip
             else (swing.maxOf { it.high } - input.currentPrice) / pip
-        val minimumStop = input.instrumentSpec?.minStopPips ?: 1.0
-        val maximumStop = input.instrumentSpec?.maxStopPips ?: 18.0
+        val minimumStop = input.instrumentSpec?.scalpingMinStopPips ?: 1.0
+        val maximumStop = input.instrumentSpec?.scalpingMaxStopPips ?: 18.0
         if (!stop.isFinite() || stop !in minimumStop..maximumStop || stop < input.spreadPips * 1.5)
             return wait("Scalping structural stop is invalid or too small for the current spread.")
         val calculatedRisk = BodyRiskCalculator.riskPercent(input, stop)
