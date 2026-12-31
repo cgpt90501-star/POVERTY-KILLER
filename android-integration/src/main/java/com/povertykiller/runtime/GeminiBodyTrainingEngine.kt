@@ -9,7 +9,7 @@ import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Read-only Gemini MT5 training: 50 questions, each paired with a fresh in-memory screenshot. */
+/** Read-only Gemini body training: 25 MT5 controls, 15 strategy concepts and 10 eyes/hands questions. */
 object GeminiBodyTrainingEngine {
     private const val PREFS = "pk_gemini_body_training"
     private const val KEY_STATUS = "status"
@@ -54,31 +54,31 @@ object GeminiBodyTrainingEngine {
         "Describe what visible evidence would show that the order ticket is still open and no order was submitted.",
         "Describe what visible evidence would confirm that an order was actually opened after a deliberate user action.",
         "Identify where the order or position ticket number appears, if it is visible.",
-        "Explain how to distinguish an open position from a pending order using visible MT5 labels.",
-        "Identify where the position's volume, entry price, current price and profit/loss are shown, if visible.",
-        "Explain how a person can open the modify-position interface for an existing position without changing it.",
-        "Identify the Stop Loss and Take Profit controls in the modify-position interface if visible.",
-        "Explain how a person can verify that a changed Stop Loss or Take Profit was accepted on screen.",
-        "Identify the close-position control and explain what screen evidence appears before a close is confirmed.",
-        "Explain how to distinguish a full close from a partial close using the visible controls and volume.",
-        "Identify the History tab and explain how it differs from the current Trade tab.",
-        "Explain where a person can inspect a completed order in account history.",
-        "Identify any visible error, requote or market-closed message and explain what it means without guessing.",
-        "Explain how to verify minimum lot size and volume step from MT5's visible symbol specification screen.",
-        "Explain how to recognize a broker symbol suffix and why the exact displayed symbol must be preserved.",
-        "Identify any visible bid, ask or spread information and explain which labels support that reading.",
-        "Describe the safest way to return from the order ticket to the chart without submitting an order.",
-        "Explain how the user can confirm the currently selected chart before opening an order ticket.",
-        "Describe which screen elements may move when the phone rotates or display size changes.",
-        "Explain why coordinates must be recalculated from a fresh screenshot instead of reused from an old image.",
-        "Identify any visible overlay or floating control that could cover an MT5 button and explain how to avoid tapping through it.",
-        "Explain how to verify that the intended symbol and volume still appear immediately before a deliberate order submission.",
-        "Explain how to recognize that an MT5 button is disabled or unavailable from visible evidence.",
-        "Describe what the body should do if the BUY, SELL, Stop Loss or Take Profit control cannot be identified confidently.",
-        "Explain how a person can cancel an incomplete order ticket and confirm that the chart is visible again.",
-        "Describe the screenshot evidence needed after each individual UI action before another action is considered.",
-        "Explain how to detect that MT5 has changed to a different screen or dialog and why the previous coordinates are no longer safe.",
-        "Summarize the visible MT5 navigation path for opening and reviewing an order ticket, while explicitly stating that this training session must not place or modify an order."
+        Read the visible chart and explain how to identify the current market structure using confirmed swing highs and swing lows. If the screenshot is insufficient, say what is missing.,
+        Explain how EMA 50 and EMA 200 can provide trend context, and why an EMA cross alone is not a complete entry signal.,
+        Explain what RSI 14 can and cannot tell a trader about momentum. Do not treat overbought or oversold readings as automatic reversal signals.,
+        Identify any visible support or resistance area and explain why it should be treated as a zone, not an exact guaranteed price.,
+        Explain how higher-timeframe H1 or H4 context can be combined with an M15 entry view without allowing a lower timeframe to override the larger structure.,
+        Explain what evidence makes a bullish or bearish engulfing candle meaningful, including where it forms and whether the candle has closed.,
+        Explain how a pin bar can be assessed using its wick, body, location and candle close, and why one candle alone may be insufficient.,
+        Describe a patient entry process using confirmation and a retest where appropriate. Explain what would invalidate the setup before entry.,
+        Explain when a trader should WAIT instead of entering, including unclear structure, conflicting signals, poor spread, a late move or missing confirmation.,
+        Explain how to place a Stop Loss beyond the setup's invalidation point and why choosing an arbitrary tight distance can cause avoidable losses.,
+        Explain position sizing from account equity, a fixed risk percentage and the distance to Stop Loss. Do not invent a lot size when contract details are unavailable.,
+        Explain how to manage a losing position: respect the original Stop Loss, do not widen it to avoid a loss, do not average down impulsively and do not use martingale.,
+        Explain how daily loss limits and a maximum number of trades help prevent revenge trading. Describe when the correct action is to stop for the day.,
+        Explain a structured winning-trade plan that can take partial profit near 1:2 risk-to-reward and manage the remainder toward a planned target such as 1:4, without guaranteeing either target.,
+        Explain how to review a trade after it closes using the original setup, entry evidence, risk, execution quality and measured result rather than judging only by profit or loss.,
+        Describe how the Robot's eyes should observe the current MT5 screen, identify the active window and keep the screenshot evidence tied to its capture time.,
+        Explain why the Robot must use a fresh screenshot before every screen action and must discard old coordinates after the screen, dialog or layout changes.,
+        Explain how the eyes can read the chart symbol, timeframe, candle direction and visible price scale without inventing unreadable values.,
+        Explain how the eyes should identify visible EMA, RSI and other chart indicators, and say NOT VISIBLE when an indicator or its value cannot be read.,
+        Explain how the hands should locate a button or field from the current screenshot and accessibility information instead of using fixed screen coordinates.,
+        Describe a safe single-tap sequence: identify one target, tap once, wait for a new screenshot and verify the result before considering another action.,
+        Explain how the hands should scroll a positions or history list while avoiding accidental taps on BUY, SELL or close controls.,
+        Explain how the hands should distinguish a horizontal chart swipe, a vertical list scroll and a dialog gesture, then verify which screen actually moved.,
+        Explain what the Robot should do when screen recording is stale, paused, blocked or missing: stop actions, report the problem and wait for fresh capture.,
+        Explain how the Robot should confirm that a tap, scroll or text entry succeeded, and when it must stop and ask the owner instead of guessing.,
     )
 
     fun start(context: Context, keyStore: GeminiApiKeyStore): JSONObject {
@@ -87,7 +87,7 @@ object GeminiBodyTrainingEngine {
         if (!RobotBackgroundService.isRunning()) return status(app).put("ok", false).put("message", "Start the System B body first.")
         if (!PovertyKillerRuntimeStatus.snapshot().captureActive) return status(app).put("ok", false).put("message", "Start Android screen capture first.")
         if (!Mt5RobotAccessibilityService.isConnected()) return status(app).put("ok", false).put("message", "Connect the Android Accessibility hands first.")
-        if (!running.compareAndSet(false, true)) return status(app).put("ok", true).put("message", "The 50-question Gemini training session is already running.")
+        if (!running.compareAndSet(false, true)) return status(app).put("ok", true).put("message", "The 50-question Gemini body training session is already running.")
         stopRequested = false
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val previousStatus = prefs.getString(KEY_STATUS, "NOT_STARTED")
@@ -95,9 +95,9 @@ object GeminiBodyTrainingEngine {
         val completed = if (previousStatus == "COMPLETE" || previousCompleted >= questions.size) 0 else previousCompleted
         val now = System.currentTimeMillis()
         prefs.edit().putString(KEY_STATUS, "RUNNING").putLong(KEY_STARTED_AT, now)
-            .putString(KEY_LAST_DETAIL, "Starting the read-only 50-question MT5 screen training.").commit()
+            .putString(KEY_LAST_DETAIL, "Starting the 50-question Gemini body training: 25 MT5 controls, 15 trading strategy, 10 eyes and hands.").commit()
         executor.execute { runSession(app, keyStore, completed) }
-        return status(app).put("ok", true).put("message", "Training is ready. Switch to MetaTrader 5; Gemini will begin asking the 50 questions with fresh MT5 screenshots.")
+        return status(app).put("ok", true).put("message", "Training is ready. Switch to MetaTrader 5; Gemini will work through 25 MT5-control, 15 trading-strategy and 10 eyes-and-hands questions using fresh screenshots.")
     }
 
     fun stop(context: Context): JSONObject {
@@ -137,20 +137,21 @@ object GeminiBodyTrainingEngine {
                     prefs.edit().putLong(KEY_STARTED_AT, sessionStartedAt).commit()
                 }
                 val question = questions[index]
+                val category = questionCategory(index)
                 val answer = try {
-                    requestGemini(keyStore, question, frame.jpeg)
+                    requestGemini(keyStore, question, category, frame.jpeg)
                 } finally {
                     frame.jpeg.fill(0)
                 }
                 val lesson = "MT5 UI TRAINING QUESTION ${index + 1}/50\nQuestion: $question\nGemini visual answer: $answer"
                 BodyLearningEngine.recordLesson(
-                    context, lesson, source = "GEMINI_WORKER", strategyId = "MT5_UI_TRAINING",
+                    context, lesson, source = "GEMINI_WORKER", strategyId = category,
                     evidence = "Fresh MT5 screenshot sequence=${frame.sequence}; capturedAtEpochMs=${frame.capturedAtEpochMs}; read-only training; no gesture or trade was requested."
                 )
                 completed = index + 1
                 check(prefs.edit().putInt(KEY_COMPLETED, completed)
                     .putString(KEY_STATUS, "RUNNING")
-                    .putString(KEY_LAST_DETAIL, "Saved Gemini answer $completed of 50 from MT5 screenshot sequence ${frame.sequence}.").commit())
+                    .putString(KEY_LAST_DETAIL, "Saved $category answer $completed of 50 from fresh MT5 screenshot sequence ${frame.sequence}.").commit())
                 val nextSlot = sessionStartedAt + (index - firstIndex + 1) * QUESTION_INTERVAL_MS
                 sleepUntil(nextSlot)
             }
@@ -159,7 +160,7 @@ object GeminiBodyTrainingEngine {
                 saveStatus(prefs, "PAUSED", completed, "Training paused by owner; completed answers remain stored.")
                 return
             }
-            saveStatus(prefs, "COMPLETE", questions.size, "All 50 Gemini questions and screenshot-based answers are stored. Session lasted at least two minutes. No MT5 action was sent.")
+            saveStatus(prefs, "COMPLETE", questions.size, "All 50 Gemini body-training answers are stored: 25 MT5 controls, 15 trading strategy and 10 eyes/hands. Session lasted at least two minutes. No MT5 action was sent.")
         } catch (error: Exception) {
             saveStatus(prefs, "FAILED", completed, "Training stopped at question ${completed + 1}/50: ${(error.message ?: error.javaClass.simpleName).take(180)}. Completed answers are saved and can be resumed.")
         } finally {
@@ -186,10 +187,10 @@ object GeminiBodyTrainingEngine {
         return null
     }
 
-    private fun requestGemini(keyStore: GeminiApiKeyStore, question: String, jpeg: ByteArray): String {
+    private fun questionCategory(index: Int): String = when (index) {\n        in 0..24 -> "MT5_UI_TRAINING"\n        in 25..39 -> "TRADING_STRATEGY_TRAINING"\n        else -> "BODY_EYES_HANDS_TRAINING"\n    }\n\n    private fun requestGemini(keyStore: GeminiApiKeyStore, question: String, category: String, jpeg: ByteArray): String {
         val apiKey = keyStore.readApiKey() ?: throw IllegalStateException("Gemini API key is no longer available.")
         val prompt = """
-            This is question-only MT5 interface training for the Android body of POVERTY KILLER.
+            This is read-only Gemini body training for POVERTY KILLER. Training category: $category. The 50-question course has 25 MT5 interface/control questions, 15 trading-strategy education questions and 10 Robot eyes/hands questions.
             Inspect the attached current screenshot as the truth for the current screen layout.
             For visible items, report exact readable labels and relative locations. Never guess hidden
             labels, coordinates, prices, account state or controls. If the requested item is not visible,
