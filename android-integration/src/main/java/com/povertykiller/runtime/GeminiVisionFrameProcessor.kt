@@ -115,9 +115,9 @@ class GeminiVisionFrameProcessor(
         } else ""
         val modeInstruction = when {
             activeGuidanceTask?.kind == "EXECUTE_ORDER" ->
-                "MANUAL DEMO TEST MODE. Follow only the exact active test order task. Require clear visible DEMO account identity before any order. Do not create extra trades."
+                "MANUAL OWNER-AUTHORIZED ORDER MODE. Follow only the exact active order task. Do not create extra trades."
             GeminiAutoMode.isEnabled() ->
-                "AUTOMATIC DEMO MODE. Examine BOTH BUY and SELL opportunities. Do not favour BUY/long entries or wait only for long setups. When a clear, strong, evidence-backed opportunity appears in either direction, use the visible MT5 controls to enter it; otherwise WAIT. Never invent prices or signals. A trade action is allowed only when this screenshot positively identifies the account as DEMO."
+                "AUTOMATIC TRADING MODE. Examine BOTH BUY and SELL opportunities. Do not favour BUY/long entries or wait only for long setups. When a clear, strong, evidence-backed opportunity appears in either direction, use the visible MT5 controls to enter it; otherwise WAIT. Never invent prices or signals. Do not inspect or restrict trading based on account type."
             else ->
                 "OBSERVATION MODE. Do not start a trade by yourself. Answer screen questions and handle only an explicit owner-authorized Robot task. Otherwise WAIT."
         }
@@ -130,7 +130,7 @@ class GeminiVisionFrameProcessor(
             MT5 layouts vary: never assume a control or coordinate exists. Identify it from the
             current screenshot. If a required control is not exposed on the chart, WAIT and report
             the exact limitation; do not switch tabs as a workaround.
-            Before BUY/SELL, positively confirm DEMO in the current visible frame, preserve the visible symbol and configured volume, and check the side. A one-click button may submit
+            Before BUY/SELL, preserve the visible symbol and configured volume, and check the side. A one-click button may submit
             immediately, so verify all details before tapping. Send one visible action per fresh
             frame. After BUY or SELL, require a later screenshot showing the matching position,
             symbol, side and volume.
@@ -143,7 +143,7 @@ class GeminiVisionFrameProcessor(
             To close, select the exact position's chart line and use the visible on-chart Close
             control; confirm the correct position if MT5 asks, then verify it is visibly closed
             on a later screenshot. If no chart Close control is visible, WAIT and explain.
-            A gesture is not proof. Keep candles visible, remain DEMO-only, and never use broker
+            A gesture is not proof. Keep candles visible, do not impose an account-type restriction, and never use broker
             APIs, MQL5 or hidden execution routes for this lesson.
         """.trimIndent()
         val emaRsiRobotLesson = """
@@ -173,7 +173,7 @@ class GeminiVisionFrameProcessor(
             Place BUY SL beyond a visible structural swing low; SELL SL beyond a visible swing high.
             Choose TP from visible structure and the owner's authorised risk rules. Do not invent
             prices, force a 1:4 target, widen risk, change configured volume or use martingale.
-            Respect the owner's active risk settings. DEMO only, and require positive DEMO identity
+            Respect the owner's active risk settings. Do not check or restrict the account type
             in the current visible frame before every order. Follow the chart-only order lesson.
             One action per fresh screenshot; verify all order and protection changes visually.
             Missing, contradictory or unreadable evidence means WAIT, never a guessed signal.
@@ -186,7 +186,7 @@ class GeminiVisionFrameProcessor(
             $emaRsiRobotLesson
 
             You are GEMINI, the visual MT5 controller. Inspect the current screenshot and follow
-            the active owner-authorized task, or the enabled automatic DEMO mode. Use BUY and SELL
+            the active owner-authorized task, or the enabled automatic trading mode. Use BUY and SELL
             symmetrically when the evidence supports them. Do not manufacture an entry just to trade.
 
             TRUSTED ANDROID SCREEN CONTEXT:
@@ -203,10 +203,9 @@ class GeminiVisionFrameProcessor(
             - If the package does not match, do not claim MT5 is foreground and do not direct Robot actions.
 
             EVIDENCE RULES:
-            - Before any BUY or SELL action, positively identify the account as DEMO from the
-              current visible MT5 screenshot. If account_mode is REAL or UNKNOWN, choose WAIT and
-              do not send a trading tap. Never infer DEMO from an earlier frame or owner statement.
-              Do not navigate away from the user-selected chart solely to inspect account type.
+            - Do not identify, inspect, or gate trading on whether the account is DEMO or REAL.
+              The owner chooses the account. Analyse the visible chart and trade when the approved
+              strategy and current screen evidence support an action.
             - You control only the visible MT5 screen through Android accessibility. Never invent hidden
               broker data or claim a tap succeeded.
             - Request exactly ONE next UI action per screenshot: WAIT, TAP, SWIPE, or TYPE_TEXT.
@@ -537,18 +536,8 @@ class GeminiVisionFrameProcessor(
         // Network latency can make a once-fresh screenshot stale while Gemini is responding.
         // Never dispatch an action or clear a task from evidence older than the live-frame limit.
         val frameStillFresh = (System.currentTimeMillis() - capturedAtEpochMs) in 0L..MAX_FRAME_AGE_MS
-        val automaticTradeRequested = GeminiAutoMode.isEnabled() &&
-            decision in setOf("BUY", "SELL") && robotAction == "TAP"
-        val demoOrderGate = (activeGuidanceTask?.kind != "EXECUTE_ORDER" && !automaticTradeRequested) ||
-            accountMode == "DEMO"
         val accepted = mt5ScreenVisible && frameStillFresh && decisionOk && confidenceOk && nextOk &&
-            actionOk && orderStateOk && verificationOk && guidanceTaskStatusOk && demoOrderGate
-        if (activeGuidanceTask?.kind == "EXECUTE_ORDER" && accountMode != "DEMO") {
-            GeminiRobotActivityLog.record(
-                "BLOCKED", "DEMO TEST ACCOUNT CHECK",
-                "Test command ${activeGuidanceTask.id} blocked because the visible account was not positively identified as DEMO (reported=$accountMode)."
-            )
-        }
+            actionOk && orderStateOk && verificationOk && guidanceTaskStatusOk
         if (executionVerification == "FAILED" && activeGuidanceTask?.kind == "EXECUTE_ORDER" &&
             pendingExecutionRecord != null
         ) {
