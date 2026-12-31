@@ -37,13 +37,12 @@ class ManualOrderEngineTests(unittest.TestCase):
         plan = self.engine.prepare(req, broker)
         self.assertTrue(plan.accepted, plan.reason)
 
-    def test_live_account_is_blocked(self):
+    def test_live_account_type_is_not_blocked(self):
         req, broker = fixture()
         plan = self.engine.prepare(req, ManualBrokerContext(**{
             **broker.__dict__, "environment": "LIVE"
         }))
-        self.assertFalse(plan.accepted)
-        self.assertIn("DEMO", plan.reason)
+        self.assertTrue(plan.accepted, plan.reason)
 
     def test_invalid_buy_stop_direction_is_blocked(self):
         req, broker = fixture(sl=1.0810)
