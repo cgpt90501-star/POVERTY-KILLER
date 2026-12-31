@@ -18,6 +18,10 @@ object DemoTradingTestEngine {
             notify(app, "TEST TRADING BLOCKED", "Start screen capture and Robot, then keep MT5 in the foreground.")
             return
         }
+        if (!runtime.visionReady) {
+            notify(app, "TEST TRADING BLOCKED", "Gemini vision is not ready. Connect Gemini before starting the automatic test.")
+            return
+        }
         val memory = GeminiGuidanceMemory(app)
         if (memory.readPendingGuidanceTask() != null) {
             notify(app, "TEST TRADING BLOCKED", "Another Robot task is still active.")
