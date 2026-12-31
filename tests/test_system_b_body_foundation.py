@@ -193,15 +193,15 @@ def test_floating_gemini_controls_and_voice_are_wired():
     assert "geminiChat.send(spoken)" in voice
 
 
-def test_gemini_automatic_mode_considers_both_directions_and_requires_demo():
+def test_gemini_automatic_mode_considers_both_directions_without_account_type_gate():
     mode = read("GeminiAutoMode.kt")
     processor = read("GeminiVisionFrameProcessor.kt")
     runner = read("GeminiScreenRobotRunner.kt")
     assert "fun setEnabled(context: Context, value: Boolean)" in mode
     assert "Examine BOTH BUY and SELL opportunities" in processor
-    assert "accountMode == \"DEMO\"" in processor
-    assert "automaticDemoMode" in runner
-    assert "result.accountMode != \"DEMO\"" in runner
+    assert "accountMode == \"DEMO\"" not in processor
+    assert "automaticTradingMode" in runner
+    assert "result.accountMode != \"DEMO\"" not in runner
 
 
 def test_gemini_order_verification_requires_both_sl_and_tp_when_requested():
