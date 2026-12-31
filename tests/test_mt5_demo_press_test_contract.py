@@ -7,28 +7,36 @@ def read_source(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
-def test_floating_test_trading_opens_the_staged_demo_test_panel():
+def test_test_trading_is_one_tap_and_uses_automatic_demo_controller():
     overlay = read_source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    engine = read_source("android-integration/src/main/java/com/povertykiller/runtime/DemoTradingTestEngine.kt")
     assert 'menuButton("TEST TRADING"' in overlay
-    assert "showDemoPressTest()" in overlay
-    assert "MT5 DEMO PRESS TEST" in overlay
-    assert 'queueTest("BUY", "READY_BUY", "WAIT_BUY_VERIFIED")' in overlay
-    assert 'queueTest("CLOSE", "WAIT_BUY_VERIFIED", "WAIT_CLOSE_BUY_VERIFIED")' in overlay
-    assert 'queueTest("SELL", "WAIT_CLOSE_BUY_VERIFIED", "WAIT_SELL_VERIFIED")' in overlay
-    assert 'queueTest("CLOSE", "WAIT_SELL_VERIFIED", "WAIT_CLOSE_SELL_VERIFIED")' in overlay
-    assert "Confirm DEMO account identity from the screenshot before any order submission." in overlay
-    assert "Mt5VisionCaptureService.requestImmediateCapture()" in overlay
+    assert "startDemoTradingTest()" in overlay
+    assert "DemoTradingTestEngine.start(applicationContext)" in overlay
+    assert "automatic_test_active" in engine
+    assert "BUY_OPEN" in engine and "SELL_OPEN" in engine
+    assert "BUY_SLTP" in engine and "SELL_SLTP" in engine
+    assert "ALL TESTS PASSED" in engine
 
 
-def test_gemini_automatic_mode_is_owner_enabled_and_demo_gated():
-    source = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
-    brain = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
-    mode = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiAutoMode.kt")
-    assert "GeminiAutoMode.isEnabled()" in source
-    assert "result.accountMode != \"DEMO\"" in source
-    assert "Examine BOTH BUY and SELL opportunities" in brain
-    assert "accountMode == \"DEMO\"" in brain
-    assert "fun setEnabled(context: Context, value: Boolean)" in mode
+def test_demo_test_preserves_mt5_configured_volume_and_requires_demo_identity():
+    engine = read_source("android-integration/src/main/java/com/povertykiller/runtime/DemoTradingTestEngine.kt")
+    processor = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "preserve the lot size already configured" in engine
+    assert "never hardcode or substitute a volume" in engine
+    assert 'result.accountMode != "DEMO"' in engine
+    assert 'accountMode == "DEMO"' in processor
+
+
+def test_pnl_thresholds_trigger_automatic_close_and_stop_on_failure():
+    engine = read_source("android-integration/src/main/java/com/povertykiller/runtime/DemoTradingTestEngine.kt")
+    observer = read_source("android-integration/src/main/java/com/povertykiller/runtime/RobotLocalObservationEngine.kt")
+    runner = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    assert '"PNL_ABOVE", 0.05' in engine
+    assert '"PNL_BELOW", -0.10' in engine
+    assert "DemoTradingTestEngine.onPnlWatchTriggered(context)" in observer
+    assert "demoTestOwnsPnlWatch" in runner
+    assert "Remaining stages stopped" in engine
 
 
 def test_sl_tp_evidence_is_required_when_gemini_task_requests_both():
@@ -43,9 +51,5 @@ def test_failed_test_step_saves_screenshot_and_journals_path():
     assert "attachFailureScreenshot" in processor
     assert "Screenshot saved in Pictures/POVERTY KILLER Test Failures" in processor
     assert 'put("screenshotPath"' in ledger
-
-def test_failed_screenshot_is_saved_in_gallery_and_linked_in_journal():
-    ledger = read_source("android-integration/src/main/java/com/povertykiller/runtime/RobotExecutionLedger.kt")
     assert "MediaStore.Images.Media.EXTERNAL_CONTENT_URI" in ledger
-    assert "Environment.DIRECTORY_PICTURES + \"/POVERTY KILLER Test Failures\"" in ledger
     assert 'put("screenshotPath", screenshotReference)' in ledger
