@@ -856,3 +856,14 @@ def test_test_trading_timeout_requests_verified_close_instead_of_manual_cleanup(
     assert "Verify the matching position is CLOSED from a fresh MT5 screenshot" in engine
     assert '"TEST_TIMEOUT_CLEANED"' in engine
     assert "close any remaining test position manually" not in engine
+
+def test_robot_pause_cancels_wake_lock_refresh_and_resume_rearms_only_while_running():
+    robot = source("android-integration/src/main/java/com/povertykiller/runtime/RobotBackgroundService.kt")
+    refresh = robot.split("private val wakeLockRefresh", 1)[1].split("private val bodyObserver", 1)[0]
+    pause = robot.split("private fun pauseSafely()", 1)[1].split("private fun resumeSafely()", 1)[0]
+    acquire = robot.split("private fun acquireBoundedWakeLock()", 1)[1].split("private fun startAsForeground()", 1)[0]
+    assert "if (stopping || !running) return" in refresh
+    assert "if (!stopping && running)" in refresh
+    assert "handler?.removeCallbacks(wakeLockRefresh)" in pause
+    assert "handler?.removeCallbacks(wakeLockRefresh)" in acquire
+    assert "handler?.postDelayed(wakeLockRefresh, WAKELOCK_REFRESH_MS / 2)" in acquire
