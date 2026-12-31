@@ -40,6 +40,7 @@ class OverlayControlService : Service() {
     private var bubble: TextView? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
     private var popup: PopupWindow? = null
+    private var panelTemporarilyHidden = false
     private var monitorPopup: PopupWindow? = null
     private var monitorText: TextView? = null
     private var guidancePopup: PopupWindow? = null
@@ -879,9 +880,19 @@ class OverlayControlService : Service() {
         @JvmStatic fun isActivityMonitorVisible(): Boolean = activityMonitorVisible
         @JvmStatic fun hidePanelsForCapture(): Boolean {
             val service = activeInstance ?: return false
+            if (service.panelTemporarilyHidden) return false
+            if (service.popup?.isShowing == true) {
+                service.panelTemporarilyHidden = true
+                service.popup?.contentView?.visibility = View.INVISIBLE
+                service.handler.postDelayed({
+                    if (service.popup?.isShowing == true) service.popup?.contentView?.visibility = View.VISIBLE
+                    service.panelTemporarilyHidden = false
+                }, 900L)
+                return true
+            }
             val visible = service.monitorPopup?.isShowing == true ||
                 service.guidancePopup?.isShowing == true || service.ownerPopup?.isShowing == true ||
-                service.popup?.isShowing == true || service.demoTestPopup?.isShowing == true
+                service.demoTestPopup?.isShowing == true
             if (!visible) return false
             service.handler.post {
                 try { service.monitorPopup?.dismiss() } catch (_: Exception) { }
