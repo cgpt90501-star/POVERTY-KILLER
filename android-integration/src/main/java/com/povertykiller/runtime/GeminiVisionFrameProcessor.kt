@@ -530,6 +530,11 @@ class GeminiVisionFrameProcessor(
         if (accepted) {
             val marketSnapshot = "MT5=${if (mt5ScreenVisible) "foreground" else "unverified"}; symbol=${symbol.ifBlank { "unknown" }}; timeframe=${timeframe.ifBlank { "unknown" }}; decision=$decision; confidence=${if (confidence.isFinite()) (confidence * 100).toInt() else 0}%; setup=$context; rationale=$rationale; plan=$plan; account=$accountMode"
             guidanceMemory?.saveLatestMarketContext(marketSnapshot)
+            guidanceMemory?.recordWorkerLesson(
+                lesson = "GEMINI VISUAL DECISION: $marketSnapshot",
+                strategyId = "GEMINI_VISUAL_DECISION",
+                evidence = "Accepted fresh MT5 screenshot frame=${frameNumber}; capturedAtEpochMs=${capturedAtEpochMs}; orderState=${orderState}; action=${robotAction}."
+            )
             sessionHistory.addLast("Frame $frameNumber: $timeframe $decision (${(confidence * 100).toInt()}%). $rationale Next: $plan".take(340))
             if (watchFor.isNotBlank()) sessionHistory.addLast("Watch condition: $watchFor".take(220))
             while (sessionHistory.size > MAX_MEMORY_NOTES) sessionHistory.removeFirst()
