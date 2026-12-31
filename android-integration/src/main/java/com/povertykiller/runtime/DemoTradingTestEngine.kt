@@ -50,8 +50,14 @@ object DemoTradingTestEngine {
         val phaseNow = p.getString("phase", "").orEmpty()
         if (phaseNow in setOf("BUY_WATCH", "SELL_WATCH")) {
             val watchStartedAt = p.getLong("watchStartedAt", 0L)
-            if (watchStartedAt <= 0L || System.currentTimeMillis() - watchStartedAt > WATCH_TIMEOUT_MS) {
-                fail(app, phaseNow, "Visible P/L did not reach either test threshold within five minutes. The test stopped; inspect MT5 and close any remaining test position manually if it is still open.")
+            if (watchStartedAt > 0L && System.currentTimeMillis() - watchStartedAt > WATCH_TIMEOUT_MS) {
+                val side = if (phaseNow == "BUY_WATCH") "BUY" else "SELL"
+                val cleanupPhase = if (side == "BUY") "BUY_TIMEOUT_CLOSE" else "SELL_TIMEOUT_CLOSE"
+                p.edit().putString("phase", cleanupPhase).apply()
+                clearWatch(app)
+                queue(app, "CLOSE", false,
+                    "The $side test position reached the five-minute safety timeout without a P/L threshold. Close only the single EURUSD $side position opened by this test. Verify the matching position is CLOSED from a fresh MT5 screenshot. Do not close any other position. Do not continue the test sequence.")
+                notify(app, "TEST TIMEOUT — CLOSING POSITION", "The test is stopping and requesting a verified close of its own $side test position.")
                 return
             }
         }
@@ -76,6 +82,12 @@ object DemoTradingTestEngine {
             "BUY_SLTP_CLOSE" -> { p.edit().putString("phase", "SELL_SLTP").apply(); notify(app, "BUY SL/TP POSITION CLOSED", "BUY test position closure was verified."); queue(app, "SELL", true, "Open one EURUSD SELL using the MT5-configured volume. Set SL and TP using existing visible configured values only; do not invent values. Verify both non-zero values on the open position in a fresh screenshot. If configured values are not visible, stop and report NEEDS_USER.") }
             "SELL_SLTP" -> { p.edit().putString("phase", "SELL_SLTP_CLOSE").apply(); notify(app, "SELL SL/TP TEST PASSED", "SELL position and both SL/TP values were verified."); queue(app, "CLOSE", false, "Close only the EURUSD SELL position whose SL and TP were just verified in this test. Confirm the matching position and verify CLOSED from a fresh screenshot.") }
             "SELL_SLTP_CLOSE" -> { p.edit().putBoolean("automatic_test_active", false).putString("phase", "ALL_TESTS_PASSED").apply(); clearWatch(app); notify(app, "SELL SL/TP POSITION CLOSED", "SELL test position closure was verified."); notify(app, "ALL TESTS PASSED", "BUY and SELL threshold-close tests passed; BUY and SELL SL/TP were verified and both test positions were closed from fresh MT5 screenshots.") }
+            "BUY_TIMEOUT_CLOSE", "SELL_TIMEOUT_CLOSE" -> {
+                val side = if (p.getString("phase", "") == "BUY_TIMEOUT_CLOSE") "BUY" else "SELL"
+                p.edit().putBoolean("automatic_test_active", false).putString("phase", "TEST_TIMEOUT_CLEANED").apply()
+                clearWatch(app)
+                notify(app, "TEST STOPPED — POSITION CLOSED", "The $side test position was closed and verified from a fresh MT5 screenshot after the safety timeout. No further test trades were opened.")
+            }
         }
     }
 
