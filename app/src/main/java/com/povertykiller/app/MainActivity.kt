@@ -383,7 +383,7 @@ class MainActivity : ComponentActivity() {
             return try {
                 runOnUiThread { visionPermissionFlow.request() }
                 JSONObject().put("ok", true).put("pending", true)
-                    .put("message", "Approve Android screen recording. The Robot body and Gemini visual analysis will start after permission is granted.").toString()
+                    .put("message", "Approve Android screen recording. Robot body will start independently; Gemini visual analysis will also start after permission is granted.").toString()
             } catch (error: Exception) {
                 JSONObject().put("ok", false)
                     .put("message", "Could not start observation: ${error.javaClass.simpleName}").toString()
