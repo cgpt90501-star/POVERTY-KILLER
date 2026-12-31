@@ -1,31 +1,36 @@
-# POVERTY KILLER — SYSTEM B: BODY FOUNDATION
+# POVERTY KILLER — SYSTEM B: ANDROID BODY
 
-## Role separation
+## System responsibilities
 
-- System A: Isaac Brainy Formation and Control. It is the owner-level controller and is a separate future integration.
-- System B: Android body. It owns local screen capture, rolling frame memory, on-device OCR, Android Accessibility actions, voice input/output, durable memory, and a strategy research catalog.
-- Gemini: worker brain. Gemini adapters remain in source, but the body-only build does not activate them. A later integration can connect Gemini through the existing typed runtime interfaces.
+System B is the Android body: screen capture, local OCR, Accessibility hands, floating controls, voice interfaces, local memory and deterministic strategy components. Gemini is a separate visual reasoning worker connected through the Android runtime. The local Robot strategy is intended to remain independent of Gemini.
 
-## Body components in this build
+## Implemented components
 
-1. **Eyes:** Android MediaProjection captures the visible device display with user consent. A bounded rolling sequence stores up to 60 JPEG frames / 8 MiB in phone memory. The capture stream is sampled at up to 5 frames per second. It is not an MP4 file and cannot see a hidden or covered MT5 window.
-2. **Local sight reading:** ML Kit OCR reads visible screen text from the rolling frame sequence. Text observations are stored locally with duplicate suppression.
-3. **Hands:** Android Accessibility provides visible tap, swipe, text-entry, and semantic click interfaces. Android acceptance is not proof that the intended screen action succeeded; the body records a later screen check.
-4. **Voice:** Android speech recognition and text-to-speech support local spoken commands. Commands include opening apps, reading visible screen text, saving owner instructions, saving lessons, recalling lessons, and listing strategy templates.
-5. **Memory:** BodyMemoryStore keeps a bounded local activity memory. BodyLearningEngine separately stores up to 1,000 lessons and 1,000 measured strategy outcomes.
-6. **Strategy knowledge:** The catalog contains 30 research templates covering trend, breakout/retest, pullback, support/resistance, range, momentum, volatility, session, candle patterns, multi-timeframe alignment, liquidity sweeps, failed breakouts, exhaustion, and news/event filtering. Templates are disabled and unvalidated by default. The existing owner EUR/USD rules remain preserved separately. A local deterministic evaluator now calculates EMA 50/200, RSI 14 and ATR 14 from supplied completed H4/H1/M15 OHLC data and checks trend, five-candle structure, M15 retest, candle confirmation, session, spread, news and daily limits. It emits BUY/SELL signal candidates or WAIT only; it cannot execute orders. The live screen OCR path does not yet extract verified OHLC bars, so the evaluator is an implemented evidence interface, not a claim that live chart parsing is complete.
-7. **Learning discipline:** Strategy performance is calculated from explicitly recorded DEMO R outcomes. A strategy can become eligible for review only after at least 30 outcomes, positive expectancy, and profit factor of at least 1.20. This is not automatic promotion; owner approval and forward DEMO validation remain required.
+1. **Eyes:** Mt5VisionCaptureService uses Android MediaProjection after user consent. It stores a bounded rolling sequence of JPEG frames in memory and supplies separate still frames to the Gemini processor on its scheduler.
+2. **Local sight reading:** BodyScreenTextRecognizer uses ML Kit OCR. RobotBackgroundService samples the rolling buffer and passes visible text to BodyRuntimeCoordinator. OCR observations are not a verified candle feed.
+3. **Hands:** Mt5RobotAccessibilityService and RobotInstructionRouter provide visible MT5 taps, swipes and text actions. The execution ledger records dispatch and later verification states. Gesture acceptance is not MT5 success.
+4. **Gemini visual worker:** PovertyKillerApplication installs GeminiVisionFrameProcessor and GeminiScreenRobotRunner. Gemini actions require fresh accepted screen evidence and owner-enabled automatic mode or a pending owner task. The runner holds new actions while a previous command remains unresolved.
+5. **Floating control:** OverlayControlService hosts the movable PK bubble, control centre, activity monitor, owner instructions and Gemini conversation. Start/pause/resume paths must keep the Gemini mode and capture/Robot service lifecycle consistent.
+6. **Memory and learning:** BodyMemoryStore, BodyLearningEngine, GeminiGuidanceMemory, and RobotExecutionLedger have separate local persistence roles.
+7. **Local strategy:** BodyTradingEngine and BodyStrategyEvaluator calculate deterministic assessments from validated completed OHLC candles. The evaluator includes the existing strategy rules and emits BUY/SELL signal candidates or WAIT only. It never dispatches orders.
 
-## Safety and capability boundaries
+## Known incomplete integration
 
-- The body-only build does not connect or activate Gemini.
-- The body does not claim to have a complete local candle/OHLC parser. OCR text and screen frames are not automatically reliable market data.
-- The 30 strategy templates are a structured knowledge catalog, not 30 live trading algorithms. They are not validated or profitable by declaration.
-- No live account, broker API, MQL5 EA, or external order gateway is introduced.
-- Android screen capture and Accessibility require user-granted permissions. Android may pause background work or revoke capture.
-- No continuous 24/7 guarantee is made.
-- No automatic order placement is enabled in this body-only phase. Missing or uncertain market evidence must remain WAIT.
+- The live background Robot observation path currently performs OCR and local watch-condition detection. It does not construct a complete BodyMarketEvidence object from verified H4/H1/M15 OHLC history and does not call BodyRuntimeCoordinator.assessMarket() in its trading loop.
+- MT5 screen OCR cannot be treated as historical OHLC data merely because it finds a price, symbol or timeframe. The local strategy must remain WAIT until a reliable chart-data extraction path is implemented and validated.
+- The Python engines are not wired into the Android runtime or a visible MT5 order execution path.
+- Physical device tests are still required for the floating overlay, MediaProjection lifecycle, Accessibility actions and MT5 chart operation.
+- Gemini API-key presence and successful API connectivity must be verified on the device; a configured processor object alone does not prove a working Gemini connection.
 
-## Build verification
+## Operating boundaries
 
-Automated Python contract tests and the Android debug APK build are required after each implementation update. A successful APK build proves compilation and packaging only; it does not prove real-device capture, voice recognition, Accessibility behavior, or trading performance.
+- MT5 is the visible trading surface. No broker API, MQL5 EA, cTrader integration or external order gateway.
+- Gemini owns its configured visual analysis and account/risk protections. Do not duplicate those protections as new local Robot rules.
+- Local Robot strategy logic remains deterministic and independent; it must not borrow Gemini decisions as its own market evidence.
+- Missing, stale, covered or ambiguous evidence means WAIT.
+- Android may revoke MediaProjection, stop services, restrict background work or cancel Accessibility gestures. No 24/7 guarantee is made.
+- Never report an order as successful without a fresh visible MT5 confirmation.
+
+## Verification boundary
+
+Automated tests and a successful Android build prove only the assertions they execute, plus compilation and packaging. They do not prove physical touch behavior, actual MT5 order placement, live strategy operation or profitability.
