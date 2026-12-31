@@ -6,6 +6,7 @@ import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 
 /**
  * Minimal transparent consent host. It requests Android's required screen-share
@@ -48,8 +49,29 @@ class ProjectionPermissionActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (launched || savedInstanceState != null) return
+        if (savedInstanceState != null) {
+            finish()
+            return
+        }
+        if (launched) return
         launched = true
+        if (!Mt5RobotAccessibilityService.isEnabled(this)) {
+            GeminiAutoMode.setEnabled(this, false)
+            try {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                GeminiRobotActivityLog.record(
+                    "BLOCKED", "OVERLAY START",
+                    "Poverty Killer Accessibility must be enabled before starting the MT5 Robot."
+                )
+            } catch (error: Exception) {
+                GeminiRobotActivityLog.record(
+                    "FAILED", "ACCESSIBILITY SETTINGS",
+                    "Could not open Android Accessibility settings: ${error.javaClass.simpleName}."
+                )
+            }
+            finish()
+            return
+        }
         try {
             val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             launcher.launch(manager.createScreenCaptureIntent())
