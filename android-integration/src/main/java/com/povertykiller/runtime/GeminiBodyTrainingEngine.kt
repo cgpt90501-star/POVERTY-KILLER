@@ -80,7 +80,6 @@ object GeminiBodyTrainingEngine {
         "Explain what the Robot should do when screen recording is stale, paused, blocked or missing: stop actions, report the problem and wait for fresh capture.",
         "Explain how the Robot should confirm that a tap, scroll or text entry succeeded, and when it must stop and ask the owner instead of guessing.",
     )
-    )
 
     fun start(context: Context, keyStore: GeminiApiKeyStore): JSONObject {
         val app = context.applicationContext
