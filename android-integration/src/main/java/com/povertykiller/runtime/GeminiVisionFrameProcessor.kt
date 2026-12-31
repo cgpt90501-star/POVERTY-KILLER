@@ -681,7 +681,7 @@ class GeminiVisionFrameProcessor(
         if (jpeg != null) parts.put(JSONObject().put("inline_data", JSONObject()
             .put("mime_type", "image/jpeg").put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP))))
         val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", parts)))
-            .put("generationConfig", JSONObject().put("temperature", 0.35)
+            .put("generationConfig", JSONObject()
                 .put("maxOutputTokens", 900).put("responseMimeType", "application/json"))
         val connection = URL("$API_ROOT/$MODEL:generateContent").openConnection() as HttpURLConnection
         try {
@@ -775,7 +775,7 @@ class GeminiVisionFrameProcessor(
     }
 
     companion object {
-        const val MODEL = "gemini-3.1-flash-lite"
+        const val MODEL = "gemini-3.5-flash-lite"
         private const val API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
         private const val CONNECT_TIMEOUT_MS = 25_000
         // Gemini image analysis can take longer on mobile networks; avoid a premature 35-second failure.
