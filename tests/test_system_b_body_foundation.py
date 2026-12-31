@@ -129,6 +129,10 @@ def test_stored_gemini_training_lessons_are_injected_into_future_brain_context()
     assert "BodyLearningEngine.recentLessons(appContext, 50)" in memory
     assert "body_training_lessons field contains stored Gemini visual MT5 training answers" in chat
     assert "stored MT5 screen-training lessons" in vision
+    assert "fun recordWorkerLesson(" in memory
+    assert "guidanceMemory?.recordWorkerLesson(" in vision
+    assert "strategyId = \"GEMINI_VISUAL_DECISION\"" in vision
+    assert "VERIFIED_MT5_UI_PROCEDURE" in memory
     assert "startGeminiBodyTraining" in activity
     assert "getGeminiBodyTrainingStatus" in activity
     assert "geminiTrainingButton" in dashboard
