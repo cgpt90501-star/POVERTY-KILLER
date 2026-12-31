@@ -30,7 +30,9 @@ data class BodyInstrumentSpec(
         contractSize.isFinite() && contractSize > 0.0 &&
         digits in 0..10 && maxSpreadPips.isFinite() && maxSpreadPips > 0.0 &&
         minStopPips.isFinite() && minStopPips > 0.0 &&
-        maxStopPips.isFinite() && maxStopPips >= minStopPips
+        maxStopPips.isFinite() && maxStopPips >= minStopPips &&
+        scalpingMinStopPips.isFinite() && scalpingMinStopPips > 0.0 &&
+        scalpingMaxStopPips.isFinite() && scalpingMaxStopPips >= scalpingMinStopPips
 }
 
 data class BodyMarketEvidence(
