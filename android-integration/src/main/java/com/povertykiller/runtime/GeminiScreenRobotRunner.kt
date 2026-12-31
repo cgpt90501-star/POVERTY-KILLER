@@ -92,21 +92,17 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
         val activeTask = GeminiGuidanceMemory(appContext).readPendingGuidanceTask()
         val activeTestTask = activeTask?.takeIf { it.kind == "EXECUTE_ORDER" }
         val chatControlTask = activeTask?.kind == "MT5_CONTROL"
-        val automaticDemoMode = GeminiAutoMode.isEnabled()
-        if (activeTestTask == null && !chatControlTask && !automaticDemoMode) {
+        val automaticTradingMode = GeminiAutoMode.isEnabled()
+        if (activeTestTask == null && !chatControlTask && !automaticTradingMode) {
             PovertyKillerRuntimeStatus.setRobotRunning(
                 true,
-                "Robot is ready. Gemini conversation tasks can be handled; automatic DEMO trading is off."
+                "Robot is ready. Gemini conversation tasks can be handled; automatic trading is off."
             )
             return
         }
-        if (automaticDemoMode && activeTestTask == null && !chatControlTask) {
+        if (automaticTradingMode && activeTestTask == null && !chatControlTask) {
             if (result.decision !in setOf("BUY", "SELL") || result.robotAction != "TAP") {
                 PovertyKillerRuntimeStatus.setRobotRunning(true, "Gemini is watching both BUY and SELL opportunities. No clear entry yet.")
-                return
-            }
-            if (result.accountMode != "DEMO") {
-                PovertyKillerRuntimeStatus.setRobotRunning(true, "Automatic action blocked: the visible MT5 account is not positively identified as DEMO.")
                 return
             }
         }
