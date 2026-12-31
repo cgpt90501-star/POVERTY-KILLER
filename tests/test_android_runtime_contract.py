@@ -625,3 +625,16 @@ def test_robot_is_taught_chart_only_mt5_buy_sell_sl_tp_and_close_workflow():
         assert phrase in lesson
     assert "Do not navigate to Quotes" in brain
     assert "do not switch tabs as a workaround" in brain
+
+
+def test_robot_is_taught_to_use_existing_mt5_ema_and_rsi_without_reconfiguring_chart():
+    lesson = source("docs/MT5-EMA-RSI-ROBOT-LESSON.md")
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "Never assume yellow means EMA 50 or white means EMA 200" in lesson
+    assert "BUY setup" in lesson and "SELL setup" in lesson
+    assert "RSI repeatedly crosses 50" in lesson
+    assert "completed bullish candle" in lesson and "completed bearish candle" in lesson
+    assert "EMA + RSI OWNER-CHART TRADING LESSON" in brain
+    assert "never assume yellow/white identifies a period" in brain
+    assert "One action per fresh screenshot" in brain
+    assert "DEMO only" in brain
