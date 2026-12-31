@@ -242,6 +242,8 @@ class RobotBackgroundService : Service() {
         fun isRunning(): Boolean = activeInstance?.running == true
 
         const val ACTION_START = "com.povertykiller.runtime.START_ROBOT_BACKGROUND"
+        const val ACTION_PAUSE = "com.povertykiller.runtime.PAUSE_ROBOT_BACKGROUND"
+        const val ACTION_RESUME = "com.povertykiller.runtime.RESUME_ROBOT_BACKGROUND"
         const val ACTION_STOP = "com.povertykiller.runtime.STOP_ROBOT_BACKGROUND"
         private const val CHANNEL_ID = "pk_robot_runtime"
         private const val NOTIFICATION_ID = 4102
