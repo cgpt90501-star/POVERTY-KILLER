@@ -166,7 +166,7 @@ def test_mt5_foreground_identity_uses_accessibility_and_reads_visible_account_fi
     assert "val mt5ScreenVisible = trustedMt5Foreground" in brain
     assert "floating control or activity overlay is visible" in brain
     assert "Read account figures only when visible" in brain
-    assert "positively identify the account as DEMO" in brain
+    assert "positively identify the account as DEMO" not in brain
     assert "Android package=$foregroundPackage" in brain
 
 
