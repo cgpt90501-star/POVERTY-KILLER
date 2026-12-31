@@ -454,7 +454,7 @@ class GeminiVisionFrameProcessor(
         // Never dispatch an action or clear a task from evidence older than the live-frame limit.
         val frameStillFresh = (System.currentTimeMillis() - capturedAtEpochMs) in 0L..MAX_FRAME_AGE_MS
         val automaticTradeRequested = GeminiAutoMode.isEnabled() &&
-            decision in setOf("BUY", "SELL") && robotAction != "WAIT"
+            decision in setOf("BUY", "SELL") && robotAction == "TAP"
         val demoOrderGate = (activeGuidanceTask?.kind != "EXECUTE_ORDER" && !automaticTradeRequested) ||
             accountMode == "DEMO"
         val accepted = mt5ScreenVisible && frameStillFresh && decisionOk && confidenceOk && nextOk &&
