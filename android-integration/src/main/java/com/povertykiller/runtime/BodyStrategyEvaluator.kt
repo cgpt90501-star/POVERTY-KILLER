@@ -151,19 +151,19 @@ object BodyStrategyEvaluator {
 
         val swing = m15.takeLast(5)
         val stopPips = if (direction == "BUY") (input.currentPrice - swing.minOf { it.low }) / pipSize
-            else (swing.maxOf { it.high } - input.currentPrice) / PIP
+            else (swing.maxOf { it.high } - input.currentPrice) / pipSize
         if (!stopPips.isFinite() || stopPips !in (input.instrumentSpec?.minStopPips ?: 12.0)..(input.instrumentSpec?.maxStopPips ?: 18.0)) return wait("Structural stop does not fit the owner's 12–18 pip range.")
         val maxEmaDistance = maxOf(12.0, minOf(60.0, 1.5 * atrPips))
-        if (kotlin.math.abs(input.currentPrice - m15Fast) / PIP > maxEmaDistance) return wait("Entry is too far from EMA 50; chasing is blocked.")
+        if (kotlin.math.abs(input.currentPrice - m15Fast) / pipSize > maxEmaDistance) return wait("Entry is too far from EMA 50; chasing is blocked.")
         val recentStructure = h1.dropLast(1).takeLast(20)
         val nextStructureDistance = if (direction == "BUY") {
-            recentStructure.map { it.high }.filter { it > input.currentPrice }.minOrNull()?.let { (it - input.currentPrice) / PIP }
+            recentStructure.map { it.high }.filter { it > input.currentPrice }.minOrNull()?.let { (it - input.currentPrice) / pipSize }
         } else {
-            recentStructure.map { it.low }.filter { it < input.currentPrice }.maxOrNull()?.let { (input.currentPrice - it) / PIP }
+            recentStructure.map { it.low }.filter { it < input.currentPrice }.maxOrNull()?.let { (input.currentPrice - it) / pipSize }
         }
         if (nextStructureDistance != null && nextStructureDistance < stopPips * 2.0) return wait("Less than 2R room remains before nearby H1 structure.")
         val minimumBreak = maxOf(2.0, 1.5 * input.spreadPips, 0.15 * atrPips)
-        val breakoutPips = if (direction == "BUY") (h1Last.close - resistance) / PIP else (support - h1Last.close) / PIP
+        val breakoutPips = if (direction == "BUY") (h1Last.close - resistance) / pipSize else (support - h1Last.close) / pipSize
         if (breakoutPips < minimumBreak) return wait("Structure break is too small relative to spread and ATR.")
         reasons += "H1/H4 trend alignment confirmed."
         reasons += "Five-candle H1 structure break confirmed."
@@ -222,6 +222,6 @@ object BodyStrategyEvaluator {
         val body = kotlin.math.abs(candle.close - candle.open)
         val upper = candle.high - maxOf(candle.open, candle.close)
         val lower = minOf(candle.open, candle.close) - candle.low
-        return upper >= maxOf(body * 2.0, PIP * 2.0) && lower <= maxOf(body, PIP * 2.0) && candle.close < candle.open
+        return upper >= maxOf(body * 2.0, pipSize * 2.0) && lower <= maxOf(body, pipSize * 2.0) && candle.close < candle.open
     }
 }
