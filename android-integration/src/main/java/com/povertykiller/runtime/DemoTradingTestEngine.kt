@@ -45,8 +45,16 @@ object DemoTradingTestEngine {
             return
         }
         if (activeTask != null) return
-        val latest = RobotExecutionLedger(app).latest() ?: return
-        if (latest.optLong("updatedAt", 0L) < p.getLong("queuedAt", 0L)) return
+        val latest = RobotExecutionLedger(app).latest()
+        if (latest == null || latest.optLong("updatedAt", 0L) < p.getLong("queuedAt", 0L)) {
+            val phase = p.getString("phase", "").orEmpty()
+            val queuedAt = p.getLong("queuedAt", 0L)
+            if (phase !in setOf("BUY_WATCH", "SELL_WATCH") && queuedAt > 0L &&
+                System.currentTimeMillis() - queuedAt > 45000L) {
+                fail(app, phase, "The stage ended without a verified MT5 result. No later test stage was started.")
+            }
+            return
+        }
         if (latest.optString("stage") == "FAILED") { fail(app, p.getString("phase", "TEST").orEmpty(), latest.optString("detail", "Visual verification failed.")); return }
         if (latest.optString("stage") != "VERIFIED") return
         when (p.getString("phase", "")) {
