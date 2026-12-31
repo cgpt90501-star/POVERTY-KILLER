@@ -61,10 +61,11 @@ def test_owner_eurusd_strategy_is_stored_as_full_versioned_rule_set():
         assert item in source
 
 
-def test_voice_routes_spoken_commands_to_local_body():
+def test_voice_routes_spoken_conversation_to_gemini_and_speaks_reply():
     source = read("VoiceConversationService.kt")
-    assert "BodyCommandController.handle(applicationContext, spoken)" in source
-    assert "PK-Body-Voice" in source
+    assert "geminiChat.send(spoken)" in source
+    assert "GeminiGuidanceChatClient" in source
+    assert "PK-Gemini-Voice" in source
     assert "TextToSpeech" in source
 
 
