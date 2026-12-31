@@ -364,7 +364,7 @@ class GeminiGuidanceMemory(context: Context) {
         private const val MAX_NOTE_CHARS = 700
         private const val MAX_TOTAL_CHARS = 3200
         private const val MAX_MINDSET_CHARS = 1200
-        private const val MAX_GUIDANCE_TASK_CHARS = 700
+        private const val MAX_GUIDANCE_TASK_CHARS = 3000
         private const val MAX_CONVERSATION_TURNS = 8
         private const val MAX_CONVERSATION_TURN_CHARS = 1800
         private const val MAX_GUIDANCE_TASK_LIFETIME_MS = 10 * 60 * 1000L
