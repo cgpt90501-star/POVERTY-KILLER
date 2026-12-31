@@ -19,13 +19,13 @@ def test_test_trading_is_one_tap_and_uses_automatic_demo_controller():
     assert "ALL TESTS PASSED" in engine
 
 
-def test_demo_test_preserves_mt5_configured_volume_and_requires_demo_identity():
+def test_demo_test_preserves_mt5_configured_volume_without_account_type_gate():
     engine = read_source("android-integration/src/main/java/com/povertykiller/runtime/DemoTradingTestEngine.kt")
     processor = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     assert "preserve the lot size already configured" in engine
     assert "never hardcode or substitute a volume" in engine
-    assert 'result.accountMode != "DEMO"' in engine
-    assert 'accountMode == "DEMO"' in processor
+    assert 'result.accountMode != "DEMO"' not in engine
+    assert 'accountMode == "DEMO"' not in processor
 
 
 def test_pnl_thresholds_trigger_automatic_close_and_stop_on_failure():
