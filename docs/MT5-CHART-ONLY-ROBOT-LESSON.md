@@ -9,7 +9,7 @@ This is a visual operating lesson, not a coordinate map. MT5 layouts, broker ski
 1. Confirm Android Accessibility says the foreground app is the approved MetaTrader 5 Android package.
 2. Positively read DEMO from the current visible MT5 screen before any BUY or SELL. If it is REAL, UNKNOWN, hidden or ambiguous, WAIT and ask the owner to establish a visible DEMO session. Never navigate away from the chart just to infer DEMO.
 3. Keep the current symbol and timeframe. Read the exact symbol, including any broker suffix.
-4. Preserve the volume already configured in MT5. Never substitute a default lot size.
+4. Preserve the visible symbol and configured volume. Preserve the volume already configured in MT5. Never substitute a default lot size.
 5. Do one visible action per fresh screenshot. A dispatched tap or swipe is not proof of success.
 
 ## Keep the chart as the workspace
@@ -31,8 +31,8 @@ This is a visual operating lesson, not a coordinate map. MT5 layouts, broker ski
 ## Add or modify Stop Loss and Take Profit from the chart
 1. Locate the visible entry/position line for the exact open position on the chart. Select that line or its on-chart position control to expose the chart's position actions.
 2. Use the visible SL and TP controls, or the chart's visible Modify action, if MT5 exposes them there. Do not assume a button exists: inspect the actual frame.
-3. For BUY: SL must be below the entry price; TP must be above the entry price.
-4. For SELL: SL must be above the entry price; TP must be below the entry price.
+3. BUY: SL below entry and TP above entry. For BUY, SL must be below the entry price; TP must be above the entry price.
+4. SELL: SL above entry and TP below entry. For SELL, SL must be above the entry price; TP must be below the entry price.
 5. If MT5 exposes draggable SL/TP levels, drag the correct level to the intended price, then use the visible apply/confirm/Modify control if required. Do not treat the drag alone as saved.
 6. If the chart workflow opens a small inline price editor, enter only owner-supplied or otherwise explicitly authorised values. Never invent a price. Preserve any field the owner did not ask to change.
 7. Request a fresh screenshot after saving. Confirm the same position now visibly shows the intended SL and TP values/levels. If either value is missing, reversed, clipped or unreadable, do not report success.
