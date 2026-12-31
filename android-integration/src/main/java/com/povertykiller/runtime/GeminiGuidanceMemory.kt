@@ -187,7 +187,11 @@ class GeminiGuidanceMemory(context: Context) {
 
     /** An explicit user request from Gemini Guidance Chat for visible Robot/monitoring work. */
     @Synchronized
-    fun saveGuidanceTask(instruction: String, kind: String = "MT5_CONTROL"): PendingGuidanceTask {
+    fun saveGuidanceTask(
+        instruction: String,
+        kind: String = "MT5_CONTROL",
+        expiresAfterMs: Long? = null
+    ): PendingGuidanceTask {
         val clean = instruction.trim().take(MAX_GUIDANCE_TASK_CHARS)
         require(clean.isNotBlank()) { "A guidance task cannot be empty." }
         val normalizedKind = kind.uppercase()
@@ -197,7 +201,7 @@ class GeminiGuidanceMemory(context: Context) {
             id = "chat-task-${UUID.randomUUID()}",
             createdAtEpochMs = now,
             kind = normalizedKind,
-            expiresAtEpochMs = when (normalizedKind) {
+            expiresAtEpochMs = expiresAfterMs?.let { if (it <= 0L) 0L else now + it } ?: when (normalizedKind) {
                 "MT5_CONTROL" -> now + MAX_GUIDANCE_TASK_LIFETIME_MS
                 "EXECUTE_ORDER" -> now + MAX_ORDER_TASK_LIFETIME_MS
                 else -> 0L
