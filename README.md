@@ -1,34 +1,28 @@
 # POVERTY KILLER
 
-POVERTY KILLER is being rebuilt as two separate systems under the owner's control.
+POVERTY KILLER is an Android companion that operates MetaTrader 5 through the visible MT5 screen. The project keeps the existing compact BOT B dashboard and separates local Android functions, Gemini visual reasoning, and the local Robot strategy engine.
 
-## System A — Isaac Brainy Formation and Control
+## Current runtime
 
-The owner-level controller. It will coordinate the project and later assign work to the Gemini worker.
+- **Android eyes:** A user-approved MediaProjection session captures the visible display. Frames are held in a bounded in-memory rolling buffer; no video is written to Gallery or Downloads.
+- **Local screen reading:** ML Kit OCR reads sampled frames and records visible MT5 text. OCR text is not automatically verified OHLC market data.
+- **Android hands:** The Accessibility service can issue visible-screen gestures to MT5. Android accepting a gesture is not proof that MT5 completed the requested action.
+- **Gemini visual path:** The Gemini frame processor analyses separately scheduled still frames. The Gemini screen runner may issue visible MT5 actions when automatic mode or an approved task is active. A durable execution ledger and later fresh visual evidence are used to verify actions.
+- **Floating control:** The overlay provides movable controls to start, pause, resume and inspect the runtime. Its real touch behavior still requires testing on the target phone.
+- **Local Robot strategy:** BodyTradingEngine and BodyStrategyEvaluator implement deterministic signal assessment for supplied, validated OHLC evidence. The current background observation service does not yet assemble complete verified H4/H1/M15 (and optional M1/M5) candle evidence or invoke this engine in a live independent trading loop. Therefore independent local automatic trading is not complete.
+- **Python engines:** The Python Robot, manual and AI risk modules are standalone decision/preparation components. They are not connected to an Android MT5 order executor or broker API in this project.
 
-## System B — Upgraded Android Body
+## Trading and integration boundaries
 
-The Android body is built independently of Gemini. It provides:
+- MT5 is the visible trading application. Do not add broker APIs, MQL5 EAs, cTrader, or external order gateways.
+- Gemini is responsible for its configured visual analysis and its own account/risk protections. The local Robot strategy must remain independent of Gemini when its evidence path is completed.
+- The local strategy engine returns signal assessments only; it does not execute trades.
+- Missing, stale, obscured or ambiguous screen evidence must result in WAIT.
+- A successful APK build proves compilation and packaging, not physical overlay behavior, MT5 execution, strategy profitability or uninterrupted background operation.
+- Never report a trade as successful from a tap or Accessibility acceptance alone. Require fresh visible MT5 confirmation.
 
-- User-approved MT5 screen capture and a bounded rolling frame buffer.
-- On-device screen text recognition.
-- Android Accessibility hands for permitted visible-screen actions.
-- Local voice commands and spoken replies.
-- Durable owner, observation, and learning memory.
-- A structured trading-strategy research catalog.
-- A local evidence-based EUR/USD strategy evaluator that returns BUY, SELL, or WAIT when complete verified candle evidence is supplied.
+## Build and verification
 
-## Gemini worker
+The canonical workflow is .github/workflows/Poverty Killer.yml. It runs Python integration/contract tests, Android unit tests, compiles the debug APK, verifies the APK file and uploads the artifact.
 
-Gemini adapters are preserved in the repository but are not activated in the body-only build. They can be connected later through the runtime interfaces after the body foundation is verified.
-
-## Operating boundaries
-
-- MT5 is the visible trading surface. No broker API, MQL5 Expert Advisor, or external execution gateway is introduced in this body phase.
-- Screen capture requires Android permission and cannot read a hidden or covered MT5 window.
-- The rolling frame buffer is temporary phone memory, not an MP4 recording.
-- OCR text is not automatically verified OHLC market data.
-- Strategy templates are not proof of profitability. The body must collect measured DEMO results before a strategy can be reviewed.
-- No live trading is enabled by this body foundation.
-
-See [SYSTEM_B_BODY_SPEC.md](SYSTEM_B_BODY_SPEC.md) for the implementation details and current completion boundary.
+See SYSTEM_B_BODY_SPEC.md and docs/ANDROID-BACKGROUND-AND-MT5-VISION-DESIGN.md for the detailed implementation boundary and outstanding work.
