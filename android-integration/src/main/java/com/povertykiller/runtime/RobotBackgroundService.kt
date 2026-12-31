@@ -34,6 +34,23 @@ class RobotBackgroundService : Service() {
     @Volatile private var lastOcrSequence = 0L
     private val ocrBusy = AtomicBoolean(false)
 
+    /** Refreshes the bounded wake lock only while the Robot is actively running. */
+    private val wakeLockRefresh = object : Runnable {
+        override fun run() {
+            if (stopping || !running) return
+            try {
+                wakeLock?.acquire(WAKELOCK_REFRESH_MS)
+            } catch (_: Exception) {
+                PovertyKillerRuntime.host?.onRobotRuntimeState(
+                    true, "Wake lock refresh failed; Android may pause background work."
+                )
+            }
+            if (!stopping && running) {
+                handler?.postDelayed(this, WAKELOCK_REFRESH_MS / 2)
+            }
+        }
+    }
+
     private val bodyObserver = object : Runnable {
         override fun run() {
             if (stopping || !running) return
@@ -108,6 +125,7 @@ class RobotBackgroundService : Service() {
         if (!running) return
         running = false
         handler?.removeCallbacks(bodyObserver)
+        handler?.removeCallbacks(wakeLockRefresh)
         try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) { }
         wakeLock = null
         PovertyKillerRuntimeStatus.setRobotRunning(false, "Robot paused from the floating control. Service remains available for resume.")
@@ -134,20 +152,8 @@ class RobotBackgroundService : Service() {
             wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PovertyKiller:RobotRuntime")
             wakeLock?.setReferenceCounted(false)
             wakeLock?.acquire(WAKELOCK_REFRESH_MS)
-            handler?.postDelayed(object : Runnable {
-                override fun run() {
-                    if (stopping) return
-                    try {
-                        if (wakeLock?.isHeld == true) wakeLock?.release()
-                        wakeLock?.acquire(WAKELOCK_REFRESH_MS)
-                    } catch (_: Exception) {
-                        PovertyKillerRuntime.host?.onRobotRuntimeState(
-                            true, "Wake lock refresh failed; Android may pause background work."
-                        )
-                    }
-                    handler?.postDelayed(this, WAKELOCK_REFRESH_MS / 2)
-                }
-            }, WAKELOCK_REFRESH_MS / 2)
+            handler?.removeCallbacks(wakeLockRefresh)
+            handler?.postDelayed(wakeLockRefresh, WAKELOCK_REFRESH_MS / 2)
         } catch (_: Exception) {
             PovertyKillerRuntime.host?.onRobotRuntimeState(
                 true, "Wake lock unavailable; background continuity may be reduced."
