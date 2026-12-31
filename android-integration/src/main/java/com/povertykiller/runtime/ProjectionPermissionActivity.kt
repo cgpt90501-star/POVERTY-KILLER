@@ -31,7 +31,17 @@ class ProjectionPermissionActivity : ComponentActivity() {
                 val robotIntent = Intent(this, RobotBackgroundService::class.java).setAction(RobotBackgroundService.ACTION_START)
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(robotIntent)
                 else startService(robotIntent)
-            } catch (_: Exception) { }
+            } catch (error: Exception) {
+                GeminiAutoMode.setEnabled(this, false)
+                stopService(Intent(this, Mt5VisionCaptureService::class.java))
+                stopService(Intent(this, RobotBackgroundService::class.java))
+                GeminiRobotActivityLog.record(
+                    "FAILED", "OVERLAY STARTUP",
+                    "Could not start the capture/Robot services: ${error.javaClass.simpleName}."
+                )
+            }
+        } else {
+            GeminiAutoMode.setEnabled(this, false)
         }
         finish()
     }
