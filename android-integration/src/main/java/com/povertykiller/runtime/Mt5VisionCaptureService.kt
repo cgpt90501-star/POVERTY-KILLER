@@ -175,7 +175,7 @@ class Mt5VisionCaptureService : Service() {
         if (projection == null || paused) return
         paused = true
         handler?.removeCallbacks(sampleRunnable)
-        reader?.setOnImageAvailableListener(null, null)
+        // Keep draining and closing incoming images while paused to avoid ImageReader backpressure.
         BodyScreenRecordingBuffer.clear()
         BodyScreenFrameCache.clear()
         LatestMt5FrameCache.clear()
