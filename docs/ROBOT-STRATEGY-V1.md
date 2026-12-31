@@ -3,7 +3,7 @@
 Status: trading strategy implementation baseline. The Robot does not restrict operation by DEMO/REAL account type. It is not a profit guarantee.
 
 ## Instrument and data cadence
-- EUR/USD only.
+- Analyse the instrument currently selected on the visible MT5 chart; support FX pairs, metals and other instruments when their broker contract metadata is available.
 - H1 is the primary directional timeframe; H4 confirms or may be neutral, but a clearly opposing H4 trend blocks the trade.
 - M15 is the entry timeframe.
 - Use five completed H1 candles as the initial structure lookback when building support/resistance.
@@ -60,5 +60,5 @@ Status: trading strategy implementation baseline. The Robot does not restrict op
 - Unit tests for BUY, SELL, WAIT and all risk blocks.
 - Historical/backtest validation with realistic spread, commission, slippage and rejected orders.
 - Separate results for trending, ranging and high-volatility conditions.
-- Forward DEMO test and review of drawdown, average R, profit factor, missed entries, late entries and duplicate prevention.
+- Forward test on the owner's selected MT5 account and review of drawdown, average R, profit factor, missed entries, late entries and duplicate prevention.
 - Do not optimize settings on a tiny sample or use backtest performance as a guarantee of future results.
