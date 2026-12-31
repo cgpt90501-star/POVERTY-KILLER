@@ -86,23 +86,46 @@ class RobotBackgroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSafely()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSafely()
+                return START_NOT_STICKY
+            }
+            ACTION_PAUSE -> {
+                pauseSafely()
+                return START_STICKY
+            }
+            ACTION_RESUME, ACTION_START, null -> {
+                resumeSafely()
+                return START_STICKY
+            }
+            else -> return START_NOT_STICKY
         }
-        if (stopping) return START_NOT_STICKY
-        startAsForeground()
-        stopping = false
-        running = true
-        acquireBoundedWakeLock()
-        PovertyKillerRuntimeStatus.setRobotRunning(true, "System B body is running independently. Gemini visual analysis is installed and may act only when automatic mode is enabled and fresh MT5 evidence is accepted.")
-        com.povertykiller.app.MainActivity.dispatchFromRuntime()
+    }
+
+    /** Pause local observation without destroying the service or its runtime wiring. */
+    private fun pauseSafely() {
+        if (!running) return
+        running = false
         handler?.removeCallbacks(bodyObserver)
-        handler?.post(bodyObserver)
-        // Body observation and local OCR remain independent of Gemini availability.
-        // Automatic actions are controlled separately by GeminiAutoMode and still require
-        // fresh accepted MT5 evidence plus the connected Android Accessibility service.
-        return START_NOT_STICKY
+        try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) { }
+        wakeLock = null
+        PovertyKillerRuntimeStatus.setRobotRunning(false, "Robot paused from the floating control. Service remains available for resume.")
+        com.povertykiller.app.MainActivity.dispatchFromRuntime()
+    }
+
+    /** Resume from the floating control without opening the app or requesting permissions again. */
+    private fun resumeSafely() {
+        if (stopping) stopping = false
+        if (!running) {
+            startAsForeground()
+            running = true
+            acquireBoundedWakeLock()
+            PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot resumed from the floating control using the existing screen session.")
+            com.povertykiller.app.MainActivity.dispatchFromRuntime()
+            handler?.removeCallbacks(bodyObserver)
+            handler?.post(bodyObserver)
+        }
     }
 
     private fun acquireBoundedWakeLock() {
