@@ -23,7 +23,8 @@ import java.util.concurrent.Executors
 
 /**
  * Background, user-started voice conversation. It never opens an Activity over MT5.
- * Spoken commands are handled by the local System B body controller.
+ * Spoken conversation is sent to Gemini and its reply is read aloud; explicit
+ * Robot tasks returned by Gemini continue through the shared visual task pipeline.
  */
 class VoiceConversationService : Service(), TextToSpeech.OnInitListener {
     private val handler = Handler(Looper.getMainLooper())
