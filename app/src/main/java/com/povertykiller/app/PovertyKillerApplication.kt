@@ -14,6 +14,7 @@ class PovertyKillerApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         BodyRuntimeCoordinator.initialize(this)
+        com.povertykiller.runtime.GeminiAutoMode.initialize(this)
         val keyStore = com.povertykiller.runtime.GeminiApiKeyStore(this)
         val memory = com.povertykiller.runtime.GeminiGuidanceMemory(this)
         val ledger = com.povertykiller.runtime.RobotExecutionLedger(this)
