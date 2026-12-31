@@ -134,4 +134,4 @@ def test_stored_gemini_training_lessons_are_injected_into_future_brain_context()
     assert "geminiTrainingButton" in dashboard
     assert "TRAIN MT5 MEMORY" in dashboard
     assert "STOP TRAINING" in dashboard
-    assert "dashboard-code/index.html" in str(ROOT / "dashboard-code/index.html")
+    assert read("dashboard-code/index.html") == read("app/src/main/assets/index.html")
