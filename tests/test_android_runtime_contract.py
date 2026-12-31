@@ -791,3 +791,26 @@ def test_floating_control_centre_does_not_add_voice_button_before_it_is_created(
     add = overlay.index("root.addView(voiceButton,")
     assert add > create
     assert overlay.count("root.addView(voiceButton,") == 1
+
+
+def test_floating_oval_drag_is_accessible_snaps_to_edge_and_reports_window_failures():
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    touch = overlay.split("private inner class BubbleTouch", 1)[1].split("private fun toggleMenu", 1)[0]
+    assert "isClickable = true" in overlay
+    assert "view.performClick()" in touch
+    assert "wm?.updateViewLayout(view, params)" in touch
+    assert "Floating oval drag update failed" in touch
+    assert "snapBubbleToNearestEdge(view, params)" in touch
+    assert "ValueAnimator.ofInt" in overlay
+    assert 'putInt("overlay_x", params.x)' in overlay
+
+
+def test_floating_control_centre_is_scrollable_and_window_failure_is_visible():
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    menu = overlay.split("private fun toggleMenu", 1)[1].split("private fun updateMenuState", 1)[0]
+    assert "val scroll = ScrollView(this)" in menu
+    assert "isVerticalScrollBarEnabled = true" in menu
+    assert "window.showAtLocation(anchor" in menu
+    assert "if (!window.isShowing)" in menu
+    assert "Unable to show floating control centre" in menu
+    assert "Control centre could not open:" in menu
