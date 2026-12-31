@@ -871,10 +871,14 @@ def test_robot_pause_cancels_wake_lock_refresh_and_resume_rearms_only_while_runn
 def test_robot_background_ocr_obeys_one_second_local_sampling_limit():
     robot = source("android-integration/src/main/java/com/povertykiller/runtime/RobotBackgroundService.kt")
     observer = robot.split("private val bodyObserver", 1)[1].split("override fun onCreate()", 1)[0]
-    assert "RobotLocalObservationEngine.shouldSample()" in observer
+    assert "LOCAL_OCR_INTERVAL_MS = 1_000L" in robot
+    assert "System.currentTimeMillis() - lastOcrAtMs >= LOCAL_OCR_INTERVAL_MS" in observer
+    assert "lastOcrAtMs = System.currentTimeMillis()" in observer
     assert "BODY_OBSERVER_INTERVAL_MS = 200L" in robot
-    local_observer = source("android-integration/src/main/java/com/povertykiller/runtime/RobotLocalObservationEngine.kt")
-    assert "private const val SAMPLE_INTERVAL_MS = 1_000L" in local_observer
+    # Accessibility text sampling has its own independent one-second clock;
+    # OCR must not share that clock or it can be starved by the accessibility watchdog.
+    accessibility = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
+    assert "RobotLocalObservationEngine.shouldSample()" in accessibility
 
 
 def test_floating_overlay_permission_start_enables_gemini_automatic_mode():
