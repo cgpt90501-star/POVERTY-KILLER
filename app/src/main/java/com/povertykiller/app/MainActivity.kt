@@ -322,6 +322,43 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
+        fun getBodyTradingModes(): String {
+            val modes = com.povertykiller.runtime.BodyTradingModes.snapshot(this@MainActivity)
+            return JSONObject()
+                .put("scalpingEnabled", modes.scalpingEnabled)
+                .put("professionalEnabled", modes.professionalEnabled)
+                .put("usesExistingRobotBehaviour", modes.usesExistingRobotBehaviour)
+                .put("message", "Optional Robot-only modes. Gemini and the main Robot session are independent.")
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun setBodyTradingMode(mode: String, enabled: Boolean): String {
+            val selected = when (mode.trim().lowercase()) {
+                "scalping" -> com.povertykiller.runtime.BodyTradingMode.SCALPING
+                "professional" -> com.povertykiller.runtime.BodyTradingMode.PROFESSIONAL
+                else -> return JSONObject().put("ok", false).put("message", "Unknown Robot trading mode.").toString()
+            }
+            return try {
+                val snapshot = com.povertykiller.runtime.BodyTradingModes.setEnabled(this@MainActivity, selected, enabled)
+                JSONObject()
+                    .put("ok", true)
+                    .put("scalpingEnabled", snapshot.scalpingEnabled)
+                    .put("professionalEnabled", snapshot.professionalEnabled)
+                    .put("usesExistingRobotBehaviour", snapshot.usesExistingRobotBehaviour)
+                    .put("message", if (snapshot.usesExistingRobotBehaviour) {
+                        "Optional modes are off. Existing Robot behaviour is unchanged."
+                    } else {
+                        "Optional Robot mode selection saved. The main Robot session and Gemini remain independent."
+                    })
+                    .toString()
+            } catch (error: Exception) {
+                JSONObject().put("ok", false)
+                    .put("message", "Could not save Robot mode: ${error.javaClass.simpleName}.").toString()
+            }
+        }
+
+        @JavascriptInterface
         fun startSession(): String {
             if (!com.povertykiller.runtime.Mt5RobotAccessibilityService.isEnabled(this@MainActivity)) {
                 return try {
