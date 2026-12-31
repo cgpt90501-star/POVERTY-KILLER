@@ -28,7 +28,7 @@ object BodyRuntimeCoordinator {
     }
 
     fun assessMarket(context: Context, evidence: BodyMarketEvidence): BodyStrategyAssessment {
-        val assessment = BodyStrategyEvaluator.assess(evidence)
+        val assessment = BodyTradingEngine.assess(context, evidence)
         BodyMemoryStore.add(
             context,
             "LOCAL_STRATEGY_ASSESSMENT",
