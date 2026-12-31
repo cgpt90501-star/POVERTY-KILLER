@@ -220,8 +220,10 @@ class GeminiVisionFrameProcessor(
               result. A tap is not proof of an order; report only what MT5 visibly confirms.
             - Identify whether this is a visible MetaTrader 5 screen even when it is NOT a chart.
               Set mt5_screen_visible=true only when the MT5 app UI is clearly recognisable.
-            - You may inspect chart, timeframe selector, account overview, Trade/Positions list,
-              order details, and an order's context menu (Close/Modify). Read only what is visible.
+            - Keep the chart as the working screen. Do not navigate to account overview,
+              Trade/Positions, History, order details or other tabs. Use only controls visibly
+              exposed on the chart; if a required position or control cannot be confirmed there,
+              choose WAIT and explain the exact limitation.
             - On non-chart screens, do not invent a chart symbol or timeframe. Use empty strings.
             - Analyse the chart and instrument currently selected by the user in MT5. Support any
               symbol exactly as displayed, including broker suffixes such as EURUSDm or XAUUSDm,
@@ -267,8 +269,10 @@ class GeminiVisionFrameProcessor(
             ACTIVE USER-AUTHORIZED GEMINI CHAT TASK:
             $guidanceTaskContext
             If a task is active, treat it as a real owner-authorized Robot command. For EXECUTE_ORDER,
-            parse the exact action, symbol, lot, SL and TP from the JSON task; navigate the visible
-            MT5 ticket and order/position screens as needed. Use one visible action per fresh frame.
+            parse the exact action, symbol, lot, SL and TP from the JSON task; use only a ticket or
+            position controls visibly available on the chart. Never navigate to another tab. If the
+            chart does not expose enough information to confirm the target, set NEEDS_USER and WAIT.
+            Use one visible action per fresh frame.
             Preserve the requested symbol and parameters, verify the ticket before submission, and
             verify the resulting position/order on a later screenshot. For CLOSE or MODIFY, locate
             the matching visible position first. Never claim completion from a tap alone. For MONITORING tasks whose instruction is a JSON watch object, translate its exact type,
