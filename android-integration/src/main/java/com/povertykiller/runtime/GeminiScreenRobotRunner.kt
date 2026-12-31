@@ -84,18 +84,33 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot is running and waiting for MT5 to be in the foreground.")
             return
         }
-        val activeTestTask = GeminiGuidanceMemory(appContext).readPendingGuidanceTask()
-        if (activeTestTask?.kind != "EXECUTE_ORDER") {
+        val activeTask = GeminiGuidanceMemory(appContext).readPendingGuidanceTask()
+        val activeTestTask = activeTask?.takeIf { it.kind == "EXECUTE_ORDER" }
+        val chatControlTask = activeTask?.kind == "MT5_CONTROL"
+        val automaticDemoMode = GeminiAutoMode.isEnabled()
+        if (activeTestTask == null && !chatControlTask && !automaticDemoMode) {
             PovertyKillerRuntimeStatus.setRobotRunning(
                 true,
-                "Manual DEMO press-test mode: no active TEST BUY/SELL/CLOSE command. Robot hands are idle; no strategy or monitoring action is allowed."
+                "Robot is ready. Gemini conversation tasks can be handled; automatic DEMO trading is off."
             )
             return
         }
-        val failedTestCommand = ledger.latest()?.takeIf {
-            it.optString("stage") == "FAILED" && it.optLong("updatedAt", 0L) >= activeTestTask.createdAtEpochMs
+        if (automaticDemoMode && activeTestTask == null) {
+            if (result.decision !in setOf("BUY", "SELL") || result.robotAction == "WAIT") {
+                PovertyKillerRuntimeStatus.setRobotRunning(true, "Gemini is watching both BUY and SELL opportunities. No clear entry yet.")
+                return
+            }
+            if (result.accountMode != "DEMO") {
+                PovertyKillerRuntimeStatus.setRobotRunning(true, "Automatic action blocked: the visible MT5 account is not positively identified as DEMO.")
+                return
+            }
         }
-        if (failedTestCommand != null) {
+        val failedTestCommand = activeTestTask?.let { task ->
+            ledger.latest()?.takeIf {
+                it.optString("stage") == "FAILED" && it.optLong("updatedAt", 0L) >= task.createdAtEpochMs
+            }
+        }
+        if (failedTestCommand != null && activeTestTask != null) {
             val failedAction = try { org.json.JSONObject(activeTestTask.instruction).optString("action") } catch (_: Exception) { "TEST" }
             PovertyKillerRuntimeStatus.setRobotRunning(
                 true,
@@ -144,8 +159,10 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
         val outcome = router.execute(instruction)
         GeminiRobotActivityLog.record(if (outcome.status == RobotInstructionStatus.EXECUTION_ACCEPTED) "IN" else "FAILED", "ROBOT RESULT", outcome.message.take(220))
         if (outcome.status != RobotInstructionStatus.EXECUTION_ACCEPTED) {
-            val failedAction = try { org.json.JSONObject(activeTestTask.instruction).optString("action") } catch (_: Exception) { "TEST" }
-            ledger.record(instruction.id, "FAILED", "TEST $failedAction press failed: ${outcome.message}")
+            val failedAction = activeTestTask?.let {
+                try { org.json.JSONObject(it.instruction).optString("action") } catch (_: Exception) { "TEST" }
+            } ?: result.decision
+            ledger.record(instruction.id, "FAILED", "Robot $failedAction action failed: ${outcome.message}")
             Mt5VisionCaptureService.requestImmediateCapture()
         }
         val message = if (outcome.status == RobotInstructionStatus.EXECUTION_ACCEPTED) {
