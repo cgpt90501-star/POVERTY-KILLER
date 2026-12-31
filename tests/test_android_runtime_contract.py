@@ -829,3 +829,30 @@ def test_every_floating_panel_uses_safe_overlay_window_attachment_and_owner_pane
     owner = overlay.split("private fun showOwnerInstructionEditor", 1)[1].split("private fun showGuidanceChat", 1)[0]
     assert "val ownerScroll = ScrollView(this)" in owner
     assert "PopupWindow(ownerScroll" in owner
+
+
+def test_floating_start_stop_are_pause_resume_and_keep_robot_service_alive():
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    robot = source("android-integration/src/main/java/com/povertykiller/runtime/RobotBackgroundService.kt")
+    stop = overlay.split("private fun stopSession()", 1)[1].split("private fun startScreenSession()", 1)[0]
+    start = overlay.split("private fun startScreenSession()", 1)[1].split("private fun startRobotGeminiSession()", 1)[0]
+    assert "ACTION_PAUSE" in stop
+    assert "stopService(Intent(this, RobotBackgroundService::class.java))" not in stop
+    assert "ACTION_PAUSE" in stop and "ACTION_RESUME" in start
+    assert "ACTION_PAUSE ->" in robot and "ACTION_RESUME, ACTION_START, null ->" in robot
+    pause = robot.split("private fun pauseSafely()", 1)[1].split("private fun resumeSafely()", 1)[0]
+    assert "running = false" in pause
+    assert "stopSelf()" not in pause
+    assert "stopForeground(" not in pause
+    resume = robot.split("private fun resumeSafely()", 1)[1].split("private fun acquireBoundedWakeLock()", 1)[0]
+    assert "running = true" in resume
+    assert "handler?.post(bodyObserver)" in resume
+
+
+def test_test_trading_timeout_requests_verified_close_instead_of_manual_cleanup():
+    engine = source("android-integration/src/main/java/com/povertykiller/runtime/DemoTradingTestEngine.kt")
+    assert '"BUY_TIMEOUT_CLOSE"' in engine and '"SELL_TIMEOUT_CLOSE"' in engine
+    assert 'queue(app, "CLOSE", false' in engine
+    assert "Verify the matching position is CLOSED from a fresh MT5 screenshot" in engine
+    assert '"TEST_TIMEOUT_CLEANED"' in engine
+    assert "close any remaining test position manually" not in engine
