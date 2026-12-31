@@ -150,6 +150,10 @@ object GeminiBodyTrainingEngine {
                 sleepUntil(nextSlot)
             }
             sleepUntil(startedAt + SESSION_MINIMUM_MS)
+            if (stopRequested) {
+                saveStatus(prefs, "PAUSED", completed, "Training paused by owner; completed answers remain stored.")
+                return
+            }
             saveStatus(prefs, "COMPLETE", questions.size, "All 50 Gemini questions and screenshot-based answers are stored. Session lasted at least two minutes. No MT5 action was sent.")
         } catch (error: Exception) {
             saveStatus(prefs, "FAILED", completed, "Training stopped at question ${completed + 1}/50: ${(error.message ?: error.javaClass.simpleName).take(180)}. Completed answers are saved and can be resumed.")
