@@ -767,7 +767,7 @@ def test_floating_oval_recovers_detached_window_and_dismisses_menu_outside_its_b
     assert "return START_NOT_STICKY" in start
     menu = overlay.split("val window = PopupWindow(ScrollView(this)", 1)[1].split("popup = window", 1)[0]
     assert "isOutsideTouchable = true" in menu
-    assert "isFocusable = false" in menu
+    assert "isFocusable = true" in menu
 
 
 
