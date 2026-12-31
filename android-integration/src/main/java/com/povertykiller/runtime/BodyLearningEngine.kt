@@ -76,11 +76,12 @@ object BodyLearningEngine {
             .put("promotionNote", "Review eligibility only. Owner approval and forward DEMO validation remain required.")
     }
 
-    fun recentLessons(context: Context, limit: Int = 20): List<String> {
+    fun recentLessons(context: Context, limit: Int = 20, strategyId: String? = null): List<String> {
         val array = readArray(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LESSONS, "[]"))
-        return (array.length() - 1 downTo 0).take(limit.coerceIn(1, 100)).mapNotNull { i ->
-            array.optJSONObject(i)?.let { it.optString("strategyId") + ": " + it.optString("lesson") }
-        }
+        return (array.length() - 1 downTo 0).mapNotNull { i ->
+            array.optJSONObject(i)?.takeIf { strategyId == null || it.optString("strategyId") == strategyId }
+                ?.let { it.optString("strategyId") + ": " + it.optString("lesson") }
+        }.take(limit.coerceIn(1, 100))
     }
 
     private fun readArray(raw: String?): JSONArray = try { JSONArray(raw ?: "[]") } catch (_: Exception) { JSONArray() }
