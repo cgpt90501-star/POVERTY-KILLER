@@ -170,7 +170,10 @@ object RobotLocalObservationEngine {
                 )
             }
         }
-        if (triggered) prefs.edit().putString(KEY_CONDITIONS, conditions.toString()).commit()
+        if (triggered) {
+            prefs.edit().putString(KEY_CONDITIONS, conditions.toString()).commit()
+            DemoTradingTestEngine.onPnlWatchTriggered(context)
+        }
         return triggered
     }
 
