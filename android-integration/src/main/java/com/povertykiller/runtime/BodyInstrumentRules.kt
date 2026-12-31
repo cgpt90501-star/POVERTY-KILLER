@@ -5,7 +5,8 @@ object BodyInstrumentRules {
     private val currencies = setOf(
         "USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD", "CNY",
         "HKD", "SGD", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "TRY",
-        "MXN", "ZAR", "CNH", "ILS", "THB"
+        "MXN", "ZAR", "CNH", "ILS", "THB", "BHD", "KWD", "OMR", "JOD", "TND",
+        "SAR", "AED", "INR", "BRL", "RUB", "MYR", "IDR", "KRW", "PHP", "TWD", "RON", "ISK"
     )
 
     fun normalizedSymbol(raw: String): String =
@@ -23,6 +24,12 @@ object BodyInstrumentRules {
     fun pipSize(raw: String, spec: BodyInstrumentSpec?): Double? {
         if (spec != null) return spec.pipSize.takeIf { spec.isValid() }
         if (!isForexPair(raw)) return null
-        return if (normalizedSymbol(raw).take(6).endsWith("JPY")) 0.01 else 0.0001
+        val pair = normalizedSymbol(raw).take(6)
+        if (pair.endsWith("JPY")) return 0.01
+        // Three-decimal Gulf currencies need the broker's exact symbol metadata.
+        if (pair.take(3) in setOf("BHD", "KWD", "OMR", "JOD", "TND") ||
+            pair.takeLast(3) in setOf("BHD", "KWD", "OMR", "JOD", "TND")
+        ) return null
+        return 0.0001
     }
 }
