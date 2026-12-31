@@ -3,7 +3,7 @@
 Pure decision logic over one prepared, completed-candle snapshot. This module
 never polls cTrader, downloads candles, calls an AI provider, or submits orders.
 The shared server-side execution service must independently re-check all risk,
-broker constraints, DEMO identity, and idempotency before execution.
+broker constraints, and idempotency before execution.
 
 The account owner chooses the lot in the dashboard. The engine never silently
 changes that lot or calculates a replacement size. It rejects the chosen lot
@@ -133,8 +133,8 @@ class RobotTradingEngine:
         r = self.rules
         if s.symbol != r.symbol:
             return _wait("Only EUR/USD is enabled.")
-        if not s.data_fresh or not s.demo_account_verified:
-            return _wait("Fresh market data and verified DEMO account identity are required.")
+        if not s.data_fresh:
+            return _wait("Fresh market data is required.")
         if not s.session_allowed or not s.high_impact_news_clear:
             return _wait("Outside the approved session or inside the major-news blackout.")
         if not s.spread_allowed or not s.volatility_allowed:
