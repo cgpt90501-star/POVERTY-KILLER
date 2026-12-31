@@ -287,10 +287,13 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun getOverlayStatus(): String {
             val allowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity)
-            val enabled = getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
+            val requested = getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
                 .getBoolean("overlay_enabled", false)
+            val running = com.povertykiller.runtime.OverlayControlService.isRunning()
             return JSONObject().put("permissionGranted", allowed)
-                .put("enabled", enabled && allowed).put("requested", enabled).toString()
+                .put("enabled", requested && allowed && running)
+                .put("serviceRunning", running)
+                .put("requested", requested).toString()
         }
 
         @JavascriptInterface
@@ -316,10 +319,13 @@ class MainActivity : ComponentActivity() {
             }
             return try {
                 startService(Intent(this@MainActivity, com.povertykiller.runtime.OverlayControlService::class.java))
-                JSONObject().put("ok", true).put("enabled", true)
-                    .put("message", "Floating control enabled.").toString()
+                JSONObject().put("ok", true).put("enabled", com.povertykiller.runtime.OverlayControlService.isRunning())
+                    .put("requested", true)
+                    .put("message", "Floating control start requested; live window status will be checked.").toString()
             } catch (error: Exception) {
-                JSONObject().put("ok", false).put("message", "Floating control could not start: ${error.javaClass.simpleName}").toString()
+                prefs.edit().putBoolean("overlay_enabled", false).apply()
+                JSONObject().put("ok", false).put("enabled", false)
+                    .put("message", "Floating control could not start: ${error.javaClass.simpleName}").toString()
             }
         }
 
