@@ -191,7 +191,9 @@ object GeminiBodyTrainingEngine {
         in 0..24 -> "MT5_UI_TRAINING"
         in 25..39 -> "TRADING_STRATEGY_TRAINING"
         else -> "BODY_EYES_HANDS_TRAINING"
-    }\n\n    private fun requestGemini(keyStore: GeminiApiKeyStore, question: String, category: String, jpeg: ByteArray): String {
+    }
+
+    private fun requestGemini(keyStore: GeminiApiKeyStore, question: String, category: String, jpeg: ByteArray): String {
         val apiKey = keyStore.readApiKey() ?: throw IllegalStateException("Gemini API key is no longer available.")
         val prompt = """
             This is read-only Gemini body training for POVERTY KILLER. Training category: $category. The 50-question course has 25 MT5 interface/control questions, 15 trading-strategy education questions and 10 Robot eyes/hands questions.
@@ -204,7 +206,10 @@ object GeminiBodyTrainingEngine {
             hard-coded pixel coordinates; coordinates must come from a fresh screenshot at action time.
             This is read-only education: do not place, modify or close an order; do not request a tap,
             swipe, typing action, function call, robot task or trading decision. Never issue instructions
-            to execute a trade. The phone owner will separately test any procedure in DEMO mode.
+            to execute a trade. For strategy questions, explain concepts, risk, invalidation and WAIT
+            conditions; do not claim a guaranteed signal or invent chart facts. For eyes/hands questions,
+            distinguish what the screenshot proves from how the Android body is designed to work.
+            The phone owner will separately test any procedure in DEMO mode.
             QUESTION: $question
         """.trimIndent()
         val parts = JSONArray()
