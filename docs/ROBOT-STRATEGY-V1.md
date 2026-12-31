@@ -47,7 +47,7 @@ Status: trading strategy implementation baseline. The Robot does not restrict op
 - Maximum one open position initially.
 - No martingale, no loss recovery doubling, no automatic lot increase.
 - Maximum 30-minute blackout around high-impact news.
-- DEMO only during development; LIVE disabled until separate explicit authorization.
+- The owner selects the MT5 account; the Robot does not inspect or gate trading by account type.
 
 ## Data and execution safety
 - Robot strategy is pure decision logic; it does not connect to cTrader or submit orders.
