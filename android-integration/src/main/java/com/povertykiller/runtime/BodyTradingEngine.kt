@@ -39,7 +39,6 @@ object BodyTradingEngine {
         val pip = BodyInstrumentRules.pipSize(input.symbol, input.instrumentSpec)
             ?: return wait("Scalping needs a recognized FX pair or verified instrument tick/contract specification.")
         if (input.instrumentSpec != null && !input.instrumentSpec.isValid()) return wait("Instrument contract metadata is invalid.")
-        if (input.accountMode.trim().uppercase() != "DEMO") return wait("DEMO account identity is required.")
         if (!input.currentPrice.isFinite() || input.currentPrice <= 0.0 ||
             !input.spreadPips.isFinite() || input.spreadPips < 0.0 ||
             input.spreadPips > (input.instrumentSpec?.maxSpreadPips ?: 2.5)
