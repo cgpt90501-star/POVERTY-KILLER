@@ -1,7 +1,7 @@
 """Provider-neutral deterministic safety gate for autonomous AI proposals.
 
 This module does not generate signals or change an AI directional decision.
-It only rejects proposals that violate account, freshness, DEMO, volume or
+It only rejects proposals that violate account, freshness, volume or
 loss limits. It never communicates with a broker or submits an order.
 """
 from __future__ import annotations
@@ -116,8 +116,6 @@ class AIDecisionRiskGate:
             return _reject("AI confidence is missing or invalid.")
         if not isfinite(confidence) or not 0 <= confidence <= 1:
             return _reject("AI confidence must be between 0 and 1.")
-        if not account.demo_account_verified:
-            return _reject("Verified DEMO account identity is required.")
         if account.daily_losses >= self.limits.max_daily_losses:
             return _reject("Daily loss limit reached.")
         if account.daily_entries >= self.limits.max_daily_entries:
@@ -177,7 +175,7 @@ class AIDecisionRiskGate:
             decision=decision,
             accepted=True,
             execution_authorized=True,
-            reason="AI proposal passed DEMO and deterministic risk checks; broker preflight and execution confirmation are still required.",
+            reason="AI proposal passed deterministic risk checks; broker preflight and execution confirmation are still required.",
             estimated_risk_percent=estimated_risk,
             entry_price=entry,
             stop_loss=stop,
