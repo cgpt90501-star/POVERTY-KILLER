@@ -20,7 +20,9 @@ data class BodyInstrumentSpec(
     val digits: Int,
     val maxSpreadPips: Double = 2.5,
     val minStopPips: Double = 12.0,
-    val maxStopPips: Double = 18.0
+    val maxStopPips: Double = 18.0,
+    val scalpingMinStopPips: Double = 1.0,
+    val scalpingMaxStopPips: Double = 18.0
 ) {
     fun isValid(): Boolean = pipSize.isFinite() && pipSize > 0.0 &&
         tickSize.isFinite() && tickSize > 0.0 &&
