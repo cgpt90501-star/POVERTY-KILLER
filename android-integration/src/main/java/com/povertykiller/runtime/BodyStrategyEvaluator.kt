@@ -12,6 +12,25 @@ data class BodyCandle(
     val completed: Boolean = true
 )
 
+data class BodyInstrumentSpec(
+    val pipSize: Double,
+    val tickSize: Double,
+    val tickValue: Double,
+    val contractSize: Double,
+    val digits: Int,
+    val maxSpreadPips: Double = 2.5,
+    val minStopPips: Double = 12.0,
+    val maxStopPips: Double = 18.0
+) {
+    fun isValid(): Boolean = pipSize.isFinite() && pipSize > 0.0 &&
+        tickSize.isFinite() && tickSize > 0.0 &&
+        tickValue.isFinite() && tickValue > 0.0 &&
+        contractSize.isFinite() && contractSize > 0.0 &&
+        digits in 0..10 && maxSpreadPips.isFinite() && maxSpreadPips > 0.0 &&
+        minStopPips.isFinite() && minStopPips > 0.0 &&
+        maxStopPips.isFinite() && maxStopPips >= minStopPips
+}
+
 data class BodyMarketEvidence(
     val symbol: String,
     val accountMode: String,
@@ -27,7 +46,10 @@ data class BodyMarketEvidence(
     val dailyEntries: Int,
     val openPositions: Int,
     val plannedRiskPercent: Double = 1.0,
-    val martingaleActive: Boolean = false
+    val martingaleActive: Boolean = false,
+    val m1: List<BodyCandle> = emptyList(),
+    val m5: List<BodyCandle> = emptyList(),
+    val instrumentSpec: BodyInstrumentSpec? = null
 )
 
 data class BodyStrategyAssessment(
@@ -43,11 +65,10 @@ data class BodyStrategyAssessment(
 )
 
 /**
- * Local, deterministic evaluation of the owner's EUR/USD strategy rules.
+ * Local, deterministic evaluation of the owner's multi-instrument strategy rules.
  * This consumes verified, completed OHLC evidence only. It never places orders.
  */
 object BodyStrategyEvaluator {
-    private const val PIP = 0.0001
     private const val MAX_SPREAD_PIPS = 2.5
     private const val MAX_M15_AGE_MS = 20 * 60 * 1000L
     private const val MAX_H1_AGE_MS = 75 * 60 * 1000L
@@ -55,12 +76,14 @@ object BodyStrategyEvaluator {
 
     fun assess(input: BodyMarketEvidence): BodyStrategyAssessment {
         val reasons = mutableListOf<String>()
-        fun wait(reason: String) = BodyStrategyAssessment("WAIT", BodyStrategyLibrary.ownerEurUsdV1.id, 0.0, reasons + reason)
+        fun wait(reason: String) = BodyStrategyAssessment("WAIT", "OWNER_MULTI_ASSET_V1", 0.0, reasons + reason)
 
-        if (input.symbol.trim().uppercase().replace("/", "") != "EURUSD") return wait("Owner strategy is limited to EUR/USD.")
-        if (input.accountMode.trim().uppercase() != "DEMO" && input.accountMode.trim().uppercase() != "PRACTICE") return wait("A verified DEMO/Practice account is required.")
+        val pipSize = BodyInstrumentRules.pipSize(input.symbol, input.instrumentSpec)
+            ?: return wait("Instrument price specification is missing or unsupported; no pip or risk values will be guessed.")
+        if (input.instrumentSpec != null && !input.instrumentSpec.isValid()) return wait("Instrument tick/contract specification is invalid.")
+        if (input.accountMode.trim().uppercase() != "DEMO") return wait("A verified DEMO/Practice account is required.")
         if (input.nowEpochMs <= 0L || !input.currentPrice.isFinite() || input.currentPrice <= 0.0) return wait("Current price or clock evidence is invalid.")
-        if (!input.spreadPips.isFinite() || input.spreadPips < 0.0 || input.spreadPips > MAX_SPREAD_PIPS) return wait("Spread is invalid or too high.")
+        if (!input.spreadPips.isFinite() || input.spreadPips < 0.0 || input.spreadPips > (input.instrumentSpec?.maxSpreadPips ?: MAX_SPREAD_PIPS)) return wait("Spread is invalid or too high.")
         if (input.highImpactNewsBlocked) return wait("High-impact news blackout is active.")
         if (!input.dailyEquityChangePercent.isFinite()) return wait("Daily equity evidence is invalid.")
         if (input.dailyEquityChangePercent <= -3.0) return wait("Daily loss protection reached.")
@@ -89,7 +112,7 @@ object BodyStrategyEvaluator {
         val h4Slow = ema(h4.map { it.close }, 200)
         val m15Fast = ema(m15.map { it.close }, 50)
         val rsi = rsi(m15.map { it.close }, 14)
-        val atrPips = atr(m15, 14) / PIP
+        val atrPips = atr(m15, 14) / pipSize
         if (listOf(h1Fast, h1Slow, h4Fast, h4Slow, m15Fast, rsi, atrPips).any { !it.isFinite() }) {
             return wait("Indicator calculation did not produce valid values.")
         }
@@ -117,7 +140,7 @@ object BodyStrategyEvaluator {
         val rsiBuy = rsi in 40.0..70.0
         val rsiSell = rsi in 30.0..60.0
 
-        val retestTolerance = maxOf(2.0, 0.15 * atrPips) * PIP
+        val retestTolerance = maxOf(2.0, 0.15 * atrPips) * pipSize
         val bullishRetest = m15Last.low <= resistance + retestTolerance && m15Last.close > resistance
         val bearishRetest = m15Last.high >= support - retestTolerance && m15Last.close < support
         val direction = when {
@@ -129,7 +152,7 @@ object BodyStrategyEvaluator {
         val swing = m15.takeLast(5)
         val stopPips = if (direction == "BUY") (input.currentPrice - swing.minOf { it.low }) / PIP
             else (swing.maxOf { it.high } - input.currentPrice) / PIP
-        if (!stopPips.isFinite() || stopPips !in 12.0..18.0) return wait("Structural stop does not fit the owner's 12–18 pip range.")
+        if (!stopPips.isFinite() || stopPips !in (input.instrumentSpec?.minStopPips ?: 12.0)..(input.instrumentSpec?.maxStopPips ?: 18.0)) return wait("Structural stop does not fit the owner's 12–18 pip range.")
         val maxEmaDistance = maxOf(12.0, minOf(60.0, 1.5 * atrPips))
         if (kotlin.math.abs(input.currentPrice - m15Fast) / PIP > maxEmaDistance) return wait("Entry is too far from EMA 50; chasing is blocked.")
         val recentStructure = h1.dropLast(1).takeLast(20)
@@ -147,7 +170,7 @@ object BodyStrategyEvaluator {
         reasons += "M15 candle and RSI confirmation aligned."
         reasons += "Session, spread, daily limits and structural stop passed."
         reasons += "Signal strength is rule-based and not statistically calibrated; confidence is not claimed."
-        return BodyStrategyAssessment(direction, BodyStrategyLibrary.ownerEurUsdV1.id, 0.0, reasons, stopPips)
+        return BodyStrategyAssessment(direction, "OWNER_MULTI_ASSET_V1", 0.0, reasons, stopPips)
     }
 
     private fun completed(candles: List<BodyCandle>) = candles.filter { it.completed }
@@ -193,7 +216,7 @@ object BodyStrategyEvaluator {
         val body = kotlin.math.abs(candle.close - candle.open)
         val lower = minOf(candle.open, candle.close) - candle.low
         val upper = candle.high - maxOf(candle.open, candle.close)
-        return lower >= maxOf(body * 2.0, PIP * 2.0) && upper <= maxOf(body, PIP * 2.0) && candle.close > candle.open
+        return lower >= maxOf(body * 2.0, pipSize * 2.0) && upper <= maxOf(body, PIP * 2.0) && candle.close > candle.open
     }
     private fun bearishPin(candle: BodyCandle): Boolean {
         val body = kotlin.math.abs(candle.close - candle.open)
