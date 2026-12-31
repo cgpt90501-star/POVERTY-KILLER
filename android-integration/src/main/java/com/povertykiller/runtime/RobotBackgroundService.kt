@@ -95,7 +95,7 @@ class RobotBackgroundService : Service() {
         stopping = false
         running = true
         acquireBoundedWakeLock()
-        PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot body is running. Gemini visual analysis is installed and may act only when automatic mode is enabled and fresh MT5 evidence is accepted.")
+        PovertyKillerRuntimeStatus.setRobotRunning(true, "System B body is running independently. Gemini visual analysis is installed and may act only when automatic mode is enabled and fresh MT5 evidence is accepted.")
         com.povertykiller.app.MainActivity.dispatchFromRuntime()
         handler?.removeCallbacks(bodyObserver)
         handler?.post(bodyObserver)
