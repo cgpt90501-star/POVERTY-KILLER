@@ -90,3 +90,46 @@ def test_body_ocr_samples_rolling_stream_without_overlapping_or_leaking_frames()
     assert "ocrBusy.compareAndSet(false, true)" in service
     assert "frame.jpeg.fill(0)" in service
     assert "ocrBusy.set(false)" in service
+
+
+
+def test_gemini_body_training_asks_50_questions_with_fresh_mt5_frames_for_two_minutes():
+    training = (RUNTIME / "GeminiBodyTrainingEngine.kt").read_text(encoding="utf-8")
+    question_block = training.split("private val questions = listOf(", 1)[1].split("\n    )", 1)[0]
+    questions = [line for line in question_block.splitlines() if line.strip().startswith('"')]
+    assert len(questions) == 50
+    assert "SESSION_MINIMUM_MS = 120_000L" in training
+    assert "QUESTION_INTERVAL_MS = 2_400L" in training
+    assert "BodyScreenRecordingBuffer.latest()" in training
+    assert "activePackage() != RobotInstructionRouter.MT5_PACKAGE" in training
+    assert "inline_data" in training and "image/jpeg" in training
+    assert "BodyLearningEngine.recordLesson(" in training
+    assert 'strategyId = "MT5_UI_TRAINING"' in training
+    assert "No MT5 action was sent." in training
+
+
+def test_gemini_training_is_read_only_and_cannot_issue_robot_or_trade_actions():
+    training = (RUNTIME / "GeminiBodyTrainingEngine.kt").read_text(encoding="utf-8")
+    prompt = training.split("private fun requestGemini", 1)[1]
+    assert "do not place, modify or close an order" in prompt
+    assert "do not request a tap" in prompt
+    assert ".put(\"tools\"" not in training
+    assert "execute_order" not in training
+    assert "RobotInstructionRouter(" not in training
+    assert "RobotInstructionRouter.MT5_PACKAGE" in training
+
+
+def test_stored_gemini_training_lessons_are_injected_into_future_brain_context():
+    memory = (RUNTIME / "GeminiGuidanceMemory.kt").read_text(encoding="utf-8")
+    chat = (RUNTIME / "GeminiGuidanceChatClient.kt").read_text(encoding="utf-8")
+    vision = (RUNTIME / "GeminiVisionFrameProcessor.kt").read_text(encoding="utf-8")
+    activity = read("app/src/main/java/com/povertykiller/app/MainActivity.kt")
+    dashboard = read("app/src/main/assets/index.html")
+    assert '"body_training_lessons"' in memory
+    assert "BodyLearningEngine.recentLessons(appContext, 50)" in memory
+    assert "body_training_lessons field contains stored Gemini visual MT5 training answers" in chat
+    assert "stored MT5 screen-training lessons" in vision
+    assert "startGeminiBodyTraining" in activity
+    assert "getGeminiBodyTrainingStatus" in activity
+    assert "geminiTrainingButton" in dashboard
+    assert "TRAIN MT5 MEMORY" in dashboard
