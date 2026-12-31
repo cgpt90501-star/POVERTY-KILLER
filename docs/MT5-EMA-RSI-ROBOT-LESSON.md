@@ -16,7 +16,7 @@ This is a decision framework, not a promise of profitable trades. EMA and RSI ar
 5. Identify candle direction, recent swing high/low, support/resistance and whether the market is trending or ranging.
 6. Never infer indicator identity from line colours alone.
 
-## BUY evidence
+## BUY setup — required evidence
 
 - EMA 50 above EMA 200 with a credible upward slope; price generally above EMA 200.
 - Price pulls back toward EMA 50 or visible support; do not chase an extended candle.
@@ -24,7 +24,7 @@ This is a decision framework, not a promise of profitable trades. EMA and RSI ar
 - A completed bullish candle confirms the setup.
 - WAIT if the required timeframe evidence, candle close, structural invalidation or chart reading is unclear.
 
-## SELL evidence
+## SELL setup — required evidence
 
 - EMA 50 below EMA 200 with a credible downward slope; price generally below EMA 200.
 - Price pulls back toward EMA 50 or visible resistance; do not chase an extended candle.
