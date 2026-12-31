@@ -268,6 +268,18 @@ class MainActivity : ComponentActivity() {
 
 
         @JavascriptInterface
+        fun startGeminiBodyTraining(): String =
+            com.povertykiller.runtime.GeminiBodyTrainingEngine.start(this@MainActivity, geminiKeyStore).toString()
+
+        @JavascriptInterface
+        fun stopGeminiBodyTraining(): String =
+            com.povertykiller.runtime.GeminiBodyTrainingEngine.stop(this@MainActivity).toString()
+
+        @JavascriptInterface
+        fun getGeminiBodyTrainingStatus(): String =
+            com.povertykiller.runtime.GeminiBodyTrainingEngine.status(this@MainActivity).toString()
+
+        @JavascriptInterface
         fun getRuntimeStatus(): String = runtimeJson().toString()
 
         @JavascriptInterface
