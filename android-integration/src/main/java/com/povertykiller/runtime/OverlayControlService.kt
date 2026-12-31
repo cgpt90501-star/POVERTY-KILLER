@@ -311,9 +311,9 @@ class OverlayControlService : Service() {
             updateMenuState()
         }
         root.addView(voiceButton, LinearLayout.LayoutParams(-1, dp(41)).apply { bottomMargin = dp(6) })
-        val demoTestButton = menuButton("TEST TRADING", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
+        val demoTestButton = menuButton("MT5 DEMO TEST SYSTEM", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
             popup?.dismiss()
-            startDemoTradingTest()
+            showDemoPressTest()
         }
         root.addView(demoTestButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
         val ownerButton = menuButton("OWNER INSTRUCTION", 0xFF252017.toInt(), 0xFFF4D694.toInt()) { popup?.dismiss(); showOwnerInstructionEditor() }
