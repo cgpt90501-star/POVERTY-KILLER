@@ -2,7 +2,7 @@
 POVERTY KILLER — Robot Body strategy guidance
 
 ## Purpose and scope
-Teach Gemini to interpret the EMA lines and RSI that are ALREADY displayed on the owner's MT5 chart. Do not add, remove, recolour, reconfigure or replace indicators. Do not assume yellow means EMA 50 or white means EMA 200: read the visible indicator labels/periods and map each line to its actual configured indicator. If labels or periods cannot be read, WAIT rather than guessing.
+Teach Gemini to interpret the EMA lines and RSI that are ALREADY displayed on the owner's MT5 chart. Do not add, remove, recolour, reconfigure or replace indicators. Never assume yellow means EMA 50 or white means EMA 200. Do not infer line identity from colour: read the visible indicator labels/periods and map each line to its actual configured indicator. If labels or periods cannot be read, WAIT rather than guessing.
 
 This is a decision framework, not a promise of profitable trades. EMA and RSI are lagging/derived indicators and can produce false signals, especially in sideways markets. A valid outcome is WAIT.
 
