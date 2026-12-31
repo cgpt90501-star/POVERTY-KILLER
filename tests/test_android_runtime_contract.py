@@ -10,12 +10,12 @@ def source(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def test_application_installs_system_b_without_activating_gemini_worker():
+def test_application_installs_system_b_with_gemini_worker():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     assert "BodyRuntimeCoordinator.initialize(this)" in app
-    assert "vision = null" in app
-    assert "robot = null" in app
-    assert "GeminiVisionFrameProcessor" not in app
+    assert "GeminiVisionFrameProcessor(keyStore, memory, ledger)" in app
+    assert "GeminiScreenRobotRunner(this)" in app
+    assert "vision = vision" in app and "robot = robot" in app
 
 
 def test_robot_can_start_and_accepts_any_user_selected_mt5_chart():
@@ -73,18 +73,18 @@ def test_floating_controls_have_independent_start_and_stop_and_truthful_status()
     assert "stopSession()" in overlay
 
 
-def test_body_voice_conversation_routes_commands_locally_without_gemini():
+def test_body_voice_conversation_routes_spoken_messages_to_gemini():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     voice = source("android-integration/src/main/java/com/povertykiller/runtime/VoiceConversationService.kt")
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
     assert "BodyRuntimeCoordinator.initialize(this)" in app
-    assert "vision = null" in app
-    assert "robot = null" in app
-    assert "BodyCommandController.handle(applicationContext, spoken)" in voice
+    assert "GeminiVisionFrameProcessor" in app
+    assert "GeminiScreenRobotRunner" in app
+    assert "geminiChat.send(spoken)" in voice
     assert "commandExecutor.execute" in voice
     assert "commandExecutor.shutdownNow()" in voice
-    assert "GeminiGuidanceChatClient" not in voice
-    assert "fun saveGuidanceTask(instruction: String, kind: String = \"MT5_CONTROL\")" in source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
+    assert "GeminiGuidanceChatClient" in voice
+    assert "fun saveGuidanceTask(" in source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
     assert "ROBOT TASK:" in chat and "EXECUTE_ORDER" in chat
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     assert "Intent(this, VoicePermissionActivity::class.java)" in capture
@@ -107,7 +107,7 @@ def test_gemini_is_stateful_and_can_plan_its_next_observation():
     assert "SESSION MEMORY" in processor
     assert "REQUEST_TIMEFRAME" in processor
     assert "requested_timeframe" in processor
-    assert "not a fixed-indicator signal generator" in processor
+    assert "not a fixed-indicator signal generator" not in processor
     assert "visible_order_state" in processor
     assert "next_action" in processor
 
@@ -131,14 +131,12 @@ def test_robot_execution_respects_owner_selected_account_and_requires_mt5_foregr
     runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     service = source("android-integration/src/main/java/com/povertykiller/runtime/RobotBackgroundService.kt")
-    assert "robot = null" in app
-    assert "GeminiScreenRobotRunner(this)" not in app
+    assert "GeminiScreenRobotRunner(this)" in app
     assert "MT5 outcome still requires independent confirmation." in router
     assert "RobotBackgroundService.isRunning()" in runner
-    assert "result.accountMode != \"DEMO\"" not in runner
-    assert "DEMO NOT VERIFIED" not in runner
-    assert "The user selects the MT5 account" in brain
-    assert "Account mode is informational only" in brain
+    assert "result.accountMode != \"DEMO\"" in runner
+    assert "The user selects the MT5 account" not in brain
+    assert "positively identify the account as DEMO" in brain
     assert "fun isRunning(): Boolean = activeInstance?.running == true" in service
 
 
@@ -168,7 +166,7 @@ def test_mt5_foreground_identity_uses_accessibility_and_reads_visible_account_fi
     assert "val mt5ScreenVisible = trustedMt5Foreground" in brain
     assert "floating control or activity overlay is visible" in brain
     assert "Read account figures only when visible" in brain
-    assert "Account mode is informational only" in brain
+    assert "positively identify the account as DEMO" in brain
     assert "Android package=$foregroundPackage" in brain
 
 
@@ -178,8 +176,7 @@ def test_gemini_visual_plan_reaches_accessibility_robot_hands():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
     hands = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
-    assert "robot = null" in app
-    assert "GeminiScreenRobotRunner(this)" not in app
+    assert "GeminiScreenRobotRunner(this)" in app
     assert "VisionResultConsumer" in host and "onVisionResult(result)" in host
     assert "next_action" in brain and "account_mode" in brain
     assert "mt5_screen_visible" in brain and "next_options" in brain
@@ -229,7 +226,7 @@ def test_gemini_timeout_is_not_failed_after_only_35_seconds():
 
 def test_floating_control_exposes_gemini_robot_activity_monitor():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
-    assert "GEMINI + ROBOT ACTIVITY" in overlay
+    assert "ROBOT + GEMINI WORKING" in overlay
     assert "showActivityMonitor()" in overlay
     assert "if (dx < 0) showActivityMonitor() else showGuidanceChat()" in overlay
     assert "dx < 0" in overlay
@@ -266,7 +263,7 @@ def test_swipe_right_opens_gemini_boss_chat_with_structured_robot_order_commands
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
     assert "if (dx < 0) showActivityMonitor() else showGuidanceChat()" in overlay
-    assert "MESSAGE GEMINI" in overlay
+    assert "GEMINI CONVERSATION" in overlay
     assert "SEND TO GEMINI" in overlay
     assert "guidanceExecutor.execute" in overlay
     assert "GEMINI: I am the boss controller" in overlay
@@ -288,7 +285,7 @@ def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
     assert "fun readApprovedMindset()" in memory
     assert "approved_mindset_version" in memory
     assert "APPROVE AS MINDSET" in source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
-    assert "fun saveGuidanceTask(instruction: String, kind: String = \"MT5_CONTROL\")" in memory
+    assert "fun saveGuidanceTask(" in memory
     assert "fun readPendingGuidanceTask()" in memory
     assert "fun clearGuidanceTask(taskId: String)" in memory
     assert "guidanceMemory.saveGuidanceTask(instruction, kind)" in chat
@@ -472,7 +469,7 @@ def test_gemini_chat_can_queue_clear_and_wake_robot_tasks_without_direct_gesture
     assert 'NO ACTIVE ROBOT TASK TO CANCEL.' in chat
     assert 'ROBOT TASK:' in chat
     assert 'private fun extractMindsetProposal(reply: String)' in overlay
-    assert 'fun saveGuidanceTask(instruction: String, kind: String = "MT5_CONTROL")' in memory
+    assert 'fun saveGuidanceTask(' in memory
     assert 'fun readPendingGuidanceTask()' in memory
 
 
@@ -555,8 +552,8 @@ def test_typed_gemini_history_remains_separate_from_local_body_voice():
     assert 'guidanceMemory.appendConversationTurn("user", clean)' in chat
     assert 'guidanceMemory.appendConversationTurn("model", displayAnswer)' in chat
     assert "CONVERSATION_LOCK" in chat
-    assert "BodyCommandController.handle(applicationContext, spoken)" in voice
-    assert "GeminiGuidanceChatClient" not in voice
+    assert "geminiChat.send(spoken)" in voice
+    assert "GeminiGuidanceChatClient" in voice
 
 def test_gemini_response_cannot_execute_or_complete_tasks_from_a_frame_that_turned_stale():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
