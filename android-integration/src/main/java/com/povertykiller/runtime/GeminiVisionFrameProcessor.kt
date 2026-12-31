@@ -357,7 +357,7 @@ class GeminiVisionFrameProcessor(
             cannot be monitored locally, request a sensible next observation time instead.)
             invalidation (short string),
             setup_strength (weak,moderate,strong,unknown),
-            account_mode (DEMO,REAL,UNKNOWN), next_action (WAIT,TAP,SWIPE,TYPE_TEXT),
+            next_action (WAIT,TAP,SWIPE,TYPE_TEXT),
             action_x (number 0..1), action_y (number 0..1), action_end_x (number 0..1),
             action_end_y (number 0..1), action_text (short string),
             action_reason (short string), visible_order_state (OPEN,PENDING,CLOSED,REJECTED,NONE,UNKNOWN),
@@ -465,7 +465,7 @@ class GeminiVisionFrameProcessor(
             .put("stopped_at", parsed.optString("stopped_at", "").take(160))
             .put("updated_at_epoch_ms", System.currentTimeMillis()))
         val invalidation = parsed.optString("invalidation", "").take(120)
-        val accountMode = parsed.optString("account_mode", "UNKNOWN").uppercase()
+        val accountMode = "UNOBSERVED"
         val robotAction = parsed.optString("next_action", "WAIT").uppercase()
         val actionX = parsed.optDouble("action_x", Double.NaN)
         val actionY = parsed.optDouble("action_y", Double.NaN)
