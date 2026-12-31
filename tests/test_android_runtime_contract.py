@@ -674,3 +674,36 @@ def test_combined_optional_modes_do_not_create_conflicting_orders():
     assert 'else -> "WAIT"' in modes
     assert "Combined mode never creates duplicate orders" in modes
     assert "No order is authorised by this class" in modes
+
+
+def test_local_strategy_evaluator_supports_verified_fx_pairs_and_symbol_specific_contracts():
+    evaluator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyStrategyEvaluator.kt")
+    instruments = source("android-integration/src/main/java/com/povertykiller/runtime/BodyInstrumentRules.kt")
+    assert "BodyInstrumentRules.pipSize(input.symbol, input.instrumentSpec)" in evaluator
+    assert "OWNER_MULTI_ASSET_V1" in evaluator
+    assert "EURUSD" not in evaluator
+    assert '"JPY"' in instruments
+    assert "isForexPair" in instruments
+    assert "tickSize" in evaluator and "tickValue" in evaluator and "contractSize" in evaluator
+    assert "Instrument price specification is missing or unsupported" in evaluator
+
+
+def test_robot_scalping_and_professional_modes_reach_local_strategy_engine():
+    engine = source("android-integration/src/main/java/com/povertykiller/runtime/BodyTradingEngine.kt")
+    evaluator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyStrategyEvaluator.kt")
+    coordinator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyRuntimeCoordinator.kt")
+    assert "fun assessScalping" in engine
+    assert "input.m1" in engine and "input.m5" in engine and "input.m15" in engine
+    assert "BodyStrategyEvaluator.assess(evidence)" in engine
+    assert "Both selected modes must independently agree" in engine
+    assert "BodyTradingEngine.assess(context, evidence)" in coordinator
+    assert "executionAuthorized = false" in engine
+    assert "val m1: List<BodyCandle> = emptyList()" in evaluator
+    assert "val m5: List<BodyCandle> = emptyList()" in evaluator
+
+
+def test_combined_robot_modes_require_same_non_wait_direction():
+    engine = source("android-integration/src/main/java/com/povertykiller/runtime/BodyTradingEngine.kt")
+    assert 'scalp.decision == professional.decision && scalp.decision != "WAIT"' in engine
+    assert 'else "WAIT"' in engine
+    assert "executionAuthorized = false" in engine
