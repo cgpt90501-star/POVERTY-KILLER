@@ -52,6 +52,6 @@ object BodyRuntimeCoordinator {
         val trainingProgress = training.optInt("completed", 0).toString() + "/50 Gemini training questions stored (" + training.optString("status") + ")"
         return "System B body is active. Rolling screen buffer: " + BodyScreenRecordingBuffer.status() +
             ". Android hands: " + hands + ". Voice: " + voice +
-            ". Strategy templates: " + strategies + " (research-only until validated). Stored recent lessons: " + lessons + "."
+            ". Strategy templates: " + strategies + " (research-only until validated). Stored recent lessons: " + lessons + ". Gemini training: " + trainingProgress + "."
     }
 }
