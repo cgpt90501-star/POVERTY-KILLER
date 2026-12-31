@@ -638,3 +638,39 @@ def test_robot_is_taught_to_use_existing_mt5_ema_and_rsi_without_reconfiguring_c
     assert "never assume yellow/white identifies a period" in brain
     assert "One action per fresh screenshot" in brain
     assert "DEMO only" in brain
+
+
+def test_optional_robot_trading_modes_are_independent_and_off_by_default():
+    modes = source("android-integration/src/main/java/com/povertykiller/runtime/BodyTradingModes.kt")
+    activity = source("app/src/main/java/com/povertykiller/app/MainActivity.kt")
+    dashboard = source("app/src/main/assets/index.html")
+    coordinator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyRuntimeCoordinator.kt")
+    assert "scalpingEnabled = prefs.getBoolean(KEY_SCALPING, false)" in modes
+    assert "professionalEnabled = prefs.getBoolean(KEY_PROFESSIONAL, false)" in modes
+    assert "val usesExistingRobotBehaviour: Boolean get() = selected.isEmpty()" in modes
+    assert "fun setBodyTradingMode(mode: String, enabled: Boolean)" in activity
+    assert "fun getBodyTradingModes()" in activity
+    assert 'id="scalpingModeButton"' in dashboard
+    assert 'id="professionalModeButton"' in dashboard
+    assert "toggleTradingMode('scalping')" in dashboard
+    assert "toggleTradingMode('professional')" in dashboard
+    assert "These switches are for the Robot only" in dashboard
+    assert "does not start/stop the Robot" in modes
+    assert "Optional Robot trading modes:" in coordinator
+
+
+def test_optional_robot_mode_profiles_cover_scalping_gold_and_professional_rules():
+    modes = source("android-integration/src/main/java/com/povertykiller/runtime/BodyTradingModes.kt")
+    lesson = source("docs/ROBOT-OPTIONAL-TRADING-MODES.md")
+    for phrase in ("XAUUSD", "M1", "M5", "M15", "EMA 20/50", "RSI 14", "tick size", "tick value", "DEMO only"):
+        assert phrase in modes
+    for phrase in ("H4", "H1", "M15", "EMA 50/200", "five-completed-candle", "conflict", "WAIT"):
+        assert phrase in lesson
+
+
+def test_combined_optional_modes_do_not_create_conflicting_orders():
+    modes = source("android-integration/src/main/java/com/povertykiller/runtime/BodyTradingModes.kt")
+    assert 'scalp == pro -> scalp' in modes
+    assert 'else -> "WAIT"' in modes
+    assert "Combined mode never creates duplicate orders" in modes
+    assert "No order is authorised by this class" in modes
