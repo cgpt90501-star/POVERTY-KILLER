@@ -79,6 +79,9 @@ object BodyStrategyEvaluator {
     private const val MAX_M15_AGE_MS = 20 * 60 * 1000L
     private const val MAX_H1_AGE_MS = 75 * 60 * 1000L
     private const val MAX_H4_AGE_MS = 5 * 60 * 60 * 1000L
+    // Seed EMA with its period SMA, then require 50 additional smoothing steps.
+    private const val MIN_EMA_50_BARS = 75
+    private const val MIN_EMA_200_BARS = 250
 
     fun assess(input: BodyMarketEvidence): BodyStrategyAssessment {
         val reasons = mutableListOf<String>()
@@ -101,7 +104,7 @@ object BodyStrategyEvaluator {
         val h4 = completed(input.h4)
         val h1 = completed(input.h1)
         val m15 = completed(input.m15)
-        if (h4.size < 200 || h1.size < 200 || m15.size < 50) return wait("Insufficient completed candles for EMA 50/200 and RSI/ATR 14.")
+        if (h4.size < MIN_EMA_200_BARS || h1.size < MIN_EMA_200_BARS || m15.size < MIN_EMA_50_BARS) return wait("Insufficient warmed-up completed candles for EMA 50/200 and RSI/ATR 14.")
         if (!fresh(h4.last(), input.nowEpochMs, MAX_H4_AGE_MS) ||
             !fresh(h1.last(), input.nowEpochMs, MAX_H1_AGE_MS) ||
             !fresh(m15.last(), input.nowEpochMs, MAX_M15_AGE_MS)
@@ -181,9 +184,16 @@ object BodyStrategyEvaluator {
     private fun completed(candles: List<BodyCandle>) = candles.filter { it.completed }
     private fun fresh(candle: BodyCandle, now: Long, maxAge: Long) =
         candle.closeTimeEpochMs in (now - maxAge)..(now + 5_000L)
-    private fun validCandles(candles: List<BodyCandle>) = candles.all {
-        listOf(it.open, it.high, it.low, it.close).all { value -> value.isFinite() && value > 0.0 } &&
-            it.high >= maxOf(it.open, it.close, it.low) && it.low <= minOf(it.open, it.close, it.high)
+    private fun validCandles(candles: List<BodyCandle>): Boolean {
+        if (candles.isEmpty()) return false
+        if (candles.any { it.closeTimeEpochMs <= 0L }) return false
+        if (candles.zipWithNext().any { (previous, current) ->
+                current.closeTimeEpochMs <= previous.closeTimeEpochMs
+            }) return false
+        return candles.all {
+            listOf(it.open, it.high, it.low, it.close).all { value -> value.isFinite() && value > 0.0 } &&
+                it.high >= maxOf(it.open, it.close, it.low) && it.low <= minOf(it.open, it.close, it.high)
+        }
     }
     private fun ema(values: List<Double>, period: Int): Double {
         if (values.size < period) return Double.NaN
