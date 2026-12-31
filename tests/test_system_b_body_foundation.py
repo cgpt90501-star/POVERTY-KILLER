@@ -126,7 +126,9 @@ def test_stored_gemini_training_lessons_are_injected_into_future_brain_context()
     activity = read("app/src/main/java/com/povertykiller/app/MainActivity.kt")
     dashboard = read("app/src/main/assets/index.html")
     assert '"body_training_lessons"' in memory
-    assert "BodyLearningEngine.recentLessons(appContext, 50)" in memory
+    assert "BodyLearningEngine.recentLessons(appContext, 50, \"MT5_UI_TRAINING\")" in memory
+    assert "recent_gemini_decisions" in memory
+    assert "strategyId: String? = null" in (RUNTIME / "BodyLearningEngine.kt").read_text(encoding="utf-8")
     assert "body_training_lessons field contains stored Gemini visual MT5 training answers" in chat
     assert "stored MT5 screen-training lessons" in vision
     assert "fun recordWorkerLesson(" in memory
