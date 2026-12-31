@@ -17,6 +17,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  # Floating oval interaction and Android packaging gate
   contents: read
 
 concurrency:
