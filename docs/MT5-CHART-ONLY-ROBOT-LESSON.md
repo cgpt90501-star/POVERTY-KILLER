@@ -1,4 +1,6 @@
-# MT5 Android — chart-only order management lesson for Robot Body
+# CHART-ONLY MT5 ANDROID ROBOT LESSON
+
+MT5 Android — chart-only order management lesson for Robot Body
 
 ## Purpose
 Teach the visual Robot to open, protect, modify and close an MT5 position while keeping the user's candlestick chart as the active working screen. The Robot must not switch to Quotes, Trade/Positions, History, Messages or Profile for this chart-only workflow.
