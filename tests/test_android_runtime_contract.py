@@ -605,6 +605,6 @@ def test_floating_remote_opens_staged_mt5_demo_test_panel():
     assert 'queueTest("CLOSE", "WAIT_BUY_VERIFIED", "WAIT_CLOSE_BUY_VERIFIED")' in overlay
     assert 'queueTest("SELL", "WAIT_CLOSE_BUY_VERIFIED", "WAIT_SELL_VERIFIED")' in overlay
     assert 'queueTest("CLOSE", "WAIT_SELL_VERIFIED", "WAIT_CLOSE_SELL_VERIFIED")' in overlay
-    assert "positively identify the account as DEMO" in overlay
+    assert "Confirm DEMO account identity from the screenshot before any order submission." in overlay
     assert "Mt5VisionCaptureService.requestImmediateCapture()" in overlay
     assert "showAtLocation(bubble" in overlay
