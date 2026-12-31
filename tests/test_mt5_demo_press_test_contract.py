@@ -67,7 +67,10 @@ def test_test_trading_stops_if_visible_pnl_never_reaches_a_threshold():
     engine = read_source("android-integration/src/main/java/com/povertykiller/runtime/DemoTradingTestEngine.kt")
     assert "WATCH_TIMEOUT_MS = 300000L" in engine
     assert 'putLong("watchStartedAt"' in engine
-    assert "Visible P/L did not reach either test threshold within five minutes" in engine
+    assert '"BUY_TIMEOUT_CLOSE"' in engine and '"SELL_TIMEOUT_CLOSE"' in engine
+    assert 'queue(app, "CLOSE", false' in engine
+    assert "Verify the matching position is CLOSED from a fresh MT5 screenshot" in engine
+    assert "TEST_TIMEOUT_CLEANED" in engine
 
 
 def test_automatic_mode_allows_verified_chart_position_management_while_waiting_for_entries():
