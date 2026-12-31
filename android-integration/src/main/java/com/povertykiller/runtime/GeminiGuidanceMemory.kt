@@ -151,7 +151,9 @@ class GeminiGuidanceMemory(context: Context) {
             .put("runtime_state", JSONObject(readRuntimeStateJson()))
             .put("verified_procedures", readVerifiedProcedureHistoryJson())
             .put("body_training_lessons", JSONArray().also { array ->
-                BodyLearningEngine.recentLessons(appContext, 50, "MT5_UI_TRAINING").forEach { lesson -> array.put(lesson.take(1200)) }
+                BodyLearningEngine.recentLessons(appContext, 25, "MT5_UI_TRAINING").forEach { lesson -> array.put(lesson.take(1200)) }
+                BodyLearningEngine.recentLessons(appContext, 15, "TRADING_STRATEGY_TRAINING").forEach { lesson -> array.put(lesson.take(1200)) }
+                BodyLearningEngine.recentLessons(appContext, 10, "BODY_EYES_HANDS_TRAINING").forEach { lesson -> array.put(lesson.take(1200)) }
             })
             .put("recent_gemini_decisions", JSONArray().also { array ->
                 BodyLearningEngine.recentLessons(appContext, 20, "GEMINI_VISUAL_DECISION").forEach { lesson -> array.put(lesson.take(1000)) }
