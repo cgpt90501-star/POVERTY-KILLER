@@ -95,8 +95,8 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             )
             return
         }
-        if (automaticDemoMode && activeTestTask == null) {
-            if (result.decision !in setOf("BUY", "SELL") || result.robotAction == "WAIT") {
+        if (automaticDemoMode && activeTestTask == null && !chatControlTask) {
+            if (result.decision !in setOf("BUY", "SELL") || result.robotAction != "TAP") {
                 PovertyKillerRuntimeStatus.setRobotRunning(true, "Gemini is watching both BUY and SELL opportunities. No clear entry yet.")
                 return
             }
