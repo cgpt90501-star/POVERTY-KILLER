@@ -11,7 +11,7 @@ Keep the user's candlestick chart as the working screen throughout the workflow.
 1. Confirm Android Accessibility says the foreground app is the approved MetaTrader 5 Android package.
 2. Positively read DEMO from the current visible MT5 screen before any BUY or SELL. If it is REAL, UNKNOWN, hidden or ambiguous, WAIT and ask the owner to establish a visible DEMO session. Never navigate away from the chart just to infer DEMO.
 3. Keep the current symbol and timeframe. Read the exact symbol, including any broker suffix.
-4. Preserve the visible symbol and configured volume. Preserve the volume already configured in MT5. Never substitute a default lot size.
+4. preserve the visible symbol and configured volume. Preserve the volume already configured in MT5. Never substitute a default lot size.
 5. Do one visible action per fresh screenshot. A dispatched tap or swipe is not proof of success.
 
 ## Keep the chart as the workspace
