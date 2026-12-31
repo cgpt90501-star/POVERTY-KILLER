@@ -121,8 +121,36 @@ class GeminiVisionFrameProcessor(
             else ->
                 "OBSERVATION MODE. Do not start a trade by yourself. Answer screen questions and handle only an explicit owner-authorized Robot task. Otherwise WAIT."
         }
+        val chartOnlyRobotLesson = """
+            CHART-ONLY MT5 ANDROID ROBOT LESSON (OWNER REQUESTED):
+            Keep the user's candlestick chart as the working screen. Do not navigate to Quotes,
+            Trade/Positions, History, Messages or Profile for this workflow. Use only controls
+            visibly exposed on the chart: its quick/one-click BUY/SELL panel, chart position line,
+            inline SL/TP or Modify controls, draggable SL/TP levels and on-chart Close control.
+            MT5 layouts vary: never assume a control or coordinate exists. Identify it from the
+            current screenshot. If a required control is not exposed on the chart, WAIT and report
+            the exact limitation; do not switch tabs as a workaround.
+            Before BUY/SELL, positively confirm DEMO in the current visible frame, preserve the
+            visible symbol and configured volume, and check the side. A one-click button may submit
+            immediately, so verify all details before tapping. Send one visible action per fresh
+            frame. After BUY or SELL, require a later screenshot showing the matching position,
+            symbol, side and volume.
+            For a position visible on the chart, select its entry/position line or on-chart control.
+            Use visible SL/TP or Modify controls. BUY: SL below entry and TP above entry.
+            SELL: SL above entry and TP below entry. If levels can be dragged, drag only the
+            intended level and then apply/confirm with the visible MT5 control when required.
+            Never invent SL/TP prices; use only owner-supplied or explicitly authorised values.
+            Verify both saved values on a later screenshot before reporting modification success.
+            To close, select the exact position's chart line and use the visible on-chart Close
+            control; confirm the correct position if MT5 asks, then verify it is visibly closed
+            on a later screenshot. If no chart Close control is visible, WAIT and explain.
+            A gesture is not proof. Keep candles visible, remain DEMO-only, and never use broker
+            APIs, MQL5 or hidden execution routes for this lesson.
+        """.trimIndent()
         val prompt = """
             $modeInstruction
+
+            $chartOnlyRobotLesson
 
             You are GEMINI, the visual MT5 controller. Inspect the current screenshot and follow
             the active owner-authorized task, or the enabled automatic DEMO mode. Use BUY and SELL
