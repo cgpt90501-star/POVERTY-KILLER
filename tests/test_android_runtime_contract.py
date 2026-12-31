@@ -753,3 +753,18 @@ def test_floating_oval_start_failure_clears_saved_enabled_state():
     assert 'putBoolean("overlay_enabled", false)' in overlay
     assert 'prefs.edit().putBoolean("overlay_enabled", false).apply()' in activity
     assert "bubble?.isAttachedToWindow == true" in overlay
+
+
+
+def test_floating_oval_recovers_detached_window_and_dismisses_menu_outside_its_bounds():
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    show = overlay.split("private fun showBubble()", 1)[1].split("private inner class BubbleTouch", 1)[0]
+    assert "if (bubble?.isAttachedToWindow == true) return" in show
+    assert "removeViewImmediate(stale)" in show
+    start = overlay.split("override fun onStartCommand", 1)[1].split("override fun onDestroy", 1)[0]
+    assert "if (bubble?.isAttachedToWindow != true)" in start
+    assert "showBubble()" in start
+    assert "return START_NOT_STICKY" in start
+    menu = overlay.split("val window = PopupWindow(ScrollView(this)", 1)[1].split("popup = window", 1)[0]
+    assert "isOutsideTouchable = true" in menu
+    assert "isFocusable = false" in menu
