@@ -330,23 +330,46 @@ class GeminiVisionFrameProcessor(
         val symbol = parsed.optString("symbol", "")
         val nextOptions = parsed.optString("next_options", "").take(220)
         val timeframe = parsed.optString("timeframe", "").uppercase()
-        val decision = "WAIT"
+        val decision = parsed.optString("decision", "WAIT").trim().uppercase()
+            .takeIf { it in setOf("BUY", "SELL", "WAIT") } ?: "WAIT"
         val confidence = parsed.optDouble("confidence", Double.NaN)
         val rationale = parsed.optString("rationale", "No rationale supplied.").take(220)
         val context = parsed.optString("market_context", "").take(160)
         val plan = parsed.optString("plan", "").take(160)
         val nextObservation = parsed.optString("next_observation", "CONTINUE").uppercase()
         val requestedTimeframe = parsed.optString("requested_timeframe", "").uppercase()
+        val requestedCaptureDelayMs = parsed.optLong(
+            "next_capture_delay_ms",
+            if (activeGuidanceTask?.kind == "EXECUTE_ORDER") 3_000L else 120_000L
+        )
         val nextCaptureDelayMs = if (activeGuidanceTask?.kind == "EXECUTE_ORDER") {
-            parsed.optLong("next_capture_delay_ms", 3_000L).coerceIn(1_000L, 12_000L)
-        } else 120_000L
+            requestedCaptureDelayMs.coerceIn(1_000L, 12_000L)
+        } else requestedCaptureDelayMs.coerceIn(1_000L, 120_000L)
         guidanceMemory?.saveNextWake(
             capturedAtEpochMs + nextCaptureDelayMs,
             nextCaptureDelayMs,
             parsed.optString("next_observation", "CONTINUE")
         )
         val watchFor = parsed.optString("watch_for", "").take(120)
-        val watchConditions = emptyList<RobotWatchCondition>()
+        val watchConditions = try {
+            val rawConditions = parsed.optJSONArray("watch_conditions") ?: JSONArray()
+            (0 until rawConditions.length()).mapNotNull { index ->
+                val item = rawConditions.optJSONObject(index) ?: return@mapNotNull null
+                val id = item.optString("id").trim()
+                val type = item.optString("type").trim().uppercase()
+                val value = item.optDouble("value", Double.NaN)
+                if (id.isBlank() || type.isBlank() || !value.isFinite()) null
+                else RobotWatchCondition(
+                    id = id,
+                    type = type,
+                    value = value,
+                    reason = item.optString("reason", "").take(120),
+                    match = item.optString("match", "").take(80)
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
         guidanceMemory?.saveRuntimeState("trade", JSONObject()
             .put("symbol", symbol)
             .put("timeframe", timeframe)
