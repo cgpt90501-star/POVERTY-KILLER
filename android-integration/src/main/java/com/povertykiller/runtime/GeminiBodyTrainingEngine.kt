@@ -180,10 +180,13 @@ object GeminiBodyTrainingEngine {
         val apiKey = keyStore.readApiKey() ?: throw IllegalStateException("Gemini API key is no longer available.")
         val prompt = """
             This is question-only MT5 interface training for the Android body of POVERTY KILLER.
-            Inspect the attached current screenshot. Answer ONLY the question below using visible evidence.
-            Do not guess hidden labels, coordinates, prices, account state or controls. If the requested
-            element is not visible, say NOT VISIBLE and state what screen would be needed to inspect it.
-            Describe relative location and exact visible labels, not reusable hard-coded pixel coordinates.
+            Inspect the attached current screenshot as the truth for the current screen layout.
+            For visible items, report exact readable labels and relative locations. Never guess hidden
+            labels, coordinates, prices, account state or controls. If the requested item is not visible,
+            say NOT VISIBLE, then you may give clearly labelled GENERAL MT5 GUIDANCE about the usual
+            navigation path and name the screen the owner should open to teach the body that step.
+            Never claim general guidance was confirmed by this screenshot. Never provide reusable
+            hard-coded pixel coordinates; coordinates must come from a fresh screenshot at action time.
             This is read-only education: do not place, modify or close an order; do not request a tap,
             swipe, typing action, function call, robot task or trading decision. Never issue instructions
             to execute a trade. The phone owner will separately test any procedure in DEMO mode.
