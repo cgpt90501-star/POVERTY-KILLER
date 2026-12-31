@@ -201,8 +201,9 @@ object GeminiBodyTrainingEngine {
             Inspect the attached current screenshot as the truth for the current screen layout.
             For visible items, report exact readable labels and relative locations. Never guess hidden
             labels, coordinates, prices, account state or controls. If the requested item is not visible,
-            say NOT VISIBLE, then you may give clearly labelled GENERAL MT5 GUIDANCE about the usual
-            navigation path and name the screen the owner should open to teach the body that step.
+            say NOT VISIBLE, then give clearly labelled GENERAL EDUCATION appropriate to the category:
+            MT5 navigation for control questions, trading concepts and risk principles for strategy questions,
+            or the designed screen-observation and gesture-verification process for eyes/hands questions.
             Never claim general guidance was confirmed by this screenshot. Never provide reusable
             hard-coded pixel coordinates; coordinates must come from a fresh screenshot at action time.
             This is read-only education: do not place, modify or close an order; do not request a tap,
@@ -222,7 +223,7 @@ object GeminiBodyTrainingEngine {
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text",
                 "You are a careful visual MT5 and trading-education teacher and Android body-training instructor. Do not control the device or trade. Clearly separate screenshot facts from general education. Never claim a guaranteed trading result."))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
-            .put("generationConfig", JSONObject().put("temperature", 0.1).put("maxOutputTokens", 260))
+            .put("generationConfig", JSONObject().put("temperature", 0.1).put("maxOutputTokens", 360))
         val connection = URL("https://generativelanguage.googleapis.com/v1beta/models/${GeminiVisionFrameProcessor.MODEL}:generateContent")
             .openConnection() as HttpURLConnection
         try {
