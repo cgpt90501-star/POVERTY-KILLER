@@ -96,7 +96,7 @@ def test_gemini_key_is_encrypted_and_never_embedded_in_source():
     assert "AndroidKeyStore" in store
     assert "AES/GCM/NoPadding" in store
     assert "x-goog-api-key" in processor
-    assert "gemini-3.1-flash-lite" in processor
+    assert "gemini-3.5-flash-lite" in processor
     assert "apiKey=" not in processor
 
 
@@ -897,3 +897,15 @@ def test_floating_overlay_consent_path_checks_accessibility_and_cleans_up_failed
     assert "GeminiAutoMode.setEnabled(this, false)" in flow
     assert "stopService(Intent(this, Mt5VisionCaptureService::class.java))" in flow
     assert "stopService(Intent(this, RobotBackgroundService::class.java))" in flow
+
+def test_gemini_vision_and_chat_use_supported_flash_lite_model_without_deprecated_sampling_params():
+    vision = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
+    assert 'const val MODEL = "gemini-3.5-flash-lite"' in vision
+    assert 'private const val MODEL = "gemini-3.5-flash-lite"' in chat
+    vision_request = vision.split('val body = JSONObject().put("contents"', 1)[1].split('val connection = URL', 1)[0]
+    chat_request = chat.split('val body = JSONObject().put("contents"', 1)[1].split('val connection = URL', 1)[0]
+    assert '"temperature"' not in vision_request
+    assert '"temperature"' not in chat_request
+    assert '"maxOutputTokens"' in vision_request
+    assert '"maxOutputTokens"' in chat_request
