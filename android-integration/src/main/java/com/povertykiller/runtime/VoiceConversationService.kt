@@ -33,7 +33,8 @@ class VoiceConversationService : Service(), TextToSpeech.OnInitListener {
     private var listening = false
     private var speaking = false
     private var stopped = false
-    private val commandExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "PK-Body-Voice").apply { isDaemon = true } }
+    private val commandExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "PK-Gemini-Voice").apply { isDaemon = true } }
+    private val geminiChat by lazy { GeminiGuidanceChatClient(GeminiApiKeyStore(applicationContext), GeminiGuidanceMemory(applicationContext)) }
 
     override fun onCreate() {
         super.onCreate()
