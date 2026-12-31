@@ -259,28 +259,6 @@ class OverlayControlService : Service() {
             stopSession()
             updateMenuState()
         }
-        voiceButton = menuButton("VOICE CONVERSATION", 0xFF252017.toInt(), 0xFFF4D694.toInt()) {
-            popup?.dismiss()
-            if (VoiceConversationService.isRunning()) {
-                stopService(Intent(this@OverlayControlService, VoiceConversationService::class.java)
-                    .setAction(VoiceConversationService.ACTION_STOP))
-            } else {
-                try {
-                    if (Build.VERSION.SDK_INT >= 23 &&
-                        checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        startActivity(Intent(this@OverlayControlService, VoicePermissionActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    } else {
-                        val voiceIntent = Intent(this@OverlayControlService, VoiceConversationService::class.java)
-                        if (Build.VERSION.SDK_INT >= 26) startForegroundService(voiceIntent)
-                        else startService(voiceIntent)
-                    }
-                } catch (_: Exception) {
-                    statusText?.text = "Voice could not start. Check microphone permission."
-                }
-            }
-            updateMenuState()
-        }
         root.addView(title)
         root.addView(subtitle)
         root.addView(statusText)
@@ -306,6 +284,29 @@ class OverlayControlService : Service() {
             }
         }
         root.addView(activityButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
+        voiceButton = menuButton("VOICE CONVERSATION", 0xFF252017.toInt(), 0xFFF4D694.toInt()) {
+            popup?.dismiss()
+            if (VoiceConversationService.isRunning()) {
+                stopService(Intent(this@OverlayControlService, VoiceConversationService::class.java)
+                    .setAction(VoiceConversationService.ACTION_STOP))
+            } else {
+                try {
+                    if (Build.VERSION.SDK_INT >= 23 &&
+                        checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        startActivity(Intent(this@OverlayControlService, VoicePermissionActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } else {
+                        val voiceIntent = Intent(this@OverlayControlService, VoiceConversationService::class.java)
+                        if (Build.VERSION.SDK_INT >= 26) startForegroundService(voiceIntent)
+                        else startService(voiceIntent)
+                    }
+                } catch (_: Exception) {
+                    statusText?.text = "Voice could not start. Check microphone permission."
+                }
+            }
+            updateMenuState()
+        }
+        root.addView(voiceButton, LinearLayout.LayoutParams(-1, dp(41)).apply { bottomMargin = dp(6) })
         val demoTestButton = menuButton("TEST TRADING", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
             popup?.dismiss()
             startDemoTradingTest()
