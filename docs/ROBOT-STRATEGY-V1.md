@@ -1,6 +1,6 @@
 # POVERTY KILLER Robot Strategy V1.0
 
-Status: implementation baseline for DEMO testing only. It is not a profit guarantee and must not be enabled for LIVE trading.
+Status: trading strategy implementation baseline. The Robot does not restrict operation by DEMO/REAL account type. It is not a profit guarantee.
 
 ## Instrument and data cadence
 - EUR/USD only.
