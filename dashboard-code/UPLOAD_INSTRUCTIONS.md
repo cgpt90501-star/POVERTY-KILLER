@@ -1,7 +1,9 @@
-# Upload dashboard implementation code
+# Dashboard source upload instructions
 
-This folder is reserved for the source code that makes the approved dashboard's controls and panels work.
+The canonical dashboard source is app/src/main/assets/index.html. dashboard-code/index.html is kept in sync and checked by automated tests.
 
-Upload the source file here, keeping its original extension (`.html`, `.js`, `.kt`, `.tsx`, etc.). Use a descriptive filename such as `dashboard-source`.
+Preserve the existing compact BOT B / black-and-gold layout. Do not replace it with a new dashboard or add unrelated panels. Review any proposed dashboard change against the current Android bridge contract and the UI tests.
 
-Do not include passwords, cTrader client secrets, access tokens, refresh tokens, or broker credentials. The source will be reviewed before connection to the trading engine.
+Do not include passwords, Gemini API keys, broker credentials, access tokens, refresh tokens or other secrets in dashboard source, screenshots or commits. The Gemini key is entered by the owner in the Android app and encrypted with Android Keystore.
+
+The dashboard is a control/status interface. It does not directly connect to MT5 internals, read hidden chart data or prove that an order was executed. Runtime status and visible MT5 confirmation must come from the Android services.
