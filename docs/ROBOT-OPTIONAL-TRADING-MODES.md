@@ -20,7 +20,7 @@ Use M1, M5 and M15. M5 supplies the immediate trend/structure; M15 supplies cont
 4. RSI 14 is confirmation: BUY momentum should recover/hold above 50; SELL momentum should fall/hold below 50. RSI 70/30 is context, not an automatic reversal instruction.
 5. Require fresh, uniquely identified bid/ask and acceptable spread. Reject spread spikes, low-liquidity periods, ambiguous quotes, flat/choppy EMA structure, and conflicting evidence.
 6. Place a structural stop beyond the confirmed micro swing. Calculate position risk from verified instrument contract metadata and the existing MT5-configured volume. If the stop, volume or risk cannot be validated, WAIT.
-7. DEMO only; at most 1% equity risk, 3 entries/day, 2 losses/day, daily stop at -3% and protection at +4%. No martingale, grid, averaging down or loss-recovery sizing.
+7. Do not inspect or restrict trading based on account type; at most 1% equity risk, 3 entries/day, 2 losses/day, daily stop at -3% and protection at +4%. No martingale, grid, averaging down or loss-recovery sizing.
 8. Never assume a trade succeeded from a tap. Re-read a fresh MT5 screen and verify symbol, side, volume, SL/TP and visible position before any next action.
 
 ## Professional strategy profile
