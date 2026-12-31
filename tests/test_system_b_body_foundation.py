@@ -5,7 +5,10 @@ RUNTIME = ROOT / "android-integration/src/main/java/com/povertykiller/runtime"
 
 
 def read(path: str) -> str:
-    return (ROOT / path).read_text(encoding="utf-8")
+    candidate = ROOT / path
+    if not candidate.exists():
+        candidate = RUNTIME / path
+    return candidate.read_text(encoding="utf-8")
 
 
 def test_system_b_installs_gemini_vision_and_robot_adapters():
