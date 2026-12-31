@@ -194,7 +194,7 @@ class GeminiVisionFrameProcessor(
             evidence, explain the limitation and WAIT rather than claiming compliance.
 
             SHARED BOSS STATE — durable owner instruction, mindset, task, market observation,
-            verified procedure journal and recent conversation. Reconstruct your state from this
+            verified procedure journal, recent conversation and stored MT5 screen-training lessons. Training lessons are learning notes, not verified procedures or coordinates; re-check every current screenshot and require fresh visual confirmation. Reconstruct your state from this
             bundle on every stateless API call; continue rather than restarting.
             $bossState
 
