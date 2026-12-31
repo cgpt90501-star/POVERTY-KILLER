@@ -121,7 +121,7 @@ class RobotBackgroundService : Service() {
             startAsForeground()
             running = true
             acquireBoundedWakeLock()
-            PovertyKillerRuntimeStatus.setRobotRunning(true, "Robot resumed from the floating control using the existing screen session.")
+            PovertyKillerRuntimeStatus.setRobotRunning(true, "System B body is running independently. Robot resumed from the floating control using the existing screen session.")
             com.povertykiller.app.MainActivity.dispatchFromRuntime()
             handler?.removeCallbacks(bodyObserver)
             handler?.post(bodyObserver)
