@@ -48,6 +48,8 @@ object BodyRuntimeCoordinator {
         val strategies = BodyStrategyCatalog.snapshot(context).length()
         val hands = if (Mt5RobotAccessibilityService.isConnected()) "connected" else "not connected"
         val voice = if (VoiceConversationService.isRunning()) "active" else "not active"
+        val training = GeminiBodyTrainingEngine.status(context)
+        val trainingProgress = training.optInt("completed", 0).toString() + "/50 Gemini training questions stored (" + training.optString("status") + ")"
         return "System B body is active. Rolling screen buffer: " + BodyScreenRecordingBuffer.status() +
             ". Android hands: " + hands + ". Voice: " + voice +
             ". Strategy templates: " + strategies + " (research-only until validated). Stored recent lessons: " + lessons + "."
