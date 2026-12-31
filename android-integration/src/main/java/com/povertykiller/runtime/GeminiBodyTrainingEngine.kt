@@ -143,7 +143,7 @@ object GeminiBodyTrainingEngine {
                 } finally {
                     frame.jpeg.fill(0)
                 }
-                val lesson = "MT5 UI TRAINING QUESTION ${index + 1}/50\nQuestion: $question\nGemini visual answer: $answer"
+                val lesson = "$category QUESTION ${index + 1}/50\nQuestion: $question\nGemini answer: $answer"
                 BodyLearningEngine.recordLesson(
                     context, lesson, source = "GEMINI_WORKER", strategyId = category,
                     evidence = "Fresh MT5 screenshot sequence=${frame.sequence}; capturedAtEpochMs=${frame.capturedAtEpochMs}; read-only training; no gesture or trade was requested."
