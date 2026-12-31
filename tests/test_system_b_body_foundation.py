@@ -136,7 +136,7 @@ def test_gemini_training_is_read_only_and_cannot_issue_robot_or_trade_actions():
     training = (RUNTIME / "GeminiBodyTrainingEngine.kt").read_text(encoding="utf-8")
     prompt = training.split("private fun requestGemini", 1)[1]
     assert "do not place, modify or close an order" in prompt
-    assert "GENERAL MT5 GUIDANCE" in prompt
+    assert "GENERAL EDUCATION appropriate to the category" in prompt
     assert "Never claim general guidance was confirmed by this screenshot." in prompt
     assert "do not request a tap" in prompt
     assert ".put(\"tools\"" not in training
