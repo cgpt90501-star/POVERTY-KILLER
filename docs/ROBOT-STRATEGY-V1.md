@@ -56,7 +56,7 @@ Status: trading strategy implementation baseline. The Robot does not restrict op
 - A signal is only a candidate. Revalidate account identity, permissions, current quote, spread, SL/TP, volume, daily limits and idempotency at execution time.
 - Broker confirmation, not a button click or signal, determines whether an order was actually placed.
 
-## Test plan before DEMO automation
+## Trading validation plan
 - Unit tests for BUY, SELL, WAIT and all risk blocks.
 - Historical/backtest validation with realistic spread, commission, slippage and rejected orders.
 - Separate results for trending, ranging and high-volatility conditions.
