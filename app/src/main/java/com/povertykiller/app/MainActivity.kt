@@ -378,12 +378,12 @@ class MainActivity : ComponentActivity() {
             if (PovertyKillerRuntimeStatus.snapshot().captureActive) {
                 runOnUiThread { maybeStartPendingRobot() }
                 return JSONObject().put("ok", true).put("active", true)
-                    .put("message", "Robot screen recording is active; local eyes and hands are being connected. Gemini is optional.").toString()
+                    .put("message", "Robot screen recording, local eyes and hands are connected. Gemini automatic analysis is enabled and will WAIT when its evidence is insufficient.").toString()
             }
             return try {
                 runOnUiThread { visionPermissionFlow.request() }
                 JSONObject().put("ok", true).put("pending", true)
-                    .put("message", "Approve Android screen recording. The Robot body will start independently; Gemini screenshots are optional.").toString()
+                    .put("message", "Approve Android screen recording. The Robot body and Gemini visual analysis will start after permission is granted.").toString()
             } catch (error: Exception) {
                 JSONObject().put("ok", false)
                     .put("message", "Could not start observation: ${error.javaClass.simpleName}").toString()
@@ -466,6 +466,7 @@ class MainActivity : ComponentActivity() {
                     .put("message", "System B body start request accepted. Local eyes and hands will run without Gemini; no trading orders are enabled in this body-only phase.")
                     .toString()
             } catch (error: Exception) {
+                com.povertykiller.runtime.GeminiAutoMode.setEnabled(this@MainActivity, false)
                 JSONObject()
                     .put("ok", false)
                     .put("running", false)
