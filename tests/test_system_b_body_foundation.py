@@ -146,7 +146,9 @@ def test_stored_gemini_training_lessons_are_injected_into_future_brain_context()
     activity = read("app/src/main/java/com/povertykiller/app/MainActivity.kt")
     dashboard = read("app/src/main/assets/index.html")
     assert '"body_training_lessons"' in memory
-    assert "BodyLearningEngine.recentLessons(appContext, 25, \"MT5_UI_TRAINING\")" in memory\n    assert "BodyLearningEngine.recentLessons(appContext, 15, \"TRADING_STRATEGY_TRAINING\")" in memory\n    assert "BodyLearningEngine.recentLessons(appContext, 10, \"BODY_EYES_HANDS_TRAINING\")" in memory
+    assert "BodyLearningEngine.recentLessons(appContext, 25, \"MT5_UI_TRAINING\")" in memory
+    assert "BodyLearningEngine.recentLessons(appContext, 15, \"TRADING_STRATEGY_TRAINING\")" in memory
+    assert "BodyLearningEngine.recentLessons(appContext, 10, \"BODY_EYES_HANDS_TRAINING\")" in memory
     assert "recent_gemini_decisions" in memory
     assert "strategyId: String? = null" in (RUNTIME / "BodyLearningEngine.kt").read_text(encoding="utf-8")
     assert "25 MT5-control, 15 trading-strategy and 10 eyes/hands training sections" in chat
