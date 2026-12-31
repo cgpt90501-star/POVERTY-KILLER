@@ -729,3 +729,27 @@ def test_both_optional_robot_modes_block_when_either_strategy_waits_or_disagrees
     assert 'scalp.decision == professional.decision && scalp.decision != "WAIT"' in engine
     assert "else -> \"WAIT\"" in modes
     assert "else \"WAIT\"" in engine
+
+
+
+def test_floating_oval_reports_live_window_state_and_cleans_every_overlay_on_shutdown():
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    activity = source("app/src/main/java/com/povertykiller/app/MainActivity.kt")
+    assert "fun isRunning(): Boolean" in overlay
+    assert "service.bubble?.isAttachedToWindow == true && service.wm != null" in overlay
+    assert 'put("serviceRunning", running)' in activity
+    assert 'put("enabled", requested && allowed && running)' in activity
+    destroy = overlay.split("override fun onDestroy()", 1)[1].split("override fun onBind", 1)[0]
+    for popup in ("monitorPopup", "guidancePopup", "ownerPopup", "demoTestPopup", "popup"):
+        assert f"{popup}?.dismiss()" in destroy
+        assert f"{popup} = null" in destroy
+    assert "removeViewImmediate(view)" in destroy
+    assert "activityMonitorVisible = false" in destroy
+
+
+def test_floating_oval_start_failure_clears_saved_enabled_state():
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    activity = source("app/src/main/java/com/povertykiller/app/MainActivity.kt")
+    assert 'putBoolean("overlay_enabled", false)' in overlay
+    assert 'prefs.edit().putBoolean("overlay_enabled", false).apply()' in activity
+    assert "bubble?.isAttachedToWindow == true" in overlay
