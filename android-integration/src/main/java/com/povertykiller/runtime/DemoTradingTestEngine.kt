@@ -39,8 +39,12 @@ object DemoTradingTestEngine {
         val app = context.applicationContext
         val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!p.getBoolean("automatic_test_active", false)) return
-        if (result.accountMode != "DEMO") { fail(app, "DEMO ACCOUNT CHECK", "Fresh screenshot did not positively identify DEMO."); return }
-        if (GeminiGuidanceMemory(app).readPendingGuidanceTask() != null) return
+        val activeTask = GeminiGuidanceMemory(app).readPendingGuidanceTask()
+        if (activeTask != null && result.accountMode != "DEMO") {
+            fail(app, "DEMO ACCOUNT CHECK", "Fresh screenshot did not positively identify DEMO before the next order action.")
+            return
+        }
+        if (activeTask != null) return
         val latest = RobotExecutionLedger(app).latest() ?: return
         if (latest.optLong("updatedAt", 0L) < p.getLong("queuedAt", 0L)) return
         if (latest.optString("stage") == "FAILED") { fail(app, p.getString("phase", "TEST").orEmpty(), latest.optString("detail", "Visual verification failed.")); return }
