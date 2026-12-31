@@ -768,3 +768,18 @@ def test_floating_oval_recovers_detached_window_and_dismisses_menu_outside_its_b
     menu = overlay.split("val window = PopupWindow(ScrollView(this)", 1)[1].split("popup = window", 1)[0]
     assert "isOutsideTouchable = true" in menu
     assert "isFocusable = false" in menu
+
+
+
+def test_floating_overlay_uses_foreground_service_and_touchable_focusable_control_panels():
+    activity = source("app/src/main/java/com/povertykiller/app/MainActivity.kt")
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    assert "startForegroundService(serviceIntent)" in activity
+    assert "startOverlayControlService()" in activity
+    assert "if (!com.povertykiller.runtime.OverlayControlService.isRunning()) startOverlayControlService()" in activity
+    assert "chip.setOnTouchListener(BubbleTouch())" in overlay
+    assert "MotionEvent.ACTION_UP ->" in overlay
+    assert "else toggleMenu()" in overlay
+    assert "isFocusable = true" in overlay
+    assert "isTouchable = true" in overlay
+    assert "setOnDismissListener" in overlay
