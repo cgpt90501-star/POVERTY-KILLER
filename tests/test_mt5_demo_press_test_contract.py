@@ -7,13 +7,17 @@ def read_source(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
-def test_floating_test_trading_is_one_button_without_substep_overlays():
+def test_floating_test_trading_opens_the_staged_demo_test_panel():
     overlay = read_source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
-    engine = read_source("android-integration/src/main/java/com/povertykiller/runtime/DemoTradingTestEngine.kt")
     assert 'menuButton("TEST TRADING"' in overlay
-    assert "startDemoTradingTest()" in overlay
-    assert "DemoTradingTestEngine.start(applicationContext)" in overlay
-    assert "No orders were sent." in engine
+    assert "showDemoPressTest()" in overlay
+    assert "MT5 DEMO PRESS TEST" in overlay
+    assert 'queueTest("BUY", "READY_BUY", "WAIT_BUY_VERIFIED")' in overlay
+    assert 'queueTest("CLOSE", "WAIT_BUY_VERIFIED", "WAIT_CLOSE_BUY_VERIFIED")' in overlay
+    assert 'queueTest("SELL", "WAIT_CLOSE_BUY_VERIFIED", "WAIT_SELL_VERIFIED")' in overlay
+    assert 'queueTest("CLOSE", "WAIT_SELL_VERIFIED", "WAIT_CLOSE_SELL_VERIFIED")' in overlay
+    assert "positively identify the account as DEMO" in overlay
+    assert "Mt5VisionCaptureService.requestImmediateCapture()" in overlay
 
 
 def test_gemini_automatic_mode_is_owner_enabled_and_demo_gated():

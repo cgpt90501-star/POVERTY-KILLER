@@ -598,7 +598,7 @@ def test_gemini_decision_and_watch_conditions_reach_robot_runtime():
 
 def test_floating_remote_opens_staged_mt5_demo_test_panel():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
-    assert 'menuButton("MT5 DEMO TEST SYSTEM"' in overlay
+    assert 'menuButton("TEST TRADING"' in overlay
     assert "showDemoPressTest()" in overlay
     assert "MT5 DEMO PRESS TEST" in overlay
     assert 'queueTest("BUY", "READY_BUY", "WAIT_BUY_VERIFIED")' in overlay
