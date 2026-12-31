@@ -344,7 +344,7 @@ class OverlayControlService : Service() {
         val window = PopupWindow(ScrollView(this).apply { isFillViewport = true; addView(root, android.view.ViewGroup.LayoutParams(-1, -2)) }, min(dp(360), resources.displayMetrics.widthPixels - dp(20)), min((resources.displayMetrics.heightPixels * 0.78f).toInt(), dp(640)), false).apply {
             setBackgroundDrawable(rounded(0xFF17130C.toInt(), GOLD, 19))
             isOutsideTouchable = true
-            isFocusable = false
+            isFocusable = true
             isTouchable = true
             setClippingEnabled(true)
             if (Build.VERSION.SDK_INT >= 23) {
@@ -440,8 +440,8 @@ class OverlayControlService : Service() {
         val metrics = resources.displayMetrics
         val width = min(dp(350), metrics.widthPixels - dp(16)).coerceAtLeast(dp(220))
         val height = (metrics.heightPixels - dp(100)).coerceAtLeast(dp(300))
-        val window = PopupWindow(root, width, height, false).apply {
-            isFocusable = false
+        val window = PopupWindow(root, width, height, true).apply {
+            isFocusable = true
             isTouchable = true
             isOutsideTouchable = true
             setBackgroundDrawable(rounded(0xFF10151B.toInt(), GOLD, 18))
