@@ -578,8 +578,8 @@ def test_dashboard_connects_and_starts_system_b_without_gemini_credentials():
     assert "geminiKeyStore.hasKey()" not in connect
     assert "visionProcessorConfigured" not in connect
     assert "Mt5RobotAccessibilityService.isConnected()" in connect
-    assert "state.canStartAutomatic" in start
-    assert "no trading orders are enabled in this body-only phase" in start
+    assert "fun startAutomatic(): String = startSession()" in activity
+    assert "no trading orders are enabled in this body-only phase" not in start
     assert "robotRunnerConfigured" not in status.split("val canStartAutomatic", 1)[1].split("fun blockers", 1)[0]
 
 
