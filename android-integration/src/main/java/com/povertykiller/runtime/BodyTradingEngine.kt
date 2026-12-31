@@ -51,13 +51,16 @@ object BodyTradingEngine {
         val m1 = input.m1.filter { it.completed }
         val m5 = input.m5.filter { it.completed }
         val m15 = input.m15.filter { it.completed }
-        if (m1.size < 20 || m5.size < 50 || m15.size < 200) return wait("Scalping requires completed M1, M5 and M15 candles.")
+        if (m1.size < 20 || m5.size < 75 || m15.size < 250) return wait("Scalping requires warmed-up completed M1, M5 and M15 candle history.")
         if (m1.last().closeTimeEpochMs <= 0L || input.nowEpochMs - m1.last().closeTimeEpochMs !in 0L..120_000L ||
             m5.last().closeTimeEpochMs <= 0L || input.nowEpochMs - m5.last().closeTimeEpochMs !in 0L..480_000L ||
             m15.last().closeTimeEpochMs <= 0L || input.nowEpochMs - m15.last().closeTimeEpochMs !in 0L..1_200_000L) {
             return wait("Scalping candle evidence is stale.")
         }
-        if (listOf(m1, m5, m15).any { candles -> candles.any {
+        if (listOf(m1, m5, m15).any { candles ->
+                candles.any { it.closeTimeEpochMs <= 0L } ||
+                    candles.zipWithNext().any { (previous, current) -> current.closeTimeEpochMs <= previous.closeTimeEpochMs } ||
+                    candles.any {
                 !it.open.isFinite() || !it.high.isFinite() || !it.low.isFinite() || !it.close.isFinite() ||
                     it.low <= 0.0 || it.high < maxOf(it.open, it.close, it.low) ||
                     it.low > minOf(it.open, it.close, it.high)
