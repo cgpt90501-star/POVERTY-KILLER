@@ -1,5 +1,8 @@
 package com.povertykiller.runtime
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.Service
 import android.app.Notification
 import android.app.NotificationChannel
@@ -14,12 +17,14 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.PopupWindow
@@ -168,6 +173,8 @@ class OverlayControlService : Service() {
                 setStroke(dp(2), GOLD)
             }
             elevation = dp(10).toFloat()
+            isClickable = true
+            isFocusable = false
             contentDescription = "Poverty Killer floating oval · tap for controls · drag to move"
         }
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -186,7 +193,9 @@ class OverlayControlService : Service() {
             wm?.addView(chip, params)
             bubble = chip
             bubbleParams = params
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to attach floating oval window", error)
+            Toast.makeText(this, "Floating control could not attach: ${error.javaClass.simpleName}", Toast.LENGTH_LONG).show()
             bubble = null
             bubbleParams = null
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).apply()
@@ -221,7 +230,12 @@ class OverlayControlService : Service() {
                         val maxY = (resources.displayMetrics.heightPixels - dp(48)).coerceAtLeast(0)
                         params.x = (startX + dx).coerceIn(0, maxX)
                         params.y = (startY + dy).coerceIn(dp(24), maxY)
-                        try { wm?.updateViewLayout(bubble, params) } catch (_: Exception) { }
+                        try {
+                            wm?.updateViewLayout(view, params)
+                        } catch (error: Exception) {
+                            Log.e(TAG, "Floating oval drag update failed", error)
+                            Toast.makeText(this@OverlayControlService, "Floating control move failed: ${error.javaClass.simpleName}", Toast.LENGTH_SHORT).show()
+                        }
                     }
                     return true
                 }
@@ -231,15 +245,49 @@ class OverlayControlService : Service() {
                         val dy = event.rawY - downRawY
                         if (kotlin.math.abs(dx) > dp(70) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
                             if (dx < 0) showActivityMonitor() else showGuidanceChat()
-                        } else getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                            .putInt("overlay_x", params.x).putInt("overlay_y", params.y).apply()
-                    } else toggleMenu()
+                        } else {
+                            snapBubbleToNearestEdge(view, params)
+                        }
+                    } else {
+                        view.performClick()
+                        toggleMenu()
+                    }
                     return true
                 }
-                MotionEvent.ACTION_CANCEL -> return true
+                MotionEvent.ACTION_CANCEL -> {
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putInt("overlay_x", params.x).putInt("overlay_y", params.y).apply()
+                    return true
+                }
             }
             return false
         }
+    }
+
+    /** Keep the chat-head style control docked to a screen edge after a drag. */
+    private fun snapBubbleToNearestEdge(view: View, params: WindowManager.LayoutParams) {
+        val maxX = (resources.displayMetrics.widthPixels - view.width).coerceAtLeast(0)
+        val targetX = if (params.x + view.width / 2 < resources.displayMetrics.widthPixels / 2) 0 else maxX
+        val animator = ValueAnimator.ofInt(params.x, targetX).apply {
+            duration = 180L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animation ->
+                params.x = animation.animatedValue as Int
+                try {
+                    wm?.updateViewLayout(view, params)
+                } catch (error: Exception) {
+                    Log.e(TAG, "Floating oval edge docking failed", error)
+                    cancel()
+                }
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putInt("overlay_x", params.x).putInt("overlay_y", params.y).apply()
+                }
+            })
+        }
+        animator.start()
     }
 
     private fun toggleMenu() {
@@ -340,7 +388,13 @@ class OverlayControlService : Service() {
         root.addView(fullAppButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
         val closePanelButton = menuButton("MINIMISE REMOTE", 0xFF29231A.toInt(), 0xFFFFE7B5.toInt()) { popup?.dismiss() }
         root.addView(closePanelButton, LinearLayout.LayoutParams(-1, dp(37)))
-        val window = PopupWindow(ScrollView(this).apply { isFillViewport = true; addView(root, android.view.ViewGroup.LayoutParams(-1, -2)) }, min(dp(360), resources.displayMetrics.widthPixels - dp(20)), min((resources.displayMetrics.heightPixels * 0.78f).toInt(), dp(640)), false).apply {
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(root, android.view.ViewGroup.LayoutParams(-1, -2))
+        }
+        val window = PopupWindow(scroll, min(dp(360), resources.displayMetrics.widthPixels - dp(20)), min((resources.displayMetrics.heightPixels * 0.78f).toInt(), dp(640)), false).apply {
             setBackgroundDrawable(rounded(0xFF17130C.toInt(), GOLD, 19))
             isOutsideTouchable = true
             isFocusable = true
@@ -368,8 +422,20 @@ class OverlayControlService : Service() {
         val anchorY = params?.y ?: dp(170)
         val popupX = (anchorX - dp(168)).coerceIn(dp(6), (screen.widthPixels - dp(232)).coerceAtLeast(dp(6)))
         val popupY = (anchorY - dp(6)).coerceIn(dp(26), (screen.heightPixels - dp(160)).coerceAtLeast(dp(26)))
-        window.showAtLocation(bubble, Gravity.TOP or Gravity.START, popupX, popupY)
-        handler.postDelayed(refresh, 900)
+        try {
+            val anchor = bubble
+            if (anchor == null || !anchor.isAttachedToWindow) {
+                throw IllegalStateException("Floating oval window is not attached")
+            }
+            window.showAtLocation(anchor, Gravity.TOP or Gravity.START, popupX, popupY)
+            if (!window.isShowing) throw IllegalStateException("Control centre window did not become visible")
+            handler.postDelayed(refresh, 900)
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to show floating control centre", error)
+            try { window.dismiss() } catch (_: Exception) { }
+            if (popup === window) popup = null
+            Toast.makeText(this, "Control centre could not open: ${error.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun updateMenuState() {
@@ -805,6 +871,7 @@ class OverlayControlService : Service() {
     }
 
     companion object {
+        private const val TAG = "PkFloatingOverlay"
         private const val GOLD = 0xFFE0B65F.toInt()
         private const val PREFS = "poverty_killer_settings"
         private const val CHANNEL_ID = "pk_floating_control"
