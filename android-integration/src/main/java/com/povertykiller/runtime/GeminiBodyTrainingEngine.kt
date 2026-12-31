@@ -93,7 +93,8 @@ object GeminiBodyTrainingEngine {
         if (!running.compareAndSet(false, true)) return status(app).put("ok", true).put("message", "The 50-question Gemini training session is already running.")
         stopRequested = false
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val completed = prefs.getInt(KEY_COMPLETED, 0).coerceIn(0, questions.size)
+        val previousStatus = prefs.getString(KEY_STATUS, "NOT_STARTED")
+        val completed = if (previousStatus == "COMPLETE") 0 else prefs.getInt(KEY_COMPLETED, 0).coerceIn(0, questions.size)
         val now = System.currentTimeMillis()
         prefs.edit().putString(KEY_STATUS, "RUNNING").putLong(KEY_STARTED_AT, now)
             .putString(KEY_LAST_DETAIL, "Starting the read-only 50-question MT5 screen training.").commit()
