@@ -81,15 +81,26 @@ class OverlayControlService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        activeInstance = this
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).apply()
             stopSelf()
             return
         }
-        createNotificationChannel()
-        startAsForeground()
-        wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        showBubble()
+        try {
+            createNotificationChannel()
+            startAsForeground()
+            wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            showBubble()
+            if (bubble?.isAttachedToWindow == true) {
+                activeInstance = this
+            } else {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).apply()
+                stopSelf()
+            }
+        } catch (_: Exception) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).apply()
+            stopSelf()
+        }
     }
 
     private fun createNotificationChannel() {
@@ -171,6 +182,9 @@ class OverlayControlService : Service() {
             bubble = chip
             bubbleParams = params
         } catch (_: Exception) {
+            bubble = null
+            bubbleParams = null
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).apply()
             stopSelf()
         }
     }
@@ -744,13 +758,25 @@ class OverlayControlService : Service() {
         handler.removeCallbacksAndMessages(null)
         try { monitorPopup?.dismiss() } catch (_: Exception) { }
         try { guidancePopup?.dismiss() } catch (_: Exception) { }
-        guidanceExecutor.shutdownNow()
+        try { ownerPopup?.dismiss() } catch (_: Exception) { }
+        try { demoTestPopup?.dismiss() } catch (_: Exception) { }
         try { popup?.dismiss() } catch (_: Exception) { }
-        try { bubble?.let { wm?.removeView(it) } } catch (_: Exception) { }
+        guidanceExecutor.shutdownNow()
+        handler.removeCallbacksAndMessages(null)
+        try { bubble?.let { view ->
+            if (view.isAttachedToWindow) wm?.removeViewImmediate(view)
+        } } catch (_: Exception) { }
+        monitorPopup = null
+        monitorText = null
+        guidancePopup = null
+        ownerPopup = null
+        demoTestPopup = null
         popup = null
         bubble = null
         bubbleParams = null
         wm = null
+        panelTemporarilyHidden = false
+        activityMonitorVisible = false
         super.onDestroy()
     }
 
@@ -765,6 +791,11 @@ class OverlayControlService : Service() {
         @Volatile private var activityMonitorVisible = false
         @Volatile private var activeInstance: OverlayControlService? = null
         @JvmStatic fun isActivityMonitorVisible(): Boolean = activityMonitorVisible
+        /** True only while the service owns an attached floating bubble window. */
+        @JvmStatic fun isRunning(): Boolean {
+            val service = activeInstance ?: return false
+            return service.bubble?.isAttachedToWindow == true && service.wm != null
+        }
         @JvmStatic fun hidePanelsForCapture(): Boolean {
             val service = activeInstance ?: return false
             if (service.panelTemporarilyHidden) return false
