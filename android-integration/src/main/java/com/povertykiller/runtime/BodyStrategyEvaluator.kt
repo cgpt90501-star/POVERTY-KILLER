@@ -87,7 +87,6 @@ object BodyStrategyEvaluator {
         val pipSize = BodyInstrumentRules.pipSize(input.symbol, input.instrumentSpec)
             ?: return wait("Instrument price specification is missing or unsupported; no pip or risk values will be guessed.")
         if (input.instrumentSpec != null && !input.instrumentSpec.isValid()) return wait("Instrument tick/contract specification is invalid.")
-        if (input.accountMode.trim().uppercase() != "DEMO") return wait("A verified DEMO account is required.")
         if (input.nowEpochMs <= 0L || !input.currentPrice.isFinite() || input.currentPrice <= 0.0) return wait("Current price or clock evidence is invalid.")
         if (!input.spreadPips.isFinite() || input.spreadPips < 0.0 || input.spreadPips > (input.instrumentSpec?.maxSpreadPips ?: MAX_SPREAD_PIPS)) return wait("Spread is invalid or too high.")
         if (input.highImpactNewsBlocked) return wait("High-impact news blackout is active.")
