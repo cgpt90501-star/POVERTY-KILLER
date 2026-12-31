@@ -19,7 +19,7 @@ object GeminiBodyTrainingEngine {
     private const val SESSION_MINIMUM_MS = 120_000L
     private const val QUESTION_INTERVAL_MS = 2_400L
     private const val MAX_FRAME_AGE_MS = 5_000L
-    private const val FRAME_WAIT_MS = 15_000L
+    private const val FRAME_WAIT_MS = 120_000L
 
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "PK-Gemini-Body-Training").apply { isDaemon = true }
@@ -87,9 +87,6 @@ object GeminiBodyTrainingEngine {
         if (!RobotBackgroundService.isRunning()) return status(app).put("ok", false).put("message", "Start the System B body first.")
         if (!PovertyKillerRuntimeStatus.snapshot().captureActive) return status(app).put("ok", false).put("message", "Start Android screen capture first.")
         if (!Mt5RobotAccessibilityService.isConnected()) return status(app).put("ok", false).put("message", "Connect the Android Accessibility hands first.")
-        if (Mt5RobotAccessibilityService.activePackage() != RobotInstructionRouter.MT5_PACKAGE) {
-            return status(app).put("ok", false).put("message", "Open MetaTrader 5 and keep its screen in front before training.")
-        }
         if (!running.compareAndSet(false, true)) return status(app).put("ok", true).put("message", "The 50-question Gemini training session is already running.")
         stopRequested = false
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -98,8 +95,8 @@ object GeminiBodyTrainingEngine {
         val now = System.currentTimeMillis()
         prefs.edit().putString(KEY_STATUS, "RUNNING").putLong(KEY_STARTED_AT, now)
             .putString(KEY_LAST_DETAIL, "Starting the read-only 50-question MT5 screen training.").commit()
-        executor.execute { runSession(app, keyStore, completed, now) }
-        return status(app).put("ok", true).put("message", "Gemini's read-only 50-question MT5 training has started.")
+        executor.execute { runSession(app, keyStore, completed) }
+        return status(app).put("ok", true).put("message", "Training is ready. Switch to MetaTrader 5; Gemini will begin asking the 50 questions with fresh MT5 screenshots.")
     }
 
     fun stop(context: Context): JSONObject {
@@ -117,9 +114,10 @@ object GeminiBodyTrainingEngine {
             .put("running", running.get())
     }
 
-    private fun runSession(context: Context, keyStore: GeminiApiKeyStore, firstIndex: Int, startedAt: Long) {
+    private fun runSession(context: Context, keyStore: GeminiApiKeyStore, firstIndex: Int) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         var completed = firstIndex
+        var sessionStartedAt = 0L
         try {
             for (index in firstIndex until questions.size) {
                 if (stopRequested) {
@@ -128,8 +126,14 @@ object GeminiBodyTrainingEngine {
                 }
                 val frame = awaitFreshMt5Frame()
                 if (frame == null) {
-                    saveStatus(prefs, "PAUSED", completed, "Training paused because a fresh MT5 screenshot or foreground confirmation was unavailable. Return to MT5 and resume.")
+                    val detail = if (stopRequested) "Training paused by owner; completed answers remain stored."
+                        else "Training paused because a fresh MT5 screenshot or foreground confirmation was unavailable. Return to MT5 and resume."
+                    saveStatus(prefs, "PAUSED", completed, detail)
                     return
+                }
+                if (sessionStartedAt == 0L) {
+                    sessionStartedAt = System.currentTimeMillis()
+                    prefs.edit().putLong(KEY_STARTED_AT, sessionStartedAt).commit()
                 }
                 val question = questions[index]
                 val answer = try {
@@ -146,10 +150,10 @@ object GeminiBodyTrainingEngine {
                 check(prefs.edit().putInt(KEY_COMPLETED, completed)
                     .putString(KEY_STATUS, "RUNNING")
                     .putString(KEY_LAST_DETAIL, "Saved Gemini answer $completed of 50 from MT5 screenshot sequence ${frame.sequence}.").commit())
-                val nextSlot = startedAt + (index + 1) * QUESTION_INTERVAL_MS
+                val nextSlot = sessionStartedAt + (index - firstIndex + 1) * QUESTION_INTERVAL_MS
                 sleepUntil(nextSlot)
             }
-            sleepUntil(startedAt + SESSION_MINIMUM_MS)
+            sleepUntil(sessionStartedAt + SESSION_MINIMUM_MS)
             if (stopRequested) {
                 saveStatus(prefs, "PAUSED", completed, "Training paused by owner; completed answers remain stored.")
                 return
@@ -166,15 +170,16 @@ object GeminiBodyTrainingEngine {
     private fun awaitFreshMt5Frame(): BodyRecordedFrame? {
         val deadline = System.currentTimeMillis() + FRAME_WAIT_MS
         while (System.currentTimeMillis() <= deadline && !stopRequested) {
-            if (Mt5RobotAccessibilityService.activePackage() != RobotInstructionRouter.MT5_PACKAGE) return null
-            val frame = BodyScreenRecordingBuffer.latest()
-            if (frame != null && frame.sequence > lastFrameSequence &&
-                System.currentTimeMillis() - frame.capturedAtEpochMs in 0L..MAX_FRAME_AGE_MS
-            ) {
-                lastFrameSequence = frame.sequence
-                return frame
+            if (Mt5RobotAccessibilityService.activePackage() == RobotInstructionRouter.MT5_PACKAGE) {
+                val frame = BodyScreenRecordingBuffer.latest()
+                if (frame != null && frame.sequence > lastFrameSequence &&
+                    System.currentTimeMillis() - frame.capturedAtEpochMs in 0L..MAX_FRAME_AGE_MS
+                ) {
+                    lastFrameSequence = frame.sequence
+                    return frame
+                }
+                frame?.jpeg?.fill(0)
             }
-            frame?.jpeg?.fill(0)
             Thread.sleep(250L)
         }
         return null
