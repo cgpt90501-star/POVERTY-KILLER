@@ -591,20 +591,19 @@ def test_gemini_decision_and_watch_conditions_reach_robot_runtime():
     assert 'parsed.optJSONArray("watch_conditions")' in brain
     assert 'RobotWatchCondition(' in brain
     assert 'watchConditions = if (accepted) watchConditions else emptyList()' in brain
-    assert 'RobotLocalObservationEngine.replaceWatchConditions(appContext, result.watchConditions)' in runner
+    assert 'if (!demoTestOwnsPnlWatch) RobotLocalObservationEngine.replaceWatchConditions(appContext, result.watchConditions)' in runner
     assert 'requestedCaptureDelayMs.coerceIn(1_000L, 120_000L)' in brain
     assert "} else requestedCaptureDelayMs.coerceIn(1_000L, 120_000L)" in brain
 
 
-def test_floating_remote_opens_staged_mt5_demo_test_panel():
+def test_floating_remote_starts_one_tap_automatic_mt5_demo_test():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
+    engine = source("android-integration/src/main/java/com/povertykiller/runtime/DemoTradingTestEngine.kt")
     assert 'menuButton("TEST TRADING"' in overlay
-    assert "showDemoPressTest()" in overlay
-    assert "MT5 DEMO PRESS TEST" in overlay
-    assert 'queueTest("BUY", "READY_BUY", "WAIT_BUY_VERIFIED")' in overlay
-    assert 'queueTest("CLOSE", "WAIT_BUY_VERIFIED", "WAIT_CLOSE_BUY_VERIFIED")' in overlay
-    assert 'queueTest("SELL", "WAIT_CLOSE_BUY_VERIFIED", "WAIT_SELL_VERIFIED")' in overlay
-    assert 'queueTest("CLOSE", "WAIT_SELL_VERIFIED", "WAIT_CLOSE_SELL_VERIFIED")' in overlay
-    assert "Confirm DEMO account identity from the screenshot before any order submission." in overlay
-    assert "Mt5VisionCaptureService.requestImmediateCapture()" in overlay
-    assert "showAtLocation(bubble" in overlay
+    assert "startDemoTradingTest()" in overlay
+    assert "DemoTradingTestEngine.start(applicationContext)" in overlay
+    assert "BUY_OPEN" in engine and "SELL_OPEN" in engine
+    assert "BUY_SLTP" in engine and "SELL_SLTP" in engine
+    assert "ALL TESTS PASSED" in engine
+    assert "automatic_test_active" in engine
+    assert "queueTest(" not in overlay
