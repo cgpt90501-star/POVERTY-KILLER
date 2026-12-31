@@ -57,7 +57,8 @@ class RobotBackgroundService : Service() {
             val frame = BodyScreenRecordingBuffer.latest()
             val recognizer = screenTextRecognizer
             if (frame != null) {
-                if (frame.sequence > lastOcrSequence && recognizer != null && ocrBusy.compareAndSet(false, true)) {
+                if (frame.sequence > lastOcrSequence && recognizer != null &&
+                    RobotLocalObservationEngine.shouldSample() && ocrBusy.compareAndSet(false, true)) {
                     lastOcrSequence = frame.sequence
                     val packageName = Mt5RobotAccessibilityService.activePackage().ifBlank { "SCREEN_CAPTURE" }
                     try {
