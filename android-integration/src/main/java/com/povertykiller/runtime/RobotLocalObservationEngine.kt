@@ -109,11 +109,6 @@ object RobotLocalObservationEngine {
             .find(text.uppercase())?.value.orEmpty()
         val timeframe = Regex("\\b(?:M|H|D|W|MN)[0-9]{1,2}\\b", RegexOption.IGNORE_CASE)
             .find(text.uppercase())?.value.orEmpty()
-        val accountMode = when {
-            Regex("\\b(?:DEMO|PRACTICE)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "DEMO"
-            Regex("\\bREAL\\b", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "REAL"
-            else -> "UNKNOWN"
-        }
         val snapshot = JSONObject()
             .put("observedAtEpochMs", now)
             .put("watcher_role", "LOCAL_CONDITION_DETECTOR_ONLY")
@@ -124,7 +119,6 @@ object RobotLocalObservationEngine {
             .put("price", price ?: JSONObject.NULL)
             .put("pnl", pnl ?: JSONObject.NULL)
             .put("spread", spread ?: JSONObject.NULL)
-            .put("accountMode", accountMode)
             .put("priceConfidence", if (price != null) "UNIQUE_VISIBLE_TEXT_VALUE" else "UNKNOWN")
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_LAST_OBSERVATION, snapshot.toString()).apply()
