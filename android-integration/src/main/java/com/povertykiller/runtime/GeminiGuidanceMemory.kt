@@ -282,8 +282,22 @@ class GeminiGuidanceMemory(context: Context) {
             .put("dispatch", dispatchDetail.take(240))
             .put("verification", verificationDetail.take(240)))
         while (history.length() > MAX_VERIFIED_PROCEDURES) history.remove(0)
-        return prefs.edit().putString(KEY_VERIFIED_PROCEDURES, history.toString()).commit()
+        val saved = prefs.edit().putString(KEY_VERIFIED_PROCEDURES, history.toString()).commit()
+        if (saved) {
+            BodyLearningEngine.recordLesson(
+                appContext,
+                "GEMINI VERIFIED MT5 PROCEDURE: ${dispatchDetail.take(240)} Result: ${verificationDetail.take(240)}",
+                source = "GEMINI_WORKER",
+                strategyId = "VERIFIED_MT5_UI_PROCEDURE",
+                evidence = "Owner-authorized command=${commandId.take(80)}; symbol=${symbol.uppercase()}; timeframe=${timeframe.uppercase()}; verifiedAtEpochMs=${verifiedAtEpochMs}."
+            )
+        }
+        return saved
     }
+
+    @Synchronized
+    fun recordWorkerLesson(lesson: String, strategyId: String, evidence: String = ""): String =
+        BodyLearningEngine.recordLesson(appContext, lesson, source = "GEMINI_WORKER", strategyId = strategyId, evidence = evidence)
 
     @Synchronized
     fun readVerifiedProcedures(): String {
