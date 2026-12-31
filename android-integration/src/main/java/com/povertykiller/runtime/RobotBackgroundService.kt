@@ -32,6 +32,7 @@ class RobotBackgroundService : Service() {
     @Volatile private var running = false
     private var screenTextRecognizer: BodyScreenTextRecognizer? = null
     @Volatile private var lastOcrSequence = 0L
+    @Volatile private var lastOcrAtMs = 0L
     private val ocrBusy = AtomicBoolean(false)
 
     /** Refreshes the bounded wake lock only while the Robot is actively running. */
@@ -58,8 +59,10 @@ class RobotBackgroundService : Service() {
             val recognizer = screenTextRecognizer
             if (frame != null) {
                 if (frame.sequence > lastOcrSequence && recognizer != null &&
-                    RobotLocalObservationEngine.shouldSample() && ocrBusy.compareAndSet(false, true)) {
+                    System.currentTimeMillis() - lastOcrAtMs >= LOCAL_OCR_INTERVAL_MS &&
+                    ocrBusy.compareAndSet(false, true)) {
                     lastOcrSequence = frame.sequence
+                    lastOcrAtMs = System.currentTimeMillis()
                     val packageName = Mt5RobotAccessibilityService.activePackage().ifBlank { "SCREEN_CAPTURE" }
                     try {
                         recognizer.recognize(frame.jpeg, onResult = { visibleText ->
@@ -218,6 +221,7 @@ class RobotBackgroundService : Service() {
         screenTextRecognizer?.close()
         screenTextRecognizer = null
         lastOcrSequence = 0L
+        lastOcrAtMs = 0L
         ocrBusy.set(false)
         try {
             if (wakeLock?.isHeld == true) wakeLock?.release()
@@ -256,5 +260,6 @@ class RobotBackgroundService : Service() {
         private const val NOTIFICATION_ID = 4102
         private const val WAKELOCK_REFRESH_MS = 10 * 60 * 1000L
         private const val BODY_OBSERVER_INTERVAL_MS = 200L
+        private const val LOCAL_OCR_INTERVAL_MS = 1_000L
     }
 }
