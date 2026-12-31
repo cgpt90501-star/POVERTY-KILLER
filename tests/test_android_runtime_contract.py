@@ -607,3 +607,21 @@ def test_floating_remote_starts_one_tap_automatic_mt5_demo_test():
     assert "ALL TESTS PASSED" in engine
     assert "automatic_test_active" in engine
     assert "queueTest(" not in overlay
+
+
+def test_robot_is_taught_chart_only_mt5_buy_sell_sl_tp_and_close_workflow():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    lesson = source("docs/MT5-CHART-ONLY-ROBOT-LESSON.md")
+    for phrase in (
+        "CHART-ONLY MT5 ANDROID ROBOT LESSON",
+        "Keep the user's candlestick chart",
+        "BUY: SL below entry and TP above entry",
+        "SELL: SL above entry and TP below entry",
+        "on-chart Close",
+        "preserve the visible symbol and configured volume",
+        "A gesture is not proof",
+    ):
+        assert phrase in brain
+        assert phrase in lesson
+    assert "Do not navigate to Quotes" in brain
+    assert "do not switch tabs as a workaround" in brain
