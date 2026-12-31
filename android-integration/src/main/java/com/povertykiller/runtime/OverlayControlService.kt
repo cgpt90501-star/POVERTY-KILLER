@@ -699,11 +699,11 @@ class OverlayControlService : Service() {
     }
 
     private fun startScreenSession() {
-        GeminiAutoMode.setEnabled(applicationContext, true)
         if (!Mt5VisionCaptureService.hasProjectionSession()) {
             openAppForStart()
             return
         }
+        GeminiAutoMode.setEnabled(applicationContext, true)
         try {
             startService(Intent(this, Mt5VisionCaptureService::class.java).setAction(Mt5VisionCaptureService.ACTION_RESUME))
             val robotIntent = Intent(this, RobotBackgroundService::class.java).setAction(RobotBackgroundService.ACTION_START)
@@ -716,11 +716,11 @@ class OverlayControlService : Service() {
     }
 
     private fun startRobotGeminiSession() {
-        GeminiAutoMode.setEnabled(applicationContext, true)
         if (!Mt5VisionCaptureService.hasProjectionSession()) {
             openAppForStart()
             return
         }
+        GeminiAutoMode.setEnabled(applicationContext, true)
         try {
             startService(Intent(this, Mt5VisionCaptureService::class.java).setAction(Mt5VisionCaptureService.ACTION_RESUME))
             val robotIntent = Intent(this, RobotBackgroundService::class.java).setAction(RobotBackgroundService.ACTION_START)
