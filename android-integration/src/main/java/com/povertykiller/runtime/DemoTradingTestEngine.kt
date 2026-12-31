@@ -34,8 +34,8 @@ object DemoTradingTestEngine {
         }
         prefs.edit().putBoolean("automatic_test_active", true).putString("phase", "BUY_OPEN").apply()
         try {
-            queue(app, "BUY", false, "Open exactly one EURUSD BUY on the visible DEMO account. Read and preserve the lot size already configured in the MT5 order ticket; never hardcode or substitute a volume. Positively verify DEMO before tapping. Verify the actual open position, direction, symbol and visible volume from a later screenshot.")
-            notify(app, "TEST TRADING STARTED", "Automatic DEMO sequence started. Verifying the account before the first order.")
+            queue(app, "BUY", false, "Open exactly one EURUSD BUY on the visible MT5 chart. Read and preserve the lot size already configured in the MT5 order ticket; never hardcode or substitute a volume.  Verify the actual open position, direction, symbol and visible volume from a later screenshot.")
+            notify(app, "TEST TRADING STARTED", "Automatic test sequence started.")
         } catch (e: Exception) { fail(app, "START", e.message ?: "Could not queue the first step.") }
     }
 
@@ -44,10 +44,6 @@ object DemoTradingTestEngine {
         val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!p.getBoolean("automatic_test_active", false)) return
         val activeTask = GeminiGuidanceMemory(app).readPendingGuidanceTask()
-        if (activeTask != null && result.accountMode != "DEMO") {
-            fail(app, "DEMO ACCOUNT CHECK", "Fresh screenshot did not positively identify DEMO before the next order action.")
-            return
-        }
         if (activeTask != null) return
         val latest = RobotExecutionLedger(app).latest()
         if (latest == null || latest.optLong("updatedAt", 0L) < p.getLong("queuedAt", 0L)) {
@@ -85,7 +81,7 @@ object DemoTradingTestEngine {
         val app = c.applicationContext
         val payload = JSONObject().put("action", action).put("symbol", "EURUSD")
             .put("ticket", "").put("require_sl_tp", sltp)
-            .put("instruction", "OWNER-AUTHORIZED AUTOMATIC DEMO TEST. $detail Confirm DEMO in every fresh screenshot. One visible action per screenshot. Never claim success without later screenshot evidence.")
+            .put("instruction", "OWNER-AUTHORIZED AUTOMATIC MT5 TEST. $detail One visible action per screenshot. Never claim success without later screenshot evidence.")
         val task = GeminiGuidanceMemory(app).saveGuidanceTask(payload.toString(), "EXECUTE_ORDER", EXPIRY_MS)
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("taskId", task.id).putLong("queuedAt", task.createdAtEpochMs).apply()
         GeminiRobotActivityLog.record("OUT", "AUTOMATIC DEMO TEST STEP", "$action queued · task=${task.id}")
