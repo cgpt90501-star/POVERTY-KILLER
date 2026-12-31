@@ -97,11 +97,23 @@ def test_body_ocr_samples_rolling_stream_without_overlapping_or_leaking_frames()
 
 
 
-def test_gemini_body_training_asks_50_questions_with_fresh_mt5_frames_for_two_minutes():
+def test_gemini_body_training_has_25_mt5_15_strategy_and_10_eyes_hands_questions():
     training = (RUNTIME / "GeminiBodyTrainingEngine.kt").read_text(encoding="utf-8")
     question_block = training.split("private val questions = listOf(", 1)[1].split("\n    )", 1)[0]
-    questions = [line for line in question_block.splitlines() if line.strip().startswith('"')]
+    questions = [line for line in question_block.splitlines() if line.strip().endswith(",")]
     assert len(questions) == 50
+    assert "in 0..24 -> \"MT5_UI_TRAINING\"" in training
+    assert "in 25..39 -> \"TRADING_STRATEGY_TRAINING\"" in training
+    assert "else -> \"BODY_EYES_HANDS_TRAINING\"" in training
+    strategy_questions = questions[25:40]
+    body_questions = questions[40:50]
+    assert any("EMA 50" in q for q in strategy_questions)
+    assert any("losing position" in q for q in strategy_questions)
+    assert any("Stop Loss" in q for q in strategy_questions)
+    assert any("WAIT" in q for q in strategy_questions)
+    assert any("fresh screenshot" in q for q in body_questions)
+    assert any("scroll" in q.lower() for q in body_questions)
+    assert any("screen recording" in q.lower() for q in body_questions)
     assert "SESSION_MINIMUM_MS = 120_000L" in training
     assert "if (stopRequested)" in training
     assert "QUESTION_INTERVAL_MS = 2_400L" in training
@@ -111,9 +123,8 @@ def test_gemini_body_training_asks_50_questions_with_fresh_mt5_frames_for_two_mi
     assert "Switch to MetaTrader 5" in training
     assert "inline_data" in training and "image/jpeg" in training
     assert "BodyLearningEngine.recordLesson(" in training
-    assert 'strategyId = "MT5_UI_TRAINING"' in training
+    assert "strategyId = category" in training
     assert "No MT5 action was sent." in training
-
 
 def test_gemini_training_is_read_only_and_cannot_issue_robot_or_trade_actions():
     training = (RUNTIME / "GeminiBodyTrainingEngine.kt").read_text(encoding="utf-8")
@@ -135,11 +146,11 @@ def test_stored_gemini_training_lessons_are_injected_into_future_brain_context()
     activity = read("app/src/main/java/com/povertykiller/app/MainActivity.kt")
     dashboard = read("app/src/main/assets/index.html")
     assert '"body_training_lessons"' in memory
-    assert "BodyLearningEngine.recentLessons(appContext, 50, \"MT5_UI_TRAINING\")" in memory
+    assert "BodyLearningEngine.recentLessons(appContext, 25, \"MT5_UI_TRAINING\")" in memory\n    assert "BodyLearningEngine.recentLessons(appContext, 15, \"TRADING_STRATEGY_TRAINING\")" in memory\n    assert "BodyLearningEngine.recentLessons(appContext, 10, \"BODY_EYES_HANDS_TRAINING\")" in memory
     assert "recent_gemini_decisions" in memory
     assert "strategyId: String? = null" in (RUNTIME / "BodyLearningEngine.kt").read_text(encoding="utf-8")
-    assert "body_training_lessons field contains stored Gemini visual MT5 training answers" in chat
-    assert "stored MT5 screen-training lessons" in vision
+    assert "25 MT5-control, 15 trading-strategy and 10 eyes/hands training sections" in chat
+    assert "stored Gemini body-training lessons" in vision
     assert "fun recordWorkerLesson(" in memory
     assert "guidanceMemory?.recordWorkerLesson(" in vision
     assert "strategyId = \"GEMINI_VISUAL_DECISION\"" in vision
@@ -147,7 +158,7 @@ def test_stored_gemini_training_lessons_are_injected_into_future_brain_context()
     assert "startGeminiBodyTraining" in activity
     assert "getGeminiBodyTrainingStatus" in activity
     assert "geminiTrainingButton" in dashboard
-    assert "TRAIN MT5 MEMORY" in dashboard
+    assert "TRAIN GEMINI BODY" in dashboard
     assert "STOP TRAINING" in dashboard
     assert read("dashboard-code/index.html") == read("app/src/main/assets/index.html")
 
