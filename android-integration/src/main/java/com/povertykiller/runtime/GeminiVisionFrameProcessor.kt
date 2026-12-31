@@ -418,6 +418,9 @@ class GeminiVisionFrameProcessor(
             val expectedTpPresent = expected.has("tp") && !expected.isNull("tp")
             val expectedSl = expected.optDouble("sl", Double.NaN)
             val expectedTp = expected.optDouble("tp", Double.NaN)
+            val requireSlTp = expected.optBoolean("require_sl_tp", false)
+            val requiredSlTpVisible = !requireSlTp ||
+                (verifiedSl.isFinite() && verifiedSl > 0.0 && verifiedTp.isFinite() && verifiedTp > 0.0)
             val symbolMatches = expectedSymbol.isNotBlank() && verifiedSymbol.equals(expectedSymbol, ignoreCase = true)
             val ticketMatches = expectedTicket.isBlank() || verifiedTicket == expectedTicket
             val lotMatches = !expectedLot.isFinite() || verifiedLot.isFinite() && kotlin.math.abs(verifiedLot - expectedLot) < 0.000001
@@ -431,7 +434,8 @@ class GeminiVisionFrameProcessor(
             }
             verifiedAction == expectedAction && symbolMatches && ticketMatches &&
                 (expectedAction != "CLOSE" || if (expectedTicket.isNotBlank()) ticketMatches else lotMatches) &&
-                (expectedAction == "CLOSE" || lotMatches) && slMatches && tpMatches && stateMatches
+                (expectedAction == "CLOSE" || lotMatches) && slMatches && tpMatches &&
+                requiredSlTpVisible && stateMatches
         } ?: true
         val identityOk = visible
         val decisionOk = decision in setOf("BUY", "SELL", "WAIT")
