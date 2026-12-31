@@ -1,31 +1,25 @@
-# POVERTY KILLER — AI integration boundary
+# Gemini integration boundary
 
-## Clean separation
+## Role separation
 
-POVERTY KILLER is an independent application. Its AI provider is intentionally
-unselected and unconfigured in this build. No provider credentials, model
-selection, prompt, or AI implementation are carried over from another app.
+Gemini is the visual reasoning worker. It receives separately scheduled still frames from the user-approved Android screen-capture session, analyses the visible MT5 chart, and may propose a WAIT or a visible-screen action. The Android runner is responsible for routing permitted actions through Accessibility and recording their outcomes.
 
-The Android MT5 observation pipeline, dashboard, Robot service, and manual
-controls remain separate from the AI provider. A future provider must implement
-the app's provider-neutral decision contract and consume only verified,
-fresh MT5 chart observations.
+The local Robot strategy is separate. It must calculate its own signal from independently extracted, verified candle evidence. It must not treat a Gemini decision as local strategy evidence.
 
-## Safety boundary
+## Execution truth
 
-- The AI may propose BUY, SELL, or WAIT and request additional chart views.
-- The deterministic risk gate validates proposals; it does not invent signals
-  or replace the AI's market judgement.
-- The Robot is a separate execution component and must not treat a proposal or
-  risk-gate acceptance as proof that an order was submitted.
-- DEMO identity, fresh evidence, risk limits, broker preflight, and actual MT5
-  confirmation are required before any execution can be reported.
-- Missing AI provider or missing evidence means WAIT and automatic trading
-  remains blocked.
+- A Gemini proposal is not an executed order.
+- An Accessibility dispatch accepted by Android is not proof of an MT5 action.
+- A fresh subsequent screen observation must verify the expected visible result.
+- An unresolved or uncertain command blocks new actions.
+- Missing API credentials, stale frames, unverified chart identity or ambiguous screen state must produce WAIT/no action.
 
-## What remains in this reset
+## Account and risk responsibility
 
-The existing compact dashboard, Android screen-capture permission flow,
-background Robot scaffolding, manual controls, and deterministic safety gate
-are retained. Only the previous provider/brain implementations and their
-provider-specific tests and documentation are removed.
+Gemini owns the account/risk protections assigned to it by the owner. Do not add a second set of account-protection rules to the local Robot strategy as part of unrelated integration work. The local strategy may validate only the evidence and strategy-specific conditions it needs to form a signal.
+
+## Current integration boundary
+
+PovertyKillerApplication installs GeminiVisionFrameProcessor and GeminiScreenRobotRunner. The API key is encrypted with Android Keystore on the device. The app must still verify that a key exists and that a real Gemini API request succeeds; object installation alone does not establish provider connectivity.
+
+The local Robot engine is implemented as a signal evaluator but is not yet connected to a live verified candle-evidence builder. No broker API, MQL5 EA, cTrader integration or external order gateway is used.
