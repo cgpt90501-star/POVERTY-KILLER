@@ -24,6 +24,9 @@ class ProjectionPermissionActivity : ComponentActivity() {
             try {
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
                 else startService(serviceIntent)
+                val robotIntent = Intent(this, RobotBackgroundService::class.java).setAction(RobotBackgroundService.ACTION_START)
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(robotIntent)
+                else startService(robotIntent)
             } catch (_: Exception) { }
         }
         finish()
