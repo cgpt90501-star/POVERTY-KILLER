@@ -137,7 +137,10 @@ class OverlayControlService : Service() {
         val savedY = prefs.getInt("overlay_y", dp(170))
         val initialX = if (savedX >= 0) savedX else (metrics.widthPixels - dp(94)).coerceAtLeast(dp(8))
         val chip = TextView(this).apply {
-            text = "PK  ●"
+            text = "PK"
+            val appIcon = packageManager.getApplicationIcon(packageName).mutate().apply { setBounds(0, 0, dp(31), dp(31)) }
+            setCompoundDrawables(null, appIcon, null, null)
+            compoundDrawablePadding = dp(1)
             textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFE7B5.toInt())
@@ -153,7 +156,7 @@ class OverlayControlService : Service() {
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
         val params = WindowManager.LayoutParams(
-            dp(86), dp(48), type,
+            dp(62), dp(66), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -311,10 +314,16 @@ class OverlayControlService : Service() {
             popup?.dismiss()
             startDemoTradingTest()
         }
-        root.addView(demoTestButton, LinearLayout.LayoutParams(-1, dp(39)))
-        val window = PopupWindow(root, dp(226), WindowManager.LayoutParams.WRAP_CONTENT, false).apply {
+        root.addView(demoTestButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
+        val ownerButton = menuButton("OWNER INSTRUCTION", 0xFF252017.toInt(), 0xFFF4D694.toInt()) { popup?.dismiss(); showOwnerInstructionEditor() }
+        root.addView(ownerButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
+        val fullAppButton = menuButton("OPEN FULL APPLICATION", 0xFF202A32.toInt(), 0xFFB9DDF5.toInt()) { popup?.dismiss(); startActivity(Intent(this@OverlayControlService, com.povertykiller.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
+        root.addView(fullAppButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
+        val closePanelButton = menuButton("MINIMISE REMOTE", 0xFF29231A.toInt(), 0xFFFFE7B5.toInt()) { popup?.dismiss() }
+        root.addView(closePanelButton, LinearLayout.LayoutParams(-1, dp(37)))
+        val window = PopupWindow(ScrollView(this).apply { isFillViewport = true; addView(root, ScrollView.LayoutParams(-1, -2)) }, min(dp(360), resources.displayMetrics.widthPixels - dp(20)), min((resources.displayMetrics.heightPixels * 0.78f).toInt(), dp(640)), false).apply {
             setBackgroundDrawable(rounded(0xFF17130C.toInt(), GOLD, 19))
-            isOutsideTouchable = true
+            isOutsideTouchable = false
             isFocusable = false
             isTouchable = true
             setClippingEnabled(true)
