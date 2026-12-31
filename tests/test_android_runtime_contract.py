@@ -134,9 +134,9 @@ def test_robot_execution_respects_owner_selected_account_and_requires_mt5_foregr
     assert "GeminiScreenRobotRunner(this)" in app
     assert "MT5 outcome still requires independent confirmation." in router
     assert "RobotBackgroundService.isRunning()" in runner
-    assert "result.accountMode != \"DEMO\"" in runner
+    assert "result.accountMode != \"DEMO\"" not in runner
     assert "The user selects the MT5 account" not in brain
-    assert "positively identify the account as DEMO" in brain
+    assert "positively identify the account as DEMO" not in brain
     assert "fun isRunning(): Boolean = activeInstance?.running == true" in service
 
 
@@ -637,7 +637,7 @@ def test_robot_is_taught_to_use_existing_mt5_ema_and_rsi_without_reconfiguring_c
     assert "EMA + RSI OWNER-CHART TRADING LESSON" in brain
     assert "never assume yellow/white identifies a period" in brain
     assert "One action per fresh screenshot" in brain
-    assert "DEMO only" in brain
+    assert "DEMO only" not in brain
 
 
 def test_optional_robot_trading_modes_are_independent_and_off_by_default():
@@ -662,7 +662,7 @@ def test_optional_robot_trading_modes_are_independent_and_off_by_default():
 def test_optional_robot_mode_profiles_cover_scalping_gold_and_professional_rules():
     modes = source("android-integration/src/main/java/com/povertykiller/runtime/BodyTradingModes.kt")
     lesson = source("docs/ROBOT-OPTIONAL-TRADING-MODES.md")
-    for phrase in ("XAUUSD", "M1", "M5", "M15", "EMA 20/50", "RSI 14", "tick size", "tick value", "DEMO only"):
+    for phrase in ("XAUUSD", "M1", "M5", "M15", "EMA 20/50", "RSI 14", "tick size", "tick value"):
         assert phrase in modes
     for phrase in ("H4", "H1", "M15", "EMA 50/200", "five-completed-candle", "conflict", "WAIT"):
         assert phrase in lesson
