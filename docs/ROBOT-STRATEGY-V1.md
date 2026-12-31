@@ -1,15 +1,18 @@
 # POVERTY KILLER Robot Strategy V1.0
 
-Status: trading strategy implementation baseline. The Robot does not restrict operation by DEMO/REAL account type. It is not a profit guarantee.
+Status: deterministic strategy assessment baseline. This is not a profit guarantee and does not itself execute trades.
 
-## Instrument and data cadence
-- Analyse the instrument currently selected on the visible MT5 chart; support FX pairs, metals and other instruments when their broker contract metadata is available.
-- H1 is the primary directional timeframe; H4 confirms or may be neutral, but a clearly opposing H4 trend blocks the trade.
+## Instrument and evidence
+
+- Analyse the instrument currently selected on the visible MT5 chart when its identity and contract metadata are verified.
+- H1 is the primary directional timeframe; H4 confirms or may be neutral, but a clearly opposing H4 trend blocks the setup.
 - M15 is the entry timeframe.
-- Use five completed H1 candles as the initial structure lookback when building support/resistance.
-- Evaluate a setup only once per newly completed M15 candle. Use the shared cTrader stream/cache and locally calculated indicators. Do not poll/download duplicate candles per engine.
+- Use five completed H1 candles as the initial structure lookback for support/resistance.
+- Evaluate once per newly completed M15 candle.
+- The current evaluator consumes a caller-supplied BodyMarketEvidence object. The live Android background path does not yet construct a complete verified OHLC series from the MT5 screen, so live local Robot decisions remain unavailable until that evidence path is completed.
 
 ## Indicators
+
 - EMA 50 and EMA 200 on H1/H4.
 - RSI 14 and ATR 14.
 - H1 support/resistance.
@@ -17,48 +20,32 @@ Status: trading strategy implementation baseline. The Robot does not restrict op
 - RSI BUY range 40-70 (preferred 45-65); SELL range 30-60 (preferred 35-55). RSI is supporting evidence, never a standalone trigger.
 
 ## Entry sequence
-1. Fresh market snapshot for the currently selected MT5 instrument.
-2. Approved EAT session and no major-news blackout.
-3. H1 trend and EMA alignment; H4 aligned or neutral, never strongly opposing.
-4. Meaningful H1 resistance break for BUY or support break for SELL.
-5. Break distance must exceed the adaptive floor: max(2 pips, 1.5 x spread, 0.15 x ATR14 in pips).
-6. Wait for at least one completed M15 retest/confirmation candle. A strong completed candle is enough; do not require two by default.
+
+1. Verify the currently selected MT5 symbol and timeframe from the visible chart.
+2. Require fresh completed candle evidence for the required timeframes.
+3. Require an approved EAT session and no major-news blackout when that context is supplied.
+4. Require H1 trend and EMA alignment; H4 aligned or neutral, never strongly opposing.
+5. Require a meaningful H1 resistance break for BUY or support break for SELL.
+6. Require at least one completed M15 retest/confirmation candle.
 7. BUY requires bullish M15 confirmation and RSI 40-70. SELL requires bearish confirmation and RSI 30-60.
-8. Reject chasing: distance from EMA50 must not exceed the smaller of 60 pips or 1.5 x ATR14, with a 12-pip minimum allowance.
-9. Reject entry if there is not enough room for at least 2R before the next important H1 structure.
+8. Reject chasing price far from EMA 50.
+9. Reject entry if there is not enough room for at least 2R before important H1 structure.
 
-## Stop loss and targets
-- Stop must be beyond the retest swing extreme.
-- Initial stop distance: 12-18 pips. If the correct structural stop does not fit, skip; never place an artificially tight stop.
-- Close 50% at 2R.
-- Target the remainder at 4R or an earlier significant H1 structure, whichever comes first.
+## Stops and targets
 
-## User-selected lot
-- The user chooses the lot in the dashboard. The engine must pass that exact lot through and must never silently resize it.
-- Validate against broker minimum, maximum and volume step.
-- Estimate loss at the proposed stop using broker-provided pip value per lot.
-- Reject the order candidate if the chosen lot would risk more than 1% of account equity. The user can choose a smaller lot and try again.
-- The trusted execution service must repeat the broker lot and risk checks before sending an order.
+The existing owner strategy specification is preserved in BodyStrategyLibrary. It uses a structural stop and the owner's configured stop/target rules. Do not silently change the user's configured volume, invent prices or add a new account-protection scheme as part of strategy integration.
 
-## Risk controls
-- Risk ceiling: 1% equity per trade.
-- Maximum 3 entries per day and 2 losing trades per day.
-- Stop new entries at -3% daily equity change or +4% daily profit protection.
-- Maximum one open position initially.
-- No martingale, no loss recovery doubling, no automatic lot increase.
-- Maximum 30-minute blackout around high-impact news.
-- The owner selects the MT5 account; the Robot does not inspect or gate trading by account type.
+## Account and execution responsibility
 
-## Data and execution safety
-- Robot strategy is pure decision logic; it does not connect to cTrader or submit orders.
-- AI, Robot and Manual modes share one market-data gateway, cached candles, locally calculated indicators and one server-side risk/execution service.
-- Deduplicate by symbol, strategy mode and completed M15 candle identifier.
-- A signal is only a candidate. Revalidate account identity, permissions, current quote, spread, SL/TP, volume, daily limits and idempotency at execution time.
-- Broker confirmation, not a button click or signal, determines whether an order was actually placed.
+The owner assigns account-level and trading-risk protections to Gemini. The local strategy evaluator must not be expanded with additional account protection rules. A local signal assessment is not execution authorization. Gemini and the visible MT5 action path must still verify the requested action from fresh screen evidence.
 
-## Trading validation plan
-- Unit tests for BUY, SELL, WAIT and all risk blocks.
-- Historical/backtest validation with realistic spread, commission, slippage and rejected orders.
-- Separate results for trending, ranging and high-volatility conditions.
-- Forward test on the owner's selected MT5 account and review of drawdown, average R, profit factor, missed entries, late entries and duplicate prevention.
-- Do not optimize settings on a tiny sample or use backtest performance as a guarantee of future results.
+## Execution and platform boundary
+
+- The Robot strategy is pure decision logic; it does not connect to cTrader or submit orders.
+- MT5 remains the visible trading surface. No broker API, MQL5 EA or external order gateway.
+- A signal is only a candidate. A tap or Accessibility callback is not proof of order placement.
+- Missing, stale or ambiguous evidence must return WAIT.
+
+## Validation
+
+Unit tests verify deterministic calculations and rejection of invalid evidence. Further validation requires known candle fixtures, realistic spread/slippage assumptions where applicable, forward observation, and target-phone MT5 tests. Passing code tests does not prove profitability.
