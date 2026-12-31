@@ -130,8 +130,7 @@ class GeminiVisionFrameProcessor(
             MT5 layouts vary: never assume a control or coordinate exists. Identify it from the
             current screenshot. If a required control is not exposed on the chart, WAIT and report
             the exact limitation; do not switch tabs as a workaround.
-            Before BUY/SELL, positively confirm DEMO in the current visible frame, preserve the
-            visible symbol and configured volume, and check the side. A one-click button may submit
+            Before BUY/SELL, positively confirm DEMO in the current visible frame, preserve the visible symbol and configured volume, and check the side. A one-click button may submit
             immediately, so verify all details before tapping. Send one visible action per fresh
             frame. After BUY or SELL, require a later screenshot showing the matching position,
             symbol, side and volume.
