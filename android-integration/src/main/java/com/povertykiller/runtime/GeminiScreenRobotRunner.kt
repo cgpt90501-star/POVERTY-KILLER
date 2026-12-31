@@ -56,6 +56,7 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             }
         }
         GeminiRobotActivityLog.record("IN", "ROBOT ← GEMINI", "Validated ${result.decision} analysis · ${result.timeframe.ifBlank { "screen inspection" }} · ${result.robotAction} · account=${result.accountMode}.")
+        DemoTradingTestEngine.onVisionResult(appContext, result)
     }
 
     override fun onVisionUnavailable(reason: String) {
