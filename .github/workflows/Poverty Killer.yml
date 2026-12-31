@@ -10,6 +10,7 @@ on:
       - boss-control-centre-reliability-2026-12-30
       - mt5-demo-press-test-2026-12-30
       - system-b-body-foundation-2026-12-30
+      - fix-floating-overlay-interaction-2026-12-31
   pull_request:
     branches: [main]
   workflow_dispatch:
