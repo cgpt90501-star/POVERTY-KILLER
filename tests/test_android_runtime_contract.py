@@ -581,3 +581,16 @@ def test_dashboard_connects_and_starts_system_b_without_gemini_credentials():
     assert "state.canStartAutomatic" in start
     assert "no trading orders are enabled in this body-only phase" in start
     assert "robotRunnerConfigured" not in status.split("val canStartAutomatic", 1)[1].split("fun blockers", 1)[0]
+
+
+def test_gemini_decision_and_watch_conditions_reach_robot_runtime():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    assert 'parsed.optString("decision", "WAIT").trim().uppercase()' in brain
+    assert 'takeIf { it in setOf("BUY", "SELL", "WAIT") } ?: "WAIT"' in brain
+    assert 'parsed.optJSONArray("watch_conditions")' in brain
+    assert 'RobotWatchCondition(' in brain
+    assert 'watchConditions = if (accepted) watchConditions else emptyList()' in brain
+    assert 'RobotLocalObservationEngine.replaceWatchConditions(appContext, result.watchConditions)' in runner
+    assert 'requestedCaptureDelayMs.coerceIn(1_000L, 120_000L)' in brain
+    assert 'else 120_000L' not in brain
