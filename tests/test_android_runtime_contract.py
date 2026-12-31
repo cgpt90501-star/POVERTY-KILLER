@@ -914,6 +914,6 @@ def test_mt5_action_router_uses_live_accessibility_window_not_stale_package_even
     accessibility = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
     router = source("android-integration/src/main/java/com/povertykiller/runtime/RobotInstructionRouter.kt")
     active_package = accessibility.split("fun activePackage(): String", 1)[1].split("fun readVisibleText", 1)[0]
-    assert "rootInActiveWindow?.packageName?.toString()" in active_package
+    assert "service.rootInActiveWindow" in active_package
     assert 'Mt5RobotAccessibilityService.activePackage() != instruction.targetPackage' in router
     assert 'return ""' in active_package
