@@ -122,6 +122,7 @@ class OverlayControlService : Service() {
             showBubble()
             if (bubble?.isAttachedToWindow == true) {
                 activeInstance = this
+                overlayAttached = true
                 prefs.edit().putBoolean("overlay_enabled", true).putString(KEY_LAST_ERROR, "").apply()
                 Log.i(TAG, "Floating oval attached and ready for touch input.")
                 ObservingTradingProcessOverlay.restoreIfRequested(applicationContext)
@@ -129,6 +130,7 @@ class OverlayControlService : Service() {
                 val reason = prefs.getString(KEY_LAST_ERROR, null)
                     ?: "Floating oval window did not attach. Check Android overlay permission."
                 Log.e(TAG, reason)
+                overlayAttached = false
                 prefs.edit().putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
                 stopForeground(true)
                 stopSelf()
@@ -136,6 +138,7 @@ class OverlayControlService : Service() {
         } catch (error: Exception) {
             val reason = "Floating control startup failed: ${error.javaClass.simpleName}: ${error.message ?: "no details"}"
             Log.e(TAG, reason, error)
+            overlayAttached = false
             prefs.edit().putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
             try { stopForeground(true) } catch (_: Exception) { }
             stopSelf()
@@ -232,6 +235,7 @@ class OverlayControlService : Service() {
             Toast.makeText(this, "Floating control could not attach: ${error.javaClass.simpleName}", Toast.LENGTH_LONG).show()
             bubble = null
             bubbleParams = null
+            overlayAttached = false
             val reason = "Floating oval could not attach: ${error.javaClass.simpleName}: ${error.message ?: "no details"}"
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
@@ -1075,6 +1079,7 @@ class OverlayControlService : Service() {
     }
 
     override fun onDestroy() {
+        overlayAttached = false
         if (activeInstance === this) activeInstance = null
         handler.removeCallbacksAndMessages(null)
         try { monitorPopup?.dismiss() } catch (_: Exception) { }
@@ -1125,6 +1130,7 @@ class OverlayControlService : Service() {
             }
             activeInstance = this
         }
+        overlayAttached = bubble?.isAttachedToWindow == true && wm != null
         return START_STICKY
     }
 
@@ -1136,13 +1142,13 @@ class OverlayControlService : Service() {
         private const val NOTIFICATION_ID = 4103
         private const val KEY_LAST_ERROR = "overlay_last_error"
         @Volatile private var activityMonitorVisible = false
+        // Read by the WebView JavaScript bridge's background thread. Never inspect Android Views here.
+        @Volatile private var overlayAttached = false
         @Volatile private var activeInstance: OverlayControlService? = null
         @JvmStatic fun isActivityMonitorVisible(): Boolean = activityMonitorVisible
         /** True only while the service owns an attached floating bubble window. */
-        @JvmStatic fun isRunning(): Boolean {
-            val service = activeInstance ?: return false
-            return service.bubble?.isAttachedToWindow == true && service.wm != null
-        }
+        /** Thread-safe snapshot of the bubble attachment, updated only by the service lifecycle. */
+        @JvmStatic fun isRunning(): Boolean = overlayAttached
         @JvmStatic fun lastError(context: android.content.Context): String =
             context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
                 .getString(KEY_LAST_ERROR, "").orEmpty()
