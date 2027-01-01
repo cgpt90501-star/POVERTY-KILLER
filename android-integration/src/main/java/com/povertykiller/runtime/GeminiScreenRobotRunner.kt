@@ -100,17 +100,22 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             )
             return
         }
-        if (automaticTradingMode && activeTestTask == null && !chatControlTask &&
-            result.decision in setOf("BUY", "SELL") &&
-            result.robotAction in setOf("TAP", "SWIPE", "TYPE_TEXT")
+        val requestedEntryDirection = if (activeTestTask != null) {
+            try {
+                org.json.JSONObject(activeTestTask.instruction).optString("action").uppercase()
+            } catch (_: Exception) { "" }
+        } else result.decision
+        if (!chatControlTask && requestedEntryDirection in setOf("BUY", "SELL") &&
+            (activeTestTask != null || automaticTradingMode) &&
+            (activeTestTask != null || result.robotAction in setOf("TAP", "SWIPE", "TYPE_TEXT"))
         ) {
             val localBlock = BodyRuntimeCoordinator.localExecutionApproval(
-                result.symbol, result.decision, now
+                result.symbol, requestedEntryDirection, now
             )
             if (localBlock != null) {
                 GeminiRobotActivityLog.record(
                     "BLOCKED", "LOCAL STRATEGY VETO",
-                    "Gemini proposed ${result.decision}, but the independent local strategy did not approve: $localBlock"
+                    "Requested $requestedEntryDirection, but the independent local strategy did not approve: $localBlock"
                 )
                 PovertyKillerRuntimeStatus.setRobotRunning(
                     true, "Local strategy protection: $localBlock"
