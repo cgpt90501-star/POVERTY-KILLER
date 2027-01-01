@@ -389,10 +389,6 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
         }
     }
 
-    private companion object {
-        private const val MAX_MARKET_HISTORY_ENTRIES = 80
-    }
-
     private inner class ObservingDisplay(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private fun frame(): Bitmap? {
@@ -503,6 +499,7 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
     }
 
     companion object {
+        private const val MAX_MARKET_HISTORY_ENTRIES = 80
         private const val TAG = "PkObservingOverlay"
         private const val KEY_ENABLED = "observing_process_overlay_enabled"
         private const val KEY_X = "observing_process_overlay_x"
