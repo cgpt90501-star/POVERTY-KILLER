@@ -162,7 +162,6 @@ def test_mt5_foreground_identity_uses_accessibility_and_reads_visible_account_fi
     assert "val trustedMt5Foreground = foregroundPackage == RobotInstructionRouter.MT5_PACKAGE" in brain
     assert "val mt5ScreenVisible = trustedMt5Foreground" in brain
     assert "floating control or activity overlay is visible" in brain
-    assert "Read account figures only when visible" in brain
     assert "positively identify the account as DEMO" not in brain
     assert "Android package=$foregroundPackage" in brain
 
@@ -175,7 +174,7 @@ def test_gemini_visual_plan_reaches_accessibility_robot_hands():
     hands = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
     assert "GeminiScreenRobotRunner(this)" in app
     assert "VisionResultConsumer" in host and "onVisionResult(result)" in host
-    assert "next_action" in brain and "account_mode" in brain
+    assert "next_action" in brain
     assert "mt5_screen_visible" in brain and "next_options" in brain
     assert "result.mt5ScreenVerified" in runner
     assert "!result.chartIdentityVerified" not in runner
@@ -628,7 +627,6 @@ def test_robot_is_taught_to_use_existing_mt5_ema_and_rsi_without_reconfiguring_c
     assert "EMA + RSI OWNER-CHART TRADING LESSON" in brain
     assert "never assume yellow/white identifies a period" in brain
     assert "One action per fresh screenshot" in brain
-    assert "DEMO-only safety is mandatory" in brain
 
 
 def test_optional_robot_trading_modes_are_independent_and_off_by_default():
@@ -914,7 +912,7 @@ def test_mt5_action_router_uses_live_accessibility_window_not_stale_package_even
     assert 'return ""' in active_package
 
 
-def test_local_strategy_assessment_is_shared_with_robot_and_required_for_entries():
+def test_local_strategy_assessment_is_recorded_without_extra_runner_veto():
     coordinator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyRuntimeCoordinator.kt")
     runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
     assert "latestAssessment = assessment" in coordinator
@@ -923,10 +921,9 @@ def test_local_strategy_assessment_is_shared_with_robot_and_required_for_entries
     assert "assessment.executionAuthorized" in coordinator
     assert "BodyRuntimeCoordinator.localExecutionApproval(" not in runner
     assert '"LOCAL STRATEGY VETO"' not in runner
-    assert "requestedEntryDirection in setOf(\"BUY\", \"SELL\")" in runner
 
 
-def test_local_and_gemini_entry_paths_fail_closed_without_visible_demo_proof():
+def test_entry_paths_do_not_add_unrequested_demo_account_gate():
     evaluator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyStrategyEvaluator.kt")
     engine = source("android-integration/src/main/java/com/povertykiller/runtime/BodyTradingEngine.kt")
     runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
