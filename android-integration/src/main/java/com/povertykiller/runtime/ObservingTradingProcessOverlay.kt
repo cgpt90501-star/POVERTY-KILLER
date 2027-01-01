@@ -162,9 +162,9 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
                     setPadding(dp(7), dp(7), dp(7), dp(7))
                     typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 }
-                addView(marketText, android.widget.ScrollView.LayoutParams(
-                    android.widget.ScrollView.LayoutParams.MATCH_PARENT,
-                    android.widget.ScrollView.LayoutParams.WRAP_CONTENT
+                addView(marketText, android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
                 ))
             }.also {
                 marketParams = params(width - split - dp(8), height - dp(64), x + split + dp(3), y + dp(40), true)
