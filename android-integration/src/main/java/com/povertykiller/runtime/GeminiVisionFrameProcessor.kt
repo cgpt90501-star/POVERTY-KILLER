@@ -200,6 +200,21 @@ class GeminiVisionFrameProcessor(
               foreground even when a floating control or activity overlay is visible. Do not call
               that screen ChatGPT, Downloads, or another app merely because an overlay contains text.
             - Still inspect the image to decide whether the actual chart and its details are readable.
+            - Separate the MT5 chart from Poverty Killer floating controls, the observing panel,
+              Android status/navigation bars and any chat/notification overlays. Never interpret
+              overlay text as prices, candles or indicator values. State which chart regions are obscured.
+            - Read the visible candlesticks, price/time scales and indicator panels independently.
+              Report only swing highs/lows and support/resistance that can be located in visible price
+              action. Do not infer hidden candles or fabricate OHLC values.
+            - Describe market structure using higher-high/higher-low, lower-high/lower-low, range,
+              or unclear only when supported by visible completed swings. Mark unconfirmed swings.
+            - Read EMA periods from visible labels; never guess a line's period from its colour.
+              Read RSI period/value only when legible. Distinguish indicator evidence from inference.
+            - Return the requested chart_readability, trend_structure, swing_highs, swing_lows,
+              support_levels, resistance_levels, ema_summary, rsi_summary, signal_status,
+              entry_level, stop_loss_level, take_profit_level and overlay_regions fields.
+            - If chart content is obscured, too small, cropped or unreadable, report PARTIAL/OBSCURED/
+              UNREADABLE and decision WAIT. Never call a chart clear merely because MT5 is foreground.
             - If the package does not match, do not claim MT5 is foreground and do not direct Robot actions.
 
             EVIDENCE RULES:
@@ -371,6 +386,19 @@ class GeminiVisionFrameProcessor(
             visible MT5 text and the selected chart; do not invent hidden feed data. If a condition
             cannot be monitored locally, request a sensible next observation time instead.)
             invalidation (short string),
+            chart_readability (CLEAR,PARTIAL,OBSCURED,UNREADABLE),
+            trend_structure (short evidence-based description of trend and market structure),
+            swing_highs (visible confirmed swing-high prices or NONE),
+            swing_lows (visible confirmed swing-low prices or NONE),
+            support_levels (visible confirmed support prices or NONE),
+            resistance_levels (visible confirmed resistance prices or NONE),
+            ema_summary (visible EMA labels, values and relationship, or NOT READABLE),
+            rsi_summary (visible RSI period/value and interpretation, or NOT READABLE),
+            signal_status (BUY,SELL,WAIT or SETUP FORMING),
+            entry_level (exact visible/derived price only when justified, otherwise NONE),
+            stop_loss_level (exact structurally justified price or NONE),
+            take_profit_level (exact structurally justified price or NONE),
+            overlay_regions (short description of app overlays and regions they obscure),
             setup_strength (weak,moderate,strong,unknown),
             next_action (WAIT,TAP,SWIPE,TYPE_TEXT),
             action_x (number 0..1), action_y (number 0..1), action_end_x (number 0..1),
@@ -390,7 +418,10 @@ class GeminiVisionFrameProcessor(
             No markdown fences and no extra fields.
         """.trimIndent()
         val parsed = try {
-            JSONObject(extractText(request(prompt, jpeg))).also { GeminiRobotActivityLog.record("IN", "GEMINI ANALYSIS", "Gemini returned a structured observation for frame #$frameNumber.") }
+            JSONObject(extractText(request(prompt, jpeg))).also {
+                ChartAnalysisSnapshot.update(it)
+                GeminiRobotActivityLog.record("IN", "GEMINI ANALYSIS", "Gemini returned a structured chart and market-structure observation for frame #$frameNumber.")
+            }
         } catch (error: Exception) {
             GeminiRobotActivityLog.record("IN", "GEMINI ERROR", (error.message ?: error.javaClass.simpleName).take(260))
             throw error
