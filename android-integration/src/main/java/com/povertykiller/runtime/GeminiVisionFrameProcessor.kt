@@ -213,6 +213,26 @@ class GeminiVisionFrameProcessor(
             - Return the requested chart_readability, trend_structure, swing_highs, swing_lows,
               support_levels, resistance_levels, ema_summary, rsi_summary, signal_status,
               entry_level, stop_loss_level, take_profit_level and overlay_regions fields.
+            - The owner-facing observation chart is a cropped live copy of the existing Android screen-recording
+              frames. Its source crop is the full screenshot width and vertical range 14.5% through 79.0%.
+              The crop contains the MT5 price chart and lower indicator pane. Base chart annotations only
+              on this crop, not on phone controls, status/navigation bars, floating panels or buy/sell widgets.
+            - The copied candles and indicator pixels are rendered from the existing recording stream by
+              Android. You must NEVER create, redraw, recolour, smooth, replace or fabricate candles or EMA/RSI
+              lines. Your role is analysis and temporary vector annotations drawn on top of the untouched copy.
+            - Return chart_annotations as an array of at most 12 temporary objects. Each object has:
+              kind (HORIZONTAL_LINE, TREND_LINE, MARKER or LABEL), x1 and y1 normalized 0..1 relative
+              to the cropped chart image, x2 and y2 normalized 0..1 for TREND_LINE only, direction
+              (BUY, SELL or NEUTRAL), and a short label. Use HORIZONTAL_LINE for evidence-backed support/
+              resistance, TREND_LINE for a visible trendline or structure boundary, MARKER for a confirmed
+              swing point or a specific setup candle, and LABEL for a concise chart note. Do not annotate
+              every candle. Use only coordinates that map to visible chart evidence; do not guess prices
+              or place labels on hidden regions. Return [] when no useful annotation is justified.
+            - Annotations are temporary: replace the prior annotation set with the current evidence on
+              every analysis. Remove a line/marker when its structure is broken, invalidated or no longer
+              visible. Never keep stale levels merely because they appeared in previous analysis.
+            - The right information panel is for current market context, current opportunity, EMA/RSI,
+              and the reason for BUY/SELL/WAIT. Keep it concise and update it as the chart changes.
             - If chart content is obscured, too small, cropped or unreadable, report PARTIAL/OBSCURED/
               UNREADABLE and decision WAIT. Never call a chart clear merely because MT5 is foreground.
             - If the package does not match, do not claim MT5 is foreground and do not direct Robot actions.
@@ -399,6 +419,8 @@ class GeminiVisionFrameProcessor(
             stop_loss_level (exact structurally justified price or NONE),
             take_profit_level (exact structurally justified price or NONE),
             overlay_regions (short description of app overlays and regions they obscure),
+            chart_annotations (array of up to 12 objects: kind, x1, y1, x2, y2, direction, label;
+            coordinates normalized relative to the cropped live chart; [] when no justified annotations),
             setup_strength (weak,moderate,strong,unknown),
             next_action (WAIT,TAP,SWIPE,TYPE_TEXT),
             action_x (number 0..1), action_y (number 0..1), action_end_x (number 0..1),
