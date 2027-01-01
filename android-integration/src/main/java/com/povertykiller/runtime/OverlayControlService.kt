@@ -1113,10 +1113,12 @@ class OverlayControlService : Service() {
                     val attached = bubble?.isAttachedToWindow == true && wm != null
                     overlayAttached = attached
                     if (attached) {
+                        overlayAttached = true
                         activeInstance = this
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putBoolean("overlay_enabled", true).putString(KEY_LAST_ERROR, "").apply()
                         Log.i(TAG, "Square floating control attached and ready for touch input.")
+                        ObservingTradingProcessOverlay.restoreIfRequested(applicationContext)
                     } else {
                         val reason = getSharedPreferences(PREFS, MODE_PRIVATE)
                             .getString(KEY_LAST_ERROR, null) ?: "Floating control window did not attach after the layout pass."
