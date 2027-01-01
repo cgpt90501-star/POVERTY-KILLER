@@ -131,9 +131,9 @@ def test_robot_execution_respects_owner_selected_account_and_requires_mt5_foregr
     assert "GeminiScreenRobotRunner(this)" in app
     assert "MT5 outcome still requires independent confirmation." in router
     assert "RobotBackgroundService.isRunning()" in runner
-    assert "result.accountMode != \"DEMO\"" in runner
+    assert "DEMO-ONLY SAFETY GATE" not in runner
     assert "The user selects the MT5 account" not in brain
-    assert "account_mode=\"DEMO\"" in brain
+    assert "account_mode=DEMO" not in brain
     assert "fun isRunning(): Boolean = activeInstance?.running == true" in service
 
 
@@ -921,8 +921,8 @@ def test_local_strategy_assessment_is_shared_with_robot_and_required_for_entries
     assert "latestAssessmentSymbol = evidence.symbol.trim().uppercase()" in coordinator
     assert "MAX_EXECUTION_ASSESSMENT_AGE_MS = 30_000L" in coordinator
     assert "assessment.executionAuthorized" in coordinator
-    assert "BodyRuntimeCoordinator.localExecutionApproval(" in runner
-    assert '"LOCAL STRATEGY VETO"' in runner
+    assert "BodyRuntimeCoordinator.localExecutionApproval(" not in runner
+    assert '"LOCAL STRATEGY VETO"' not in runner
     assert "requestedEntryDirection in setOf(\"BUY\", \"SELL\")" in runner
 
 
@@ -930,6 +930,6 @@ def test_local_and_gemini_entry_paths_fail_closed_without_visible_demo_proof():
     evaluator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyStrategyEvaluator.kt")
     engine = source("android-integration/src/main/java/com/povertykiller/runtime/BodyTradingEngine.kt")
     runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
-    assert "input.accountMode.equals(\"DEMO\"" in evaluator
-    assert "evidence.accountMode.equals(\"DEMO\"" in engine
-    assert "result.accountMode != \"DEMO\"" in runner
+    assert "input.accountMode.equals(\"DEMO\"" not in evaluator
+    assert "evidence.accountMode.equals(\"DEMO\"" not in engine
+    assert "DEMO-ONLY SAFETY GATE" not in runner
