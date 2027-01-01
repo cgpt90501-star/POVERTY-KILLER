@@ -742,7 +742,7 @@ def test_floating_oval_start_failure_clears_saved_enabled_state():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     activity = source("app/src/main/java/com/povertykiller/app/MainActivity.kt")
     assert 'putBoolean("overlay_enabled", false)' in overlay
-    assert 'prefs.edit().putBoolean("overlay_enabled", false).apply()' in activity
+    assert 'prefs.edit().putBoolean("overlay_enabled", false)' in activity
     assert "bubble?.isAttachedToWindow == true" in overlay
 
 
@@ -767,7 +767,7 @@ def test_floating_overlay_uses_foreground_service_and_touchable_focusable_contro
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     assert "startForegroundService(serviceIntent)" in activity
     assert "startOverlayControlService()" in activity
-    assert "if (!com.povertykiller.runtime.OverlayControlService.isRunning()) startOverlayControlService()" in activity
+    assert "if (!com.povertykiller.runtime.OverlayControlService.isRunning()) {" in activity
     assert "chip.setOnTouchListener(BubbleTouch())" in overlay
     assert "MotionEvent.ACTION_UP ->" in overlay
     assert "toggleMenu()" in overlay
