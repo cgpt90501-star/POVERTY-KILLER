@@ -26,6 +26,7 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
@@ -350,7 +351,39 @@ class OverlayControlService : Service() {
         root.addView(aiIndicator)
         root.addView(robotIndicator, LinearLayout.LayoutParams(-1, dp(22)).apply { bottomMargin = dp(8) })
 
-        val pages = FrameLayout(this).apply {
+        val pages = object : FrameLayout(this) {
+            private var downX = 0f
+            private var downY = 0f
+            private var horizontalSwipe = false
+            override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = event.x
+                        downY = event.y
+                        horizontalSwipe = false
+                        return false
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = event.x - downX
+                        val dy = event.y - downY
+                        if (kotlin.math.abs(dx) > dp(48) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
+                            horizontalSwipe = true
+                            return true
+                        }
+                    }
+                }
+                return false
+            }
+            override fun onTouchEvent(event: MotionEvent): Boolean {
+                if (event.actionMasked == MotionEvent.ACTION_UP && horizontalSwipe) {
+                    showMenuPage(if (event.x - downX < 0) 1 else 0)
+                    horizontalSwipe = false
+                    return true
+                }
+                if (event.actionMasked == MotionEvent.ACTION_CANCEL) horizontalSwipe = false
+                return horizontalSwipe
+            }
+        }.apply {
             minimumHeight = dp(174)
             isFocusable = false
         }
@@ -365,7 +398,7 @@ class OverlayControlService : Service() {
         menuPageOne = first
         menuPageTwo = second
 
-        fun addGridButton(page: LinearLayout, label: String, fill: Int, ink: Int, action: () -> Unit) {
+        fun addGridButton(page: LinearLayout, label: String, fill: Int, ink: Int, action: () -> Unit): TextView {
             val button = menuButton(label, fill, ink, action).apply {
                 textSize = 10f
                 minHeight = dp(48)
@@ -383,14 +416,15 @@ class OverlayControlService : Service() {
             } else {
                 row.addView(button, LinearLayout.LayoutParams(0, -1, 1f).apply { leftMargin = dp(4) })
             }
+            return button
         }
 
-        addGridButton(first, "▶  START ROBOT", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
+        startButton = addGridButton(first, "▶  START ROBOT", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
             GeminiRobotActivityLog.record("IN", "REMOTE BUTTON", "START ROBOT tapped.")
             startRobotGeminiSession()
             updateMenuState()
         }
-        addGridButton(first, "Ⅱ  PAUSE", 0xFF351414.toInt(), 0xFFFFB7B7.toInt()) {
+        stopButton = addGridButton(first, "Ⅱ  PAUSE", 0xFF351414.toInt(), 0xFFFFB7B7.toInt()) {
             stopSession()
             updateMenuState()
         }
@@ -461,26 +495,9 @@ class OverlayControlService : Service() {
         navigation.addView(menuNext, LinearLayout.LayoutParams(dp(48), dp(36)))
         root.addView(navigation, LinearLayout.LayoutParams(-1, dp(41)))
 
-        var swipeDownX = 0f
-        var swipeDownY = 0f
-        root.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { swipeDownX = event.rawX; swipeDownY = event.rawY; false }
-                MotionEvent.ACTION_UP -> {
-                    val dx = event.rawX - swipeDownX
-                    val dy = event.rawY - swipeDownY
-                    if (kotlin.math.abs(dx) > dp(48) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
-                        showMenuPage(if (dx < 0) 1 else 0)
-                    }
-                    false
-                }
-                else -> false
-            }
-        }
-
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            isVerticalScrollBarEnabled = false
+            isVerticalScrollBarEnabled = true
             overScrollMode = View.OVER_SCROLL_NEVER
             addView(root, android.view.ViewGroup.LayoutParams(-1, -2))
         }
@@ -525,11 +542,11 @@ class OverlayControlService : Service() {
             handler.postDelayed(refresh, 900)
             GeminiRobotActivityLog.record("IN", "REMOTE PANEL OPENED", "AssistiveTouch-style two-page control panel opened.")
         } catch (error: Exception) {
-            Log.e(TAG, "Unable to show floating remote panel", error)
+            Log.e(TAG, "Unable to show floating control centre", error)
             try { window.dismiss() } catch (_: Exception) { }
             if (popup === window) popup = null
             GeminiRobotActivityLog.record("FAILED", "REMOTE PANEL OPEN", error.message ?: error.javaClass.simpleName)
-            Toast.makeText(this, "Remote panel could not open: ${error.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Control centre could not open: ${error.javaClass.simpleName}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -628,8 +645,8 @@ class OverlayControlService : Service() {
         val active = state.captureActive
         val mindset = GeminiGuidanceMemory(applicationContext).readApprovedMindset()
         val latestCommand = RobotExecutionLedger(applicationContext).latest()
-        startButton?.isEnabled = !active
-        startButton?.alpha = if (active) 0.45f else 1f
+        startButton?.isEnabled = !state.robotRunning
+        startButton?.alpha = if (state.robotRunning) 0.45f else 1f
         stopButton?.isEnabled = active || state.robotRunning
         stopButton?.alpha = if (active || state.robotRunning) 1f else 0.45f
         voiceButton?.text = if (VoiceConversationService.isRunning()) "STOP VOICE" else "VOICE TALK"
