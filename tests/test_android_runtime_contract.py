@@ -688,7 +688,7 @@ def test_robot_scalping_and_professional_modes_reach_local_strategy_engine():
     assert "BodyStrategyEvaluator.assess(evidence)" in engine
     assert "Both selected modes must independently agree" in engine
     assert "BodyTradingEngine.assess(context, evidence)" in coordinator
-    assert "executionAuthorized = false" in engine
+    assert "executionAuthorized = true" in engine
     assert "val m1: List<BodyCandle> = emptyList()" in evaluator
     assert "val m5: List<BodyCandle> = emptyList()" in evaluator
 
@@ -697,7 +697,7 @@ def test_combined_robot_modes_require_same_non_wait_direction():
     engine = source("android-integration/src/main/java/com/povertykiller/runtime/BodyTradingEngine.kt")
     assert 'scalp.decision == professional.decision && scalp.decision != "WAIT"' in engine
     assert 'else "WAIT"' in engine
-    assert "executionAuthorized = false" in engine
+    assert "executionAuthorized = true" in engine
 
 
 def test_robot_risk_gate_uses_broker_tick_value_account_equity_and_existing_mt5_volume():
@@ -710,7 +710,7 @@ def test_robot_risk_gate_uses_broker_tick_value_account_equity_and_existing_mt5_
     assert "input.configuredVolume" in risk and "input.accountEquity" in risk
     assert "riskPercent(input, stopPips)" in evaluator
     assert "riskPercent(input, stop)" in engine
-    assert "executionAuthorized = false" in engine
+    assert "executionAuthorized = true" in engine
 
 
 def test_both_optional_robot_modes_block_when_either_strategy_waits_or_disagrees():
@@ -912,3 +912,15 @@ def test_mt5_action_router_uses_live_accessibility_window_not_stale_package_even
     assert "service.rootInActiveWindow" in active_package
     assert 'Mt5RobotAccessibilityService.activePackage() != instruction.targetPackage' in router
     assert 'return ""' in active_package
+
+
+def test_local_strategy_assessment_is_shared_with_robot_and_required_for_entries():
+    coordinator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyRuntimeCoordinator.kt")
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    assert "latestAssessment = assessment" in coordinator
+    assert "latestAssessmentSymbol = evidence.symbol.trim().uppercase()" in coordinator
+    assert "MAX_EXECUTION_ASSESSMENT_AGE_MS = 30_000L" in coordinator
+    assert "assessment.executionAuthorized" in coordinator
+    assert "BodyRuntimeCoordinator.localExecutionApproval(" in runner
+    assert '"LOCAL STRATEGY VETO"' in runner
+    assert "requestedEntryDirection in setOf(\"BUY\", \"SELL\")" in runner
