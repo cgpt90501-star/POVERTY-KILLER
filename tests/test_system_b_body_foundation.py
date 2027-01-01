@@ -186,13 +186,13 @@ def test_floating_start_stop_pause_capture_without_reopening_permission_activity
 def test_floating_gemini_controls_and_voice_are_wired():
     overlay = read("OverlayControlService.kt")
     voice = read("VoiceConversationService.kt")
-    assert "GEMINI CONVERSATION" in overlay
-    assert "ROBOT + GEMINI WORKING" in overlay
-    assert "VOICE CONVERSATION" in overlay
-    assert "TEST TRADING" in overlay
+    assert "CHAT GEMINI" in overlay
+    assert "START ROBOT" in overlay
+    assert "CAPTURE NOW" in overlay
+    assert "JOURNAL" in overlay
+    assert "BUY  TEST" in overlay and "SELL  TEST" in overlay and "CLOSE  TEST" in overlay
+    assert "VoiceConversationService" in voice
     assert "geminiChat.send(spoken)" in voice
-
-
 def test_gemini_automatic_mode_considers_both_directions_without_account_type_gate():
     mode = read("GeminiAutoMode.kt")
     processor = read("GeminiVisionFrameProcessor.kt")
