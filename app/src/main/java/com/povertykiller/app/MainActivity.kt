@@ -154,8 +154,15 @@ class MainActivity : ComponentActivity() {
 
     private fun startOverlayControlService() {
         val serviceIntent = Intent(this, com.povertykiller.runtime.OverlayControlService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
-        else startService(serviceIntent)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
+            else startService(serviceIntent)
+        } catch (error: Exception) {
+            val reason = "Floating control could not start: ${error.javaClass.simpleName}: ${error.message ?: "no details"}"
+            getSharedPreferences("poverty_killer_settings", MODE_PRIVATE).edit()
+                .putBoolean("overlay_enabled", false).putString("overlay_last_error", reason).apply()
+            publishDashboardEvent("pk:connection-error", JSONObject().put("message", reason).toString())
+        }
     }
 
     private fun maybeStartPendingRobot() {
@@ -293,46 +300,49 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun getOverlayStatus(): String {
             val allowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this@MainActivity)
-            val requested = getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
-                .getBoolean("overlay_enabled", false)
+            val prefs = getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
+            val requested = prefs.getBoolean("overlay_enabled", false)
             val running = com.povertykiller.runtime.OverlayControlService.isRunning()
+            val lastError = com.povertykiller.runtime.OverlayControlService.lastError(this@MainActivity)
             return JSONObject().put("permissionGranted", allowed)
                 .put("enabled", requested && allowed && running)
                 .put("serviceRunning", running)
-                .put("requested", requested).toString()
+                .put("requested", requested)
+                .put("lastError", lastError).toString()
         }
 
         @JavascriptInterface
         fun setOverlayEnabled(enabled: Boolean): String {
             val prefs = getSharedPreferences("poverty_killer_settings", MODE_PRIVATE)
-            prefs.edit().putBoolean("overlay_enabled", enabled).apply()
             if (!enabled) {
-                stopService(Intent(this@MainActivity, com.povertykiller.runtime.OverlayControlService::class.java))
+                prefs.edit().putBoolean("overlay_enabled", false).putString("overlay_last_error", "").apply()
+                runOnUiThread {
+                    stopService(Intent(this@MainActivity, com.povertykiller.runtime.OverlayControlService::class.java))
+                    publishDashboardEvent("pk:runtime-status", runtimeJson().toString())
+                }
                 return JSONObject().put("ok", true).put("enabled", false)
                     .put("message", "Floating control disabled.").toString()
             }
+            prefs.edit().putBoolean("overlay_enabled", true).putString("overlay_last_error", "").apply()
             if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this@MainActivity)) {
                 return try {
-                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        android.net.Uri.parse("package:$packageName")))
+                    runOnUiThread {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            android.net.Uri.parse("package:$packageName")))
+                    }
                     JSONObject().put("ok", true).put("permissionRequired", true)
-                        .put("message", "Allow display over other apps. Return here; the floating ball will appear automatically.").toString()
+                        .put("requested", true)
+                        .put("message", "Allow display over other apps for Poverty Killer. Return to the app; it will start and verify the floating button.").toString()
                 } catch (error: Exception) {
-                    prefs.edit().putBoolean("overlay_enabled", false).apply()
-                    JSONObject().put("ok", false)
-                        .put("message", "Could not open overlay permission: ${error.javaClass.simpleName}").toString()
+                    val reason = "Could not open overlay permission: ${error.javaClass.simpleName}"
+                    prefs.edit().putBoolean("overlay_enabled", false).putString("overlay_last_error", reason).apply()
+                    JSONObject().put("ok", false).put("message", reason).toString()
                 }
             }
-            return try {
-                startOverlayControlService()
-                JSONObject().put("ok", true).put("enabled", false)
-                    .put("requested", true).put("pending", true)
-                    .put("message", "Starting the floating control. Its live window will be checked shortly.").toString()
-            } catch (error: Exception) {
-                prefs.edit().putBoolean("overlay_enabled", false).apply()
-                JSONObject().put("ok", false).put("enabled", false)
-                    .put("message", "Floating control could not start: ${error.javaClass.simpleName}").toString()
-            }
+            runOnUiThread { startOverlayControlService() }
+            return JSONObject().put("ok", true).put("enabled", false)
+                .put("requested", true).put("pending", true)
+                .put("message", "Starting the floating control. The app will report whether the bubble actually attached.").toString()
         }
 
         @JavascriptInterface
@@ -552,15 +562,13 @@ class MainActivity : ComponentActivity() {
         val overlayRequested = prefs.getBoolean("overlay_enabled", false)
         val overlayAllowed = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
         if (overlayRequested && overlayAllowed) {
-            try {
-                if (!com.povertykiller.runtime.OverlayControlService.isRunning()) startOverlayControlService()
-            } catch (error: Exception) {
-                prefs.edit().putBoolean("overlay_enabled", false).apply()
-                publishDashboardEvent("pk:connection-error", JSONObject()
-                    .put("message", "Floating control failed to start: ${error.javaClass.simpleName}. Check Display over other apps permission.")
-                    .toString())
+            if (!com.povertykiller.runtime.OverlayControlService.isRunning()) {
+                startOverlayControlService()
             }
-        } else if (!overlayRequested) {
+        } else if (overlayRequested) {
+            prefs.edit().putString("overlay_last_error",
+                "Android Display over other apps permission is OFF. Enable it for Poverty Killer.").apply()
+        } else {
             stopService(Intent(this, com.povertykiller.runtime.OverlayControlService::class.java))
         }
         if (::dashboard.isInitialized) {

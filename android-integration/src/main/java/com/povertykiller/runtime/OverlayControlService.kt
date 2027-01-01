@@ -107,8 +107,11 @@ class OverlayControlService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).apply()
+            val reason = "Android Display over other apps permission is OFF. Enable it for Poverty Killer, then return to the app."
+            Log.e(TAG, reason)
+            prefs.edit().putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
             stopSelf()
             return
         }
@@ -119,13 +122,22 @@ class OverlayControlService : Service() {
             showBubble()
             if (bubble?.isAttachedToWindow == true) {
                 activeInstance = this
+                prefs.edit().putBoolean("overlay_enabled", true).putString(KEY_LAST_ERROR, "").apply()
+                Log.i(TAG, "Floating oval attached and ready for touch input.")
                 ObservingTradingProcessOverlay.restoreIfRequested(applicationContext)
             } else {
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).apply()
+                val reason = prefs.getString(KEY_LAST_ERROR, null)
+                    ?: "Floating oval window did not attach. Check Android overlay permission."
+                Log.e(TAG, reason)
+                prefs.edit().putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
+                stopForeground(true)
                 stopSelf()
             }
-        } catch (_: Exception) {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).apply()
+        } catch (error: Exception) {
+            val reason = "Floating control startup failed: ${error.javaClass.simpleName}: ${error.message ?: "no details"}"
+            Log.e(TAG, reason, error)
+            prefs.edit().putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
+            try { stopForeground(true) } catch (_: Exception) { }
             stopSelf()
         }
     }
@@ -220,7 +232,9 @@ class OverlayControlService : Service() {
             Toast.makeText(this, "Floating control could not attach: ${error.javaClass.simpleName}", Toast.LENGTH_LONG).show()
             bubble = null
             bubbleParams = null
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).apply()
+            val reason = "Floating oval could not attach: ${error.javaClass.simpleName}: ${error.message ?: "no details"}"
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
             stopSelf()
         }
     }
@@ -1091,14 +1105,21 @@ class OverlayControlService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).apply()
+            val reason = "Android Display over other apps permission is OFF. Enable it for Poverty Killer, then return to the app."
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
+            Log.e(TAG, reason)
             stopSelf(startId)
             return START_NOT_STICKY
         }
         if (bubble?.isAttachedToWindow != true) {
             showBubble()
             if (bubble?.isAttachedToWindow != true) {
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).apply()
+                val reason = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getString(KEY_LAST_ERROR, null) ?: "Floating oval window is not attached."
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
+                Log.e(TAG, reason)
                 stopSelf(startId)
                 return START_NOT_STICKY
             }
@@ -1113,6 +1134,7 @@ class OverlayControlService : Service() {
         private const val PREFS = "poverty_killer_settings"
         private const val CHANNEL_ID = "pk_floating_control"
         private const val NOTIFICATION_ID = 4103
+        private const val KEY_LAST_ERROR = "overlay_last_error"
         @Volatile private var activityMonitorVisible = false
         @Volatile private var activeInstance: OverlayControlService? = null
         @JvmStatic fun isActivityMonitorVisible(): Boolean = activityMonitorVisible
@@ -1121,6 +1143,9 @@ class OverlayControlService : Service() {
             val service = activeInstance ?: return false
             return service.bubble?.isAttachedToWindow == true && service.wm != null
         }
+        @JvmStatic fun lastError(context: android.content.Context): String =
+            context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+                .getString(KEY_LAST_ERROR, "").orEmpty()
         @JvmStatic fun hidePanelsForCapture(): Boolean {
             val service = activeInstance ?: return false
             if (service.panelTemporarilyHidden) return false
