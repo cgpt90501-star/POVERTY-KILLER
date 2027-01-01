@@ -635,7 +635,6 @@ class GeminiVisionFrameProcessor(
                 }
                 if (watchFor.isNotBlank()) append(" · Watch: ").append(watchFor)
                 if (invalidation.isNotBlank()) append(" · Invalidation: ").append(invalidation)
-                append(" · Account: ").append(accountMode)
                 append(" · Robot: ").append(robotAction)
                 if (actionReason.isNotBlank()) append(" · Action: ").append(actionReason)
                 append(" · Visible order state: ").append(orderState)
