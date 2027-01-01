@@ -23,3 +23,19 @@ def test_body_start_session_does_not_require_gemini_key():
     assert "geminiKeyStore.hasKey()" not in start_session
     assert "visionPermissionFlow.request()" in start_session
     assert "Robot body will start independently" in start_session
+
+
+def test_recording_rejects_non_mt5_foreground_frames_before_encoding():
+    source = (
+        ROOT / "android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt"
+    ).read_text(encoding="utf-8")
+    block = source.split("private fun consumeRobotFrame", 1)[1].split("private fun startAsForeground", 1)[0]
+    gate = block.index("Mt5RobotAccessibilityService.activePackage()")
+    encode = block.index("Bitmap.createBitmap")
+    assert gate < encode
+    assert "foregroundPackage != RobotInstructionRouter.MT5_PACKAGE" in block
+    assert "BodyScreenRecordingBuffer.clear()" in block
+    assert "BodyScreenFrameCache.clear()" in block
+    assert "LatestMt5FrameCache.clear()" in block
+    assert '"NON-MT5 FRAME REJECTED"' in block
+    assert "No non-MT5 screen is stored or sent for chart analysis." in block
