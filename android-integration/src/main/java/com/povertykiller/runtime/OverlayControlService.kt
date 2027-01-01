@@ -260,13 +260,7 @@ class OverlayControlService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (moved) {
-                        val dx = event.rawX - downRawX
-                        val dy = event.rawY - downRawY
-                        if (kotlin.math.abs(dx) > dp(70) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
-                            if (dx < 0) showActivityMonitor() else showGuidanceChat()
-                        } else {
-                            snapBubbleToNearestEdge(view, params)
-                        }
+                        snapBubbleToNearestEdge(view, params)
                     } else {
                         view.performClick()
                         toggleMenu()
@@ -309,6 +303,12 @@ class OverlayControlService : Service() {
         animator.start()
     }
 
+    private var menuPageOne: LinearLayout? = null
+    private var menuPageTwo: LinearLayout? = null
+    private var menuPageIndicator: TextView? = null
+    private var menuPrevious: TextView? = null
+    private var menuNext: TextView? = null
+
     private fun toggleMenu() {
         if (popup?.isShowing == true) {
             popup?.dismiss()
@@ -318,110 +318,181 @@ class OverlayControlService : Service() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), dp(12), dp(13), dp(12))
             background = rounded(0xFF17130C.toInt(), GOLD, 19)
-            elevation = dp(16).toFloat()
+            elevation = dp(18).toFloat()
         }
         val title = TextView(this).apply {
-            text = "BOSS CONTROL CENTRE"
-            textSize = 13f
-            letterSpacing = .07f
+            text = "POVERTY KILLER REMOTE"
+            textSize = 14f
+            letterSpacing = .06f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             setTextColor(0xFFFFE7B5.toInt())
+            gravity = Gravity.CENTER
         }
         val subtitle = TextView(this).apply {
-            text = "POVERTY KILLER  •  MT5 CONTROL  •  USER-SELECTED ACCOUNT"
-            textSize = 8f
-            letterSpacing = .13f
+            text = "MT5 CONTROL · PAGE 1 OF 2"
+            textSize = 9f
+            letterSpacing = .10f
             setTextColor(0xFFC3A56A.toInt())
-            setPadding(0, dp(3), 0, dp(8))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(3), 0, dp(9))
         }
         statusText = TextView(this).apply {
             textSize = 9f
+            gravity = Gravity.CENTER
             setTextColor(0xFFD8C49B.toInt())
             setPadding(0, 0, 0, dp(7))
         }
         aiIndicator = indicatorText()
         robotIndicator = indicatorText()
-        startButton = menuButton("START", 0xFF493515.toInt(), 0xFFFFE7B5.toInt()) {
-            startScreenSession()
+        root.addView(title, LinearLayout.LayoutParams(-1, dp(24)))
+        root.addView(subtitle, LinearLayout.LayoutParams(-1, dp(22)))
+        root.addView(statusText)
+        root.addView(aiIndicator)
+        root.addView(robotIndicator, LinearLayout.LayoutParams(-1, dp(22)).apply { bottomMargin = dp(8) })
+
+        val pages = FrameLayout(this).apply {
+            minimumHeight = dp(174)
+            isFocusable = false
+        }
+        val first = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.VISIBLE
+        }
+        val second = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        menuPageOne = first
+        menuPageTwo = second
+
+        fun addGridButton(page: LinearLayout, label: String, fill: Int, ink: Int, action: () -> Unit) {
+            val button = menuButton(label, fill, ink, action).apply {
+                textSize = 10f
+                minHeight = dp(48)
+                maxLines = 2
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+            }
+            val row = page.getChildAt(page.childCount - 1) as? LinearLayout
+            if (row == null || row.childCount >= 2) {
+                val newRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    weightSum = 2f
+                }
+                page.addView(newRow, LinearLayout.LayoutParams(-1, dp(51)).apply { bottomMargin = dp(6) })
+                newRow.addView(button, LinearLayout.LayoutParams(0, -1, 1f).apply { rightMargin = dp(4) })
+            } else {
+                row.addView(button, LinearLayout.LayoutParams(0, -1, 1f).apply { leftMargin = dp(4) })
+            }
+        }
+
+        addGridButton(first, "▶  START ROBOT", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
+            GeminiRobotActivityLog.record("IN", "REMOTE BUTTON", "START ROBOT tapped.")
+            startRobotGeminiSession()
             updateMenuState()
         }
-        stopButton = menuButton("STOP", 0xFF351414.toInt(), 0xFFFFB7B7.toInt()) {
+        addGridButton(first, "Ⅱ  PAUSE", 0xFF351414.toInt(), 0xFFFFB7B7.toInt()) {
             stopSession()
             updateMenuState()
         }
-        root.addView(title)
-        root.addView(subtitle)
-        root.addView(statusText)
-        root.addView(aiIndicator)
-        root.addView(robotIndicator, LinearLayout.LayoutParams(-1, dp(20)).apply { bottomMargin = dp(7) })
-        val sessionRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(startButton, LinearLayout.LayoutParams(0, dp(43), 1f).apply { rightMargin = dp(5) })
-            addView(stopButton, LinearLayout.LayoutParams(0, dp(43), 1f).apply { leftMargin = dp(5) })
+        addGridButton(first, "◎  CAPTURE NOW", 0xFF202A32.toInt(), 0xFFB9DDF5.toInt()) {
+            if (!Mt5VisionCaptureService.hasProjectionSession()) {
+                GeminiRobotActivityLog.record("FAILED", "CAPTURE NOW", "No Android screen-capture session is active.")
+                Toast.makeText(this, "Start screen capture first.", Toast.LENGTH_LONG).show()
+            } else {
+                Mt5VisionCaptureService.requestImmediateCapture()
+                GeminiRobotActivityLog.record("IN", "CAPTURE NOW", "Immediate fresh MT5 screen observation requested.")
+                Toast.makeText(this, "Fresh screen capture requested.", Toast.LENGTH_SHORT).show()
+            }
         }
-        root.addView(sessionRow, LinearLayout.LayoutParams(-1, dp(43)).apply { bottomMargin = dp(7) })
-        val guidanceButton = menuButton("GEMINI CONVERSATION", 0xFF20251C.toInt(), 0xFFFFE7B5.toInt()) {
+        addGridButton(first, "✦  CHAT GEMINI", 0xFF20251C.toInt(), 0xFFFFE7B5.toInt()) {
             popup?.dismiss()
             showGuidanceChat()
         }
-        root.addView(guidanceButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
-        val activityButton = menuButton("ROBOT + GEMINI WORKING", 0xFF202A32.toInt(), 0xFFB9DDF5.toInt()) {
-            startRobotGeminiSession()
-            if (PovertyKillerRuntimeStatus.snapshot().captureActive) {
-                popup?.dismiss()
-                showActivityMonitor()
-            }
-        }
-        root.addView(activityButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
-        voiceButton = menuButton("VOICE CONVERSATION", 0xFF252017.toInt(), 0xFFF4D694.toInt()) {
+        addGridButton(first, "▤  JOURNAL", 0xFF252017.toInt(), 0xFFF4D694.toInt()) {
             popup?.dismiss()
-            if (VoiceConversationService.isRunning()) {
-                stopService(Intent(this@OverlayControlService, VoiceConversationService::class.java)
-                    .setAction(VoiceConversationService.ACTION_STOP))
-            } else {
-                try {
-                    if (Build.VERSION.SDK_INT >= 23 &&
-                        checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        startActivity(Intent(this@OverlayControlService, VoicePermissionActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    } else {
-                        val voiceIntent = Intent(this@OverlayControlService, VoiceConversationService::class.java)
-                        if (Build.VERSION.SDK_INT >= 26) startForegroundService(voiceIntent)
-                        else startService(voiceIntent)
+            showActivityMonitor()
+        }
+        addGridButton(first, "MORE  ›", 0xFF493515.toInt(), 0xFFFFE7B5.toInt()) {
+            showMenuPage(1)
+        }
+
+        addGridButton(second, "◉  BOSS STATE", 0xFF202A32.toInt(), 0xFFB9DDF5.toInt()) {
+            showBossStatePopup()
+        }
+        addGridButton(second, "BUY  TEST", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
+            queueOverlayTestAction("BUY")
+        }
+        addGridButton(second, "SELL  TEST", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
+            queueOverlayTestAction("SELL")
+        }
+        addGridButton(second, "CLOSE  TEST", 0xFF351414.toInt(), 0xFFFFB7B7.toInt()) {
+            queueOverlayTestAction("CLOSE")
+        }
+        addGridButton(second, "⚙  SETTINGS", 0xFF252017.toInt(), 0xFFF4D694.toInt()) {
+            popup?.dismiss()
+            startActivity(Intent(this, com.povertykiller.app.MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        }
+        addGridButton(second, "‹  BACK", 0xFF493515.toInt(), 0xFFFFE7B5.toInt()) {
+            showMenuPage(0)
+        }
+
+        pages.addView(first, FrameLayout.LayoutParams(-1, -2))
+        pages.addView(second, FrameLayout.LayoutParams(-1, -2))
+        root.addView(pages, LinearLayout.LayoutParams(-1, dp(174)))
+
+        val navigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(5), 0, 0)
+        }
+        menuPrevious = menuButton("‹", 0xFF29231A.toInt(), 0xFFFFE7B5.toInt()) { showMenuPage(0) }
+        menuPageIndicator = TextView(this).apply {
+            text = "●   ○"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFFFD77B.toInt())
+            isClickable = true
+            setOnClickListener { showMenuPage(if (menuPageTwo?.visibility == View.VISIBLE) 0 else 1) }
+        }
+        menuNext = menuButton("›", 0xFF29231A.toInt(), 0xFFFFE7B5.toInt()) { showMenuPage(1) }
+        navigation.addView(menuPrevious, LinearLayout.LayoutParams(dp(48), dp(36)))
+        navigation.addView(menuPageIndicator, LinearLayout.LayoutParams(0, dp(36), 1f))
+        navigation.addView(menuNext, LinearLayout.LayoutParams(dp(48), dp(36)))
+        root.addView(navigation, LinearLayout.LayoutParams(-1, dp(41)))
+
+        var swipeDownX = 0f
+        var swipeDownY = 0f
+        root.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { swipeDownX = event.rawX; swipeDownY = event.rawY; false }
+                MotionEvent.ACTION_UP -> {
+                    val dx = event.rawX - swipeDownX
+                    val dy = event.rawY - swipeDownY
+                    if (kotlin.math.abs(dx) > dp(48) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
+                        showMenuPage(if (dx < 0) 1 else 0)
                     }
-                } catch (_: Exception) {
-                    statusText?.text = "Voice could not start. Check microphone permission."
+                    false
                 }
+                else -> false
             }
-            updateMenuState()
         }
-        root.addView(voiceButton, LinearLayout.LayoutParams(-1, dp(41)).apply { bottomMargin = dp(6) })
-        val demoTestButton = menuButton("TEST TRADING", 0xFF26351F.toInt(), 0xFFC9F0B2.toInt()) {
-            popup?.dismiss()
-            startDemoTradingTest()
-        }
-        root.addView(demoTestButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
-        val ownerButton = menuButton("OWNER INSTRUCTION", 0xFF252017.toInt(), 0xFFF4D694.toInt()) { popup?.dismiss(); showOwnerInstructionEditor() }
-        root.addView(ownerButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
-        val fullAppButton = menuButton("OPEN FULL APPLICATION", 0xFF202A32.toInt(), 0xFFB9DDF5.toInt()) { popup?.dismiss(); startActivity(Intent(this@OverlayControlService, com.povertykiller.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
-        root.addView(fullAppButton, LinearLayout.LayoutParams(-1, dp(39)).apply { bottomMargin = dp(6) })
-        val closePanelButton = menuButton("MINIMISE REMOTE", 0xFF29231A.toInt(), 0xFFFFE7B5.toInt()) { popup?.dismiss() }
-        root.addView(closePanelButton, LinearLayout.LayoutParams(-1, dp(37)))
+
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            isVerticalScrollBarEnabled = true
-            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
             addView(root, android.view.ViewGroup.LayoutParams(-1, -2))
         }
-        val window = PopupWindow(scroll, min(dp(360), resources.displayMetrics.widthPixels - dp(20)), min((resources.displayMetrics.heightPixels * 0.78f).toInt(), dp(640)), false).apply {
+        val width = min(dp(350), resources.displayMetrics.widthPixels - dp(20)).coerceAtLeast(dp(220))
+        val height = min(dp(390), (resources.displayMetrics.heightPixels * 0.72f).toInt()).coerceAtLeast(dp(300))
+        val window = PopupWindow(scroll, width, height, true).apply {
             setBackgroundDrawable(rounded(0xFF17130C.toInt(), GOLD, 19))
             isOutsideTouchable = true
             isFocusable = true
             isTouchable = true
             setClippingEnabled(true)
-            if (Build.VERSION.SDK_INT >= 23) {
-                setWindowLayoutType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-            }
+            if (Build.VERSION.SDK_INT >= 23) setWindowLayoutType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
             setOnDismissListener {
                 handler.removeCallbacks(refresh)
                 popup = null
@@ -431,30 +502,125 @@ class OverlayControlService : Service() {
                 statusText = null
                 aiIndicator = null
                 robotIndicator = null
+                menuPageOne = null
+                menuPageTwo = null
+                menuPageIndicator = null
+                menuPrevious = null
+                menuNext = null
             }
         }
         popup = window
         updateMenuState()
-        val params = bubbleParams
-        val screen = resources.displayMetrics
-        val anchorX = params?.x ?: dp(12)
-        val anchorY = params?.y ?: dp(170)
-        val popupX = (anchorX - dp(168)).coerceIn(dp(6), (screen.widthPixels - dp(232)).coerceAtLeast(dp(6)))
-        val popupY = (anchorY - dp(6)).coerceIn(dp(26), (screen.heightPixels - dp(160)).coerceAtLeast(dp(26)))
+        val metrics = resources.displayMetrics
+        val anchor = bubbleParams
+        val anchorX = anchor?.x ?: dp(12)
+        val anchorY = anchor?.y ?: dp(170)
+        val popupX = (anchorX + dp(62) - width).coerceIn(dp(6), (metrics.widthPixels - width - dp(6)).coerceAtLeast(dp(6)))
+        val popupY = (anchorY - height + dp(66)).coerceIn(dp(26), (metrics.heightPixels - height - dp(30)).coerceAtLeast(dp(26)))
         try {
-            val anchor = bubble
-            if (anchor == null || !anchor.isAttachedToWindow) {
-                throw IllegalStateException("Floating oval window is not attached")
-            }
-            window.showAtLocation(anchor, Gravity.TOP or Gravity.START, popupX, popupY)
-            if (!window.isShowing) throw IllegalStateException("Control centre window did not become visible")
+            val anchorView = bubble
+            if (anchorView == null || !anchorView.isAttachedToWindow) throw IllegalStateException("Floating remote is not attached to the screen")
+            window.showAtLocation(anchorView, Gravity.TOP or Gravity.START, popupX, popupY)
+            if (!window.isShowing) throw IllegalStateException("Remote control panel did not become visible")
             handler.postDelayed(refresh, 900)
+            GeminiRobotActivityLog.record("IN", "REMOTE PANEL OPENED", "AssistiveTouch-style two-page control panel opened.")
         } catch (error: Exception) {
-            Log.e(TAG, "Unable to show floating control centre", error)
+            Log.e(TAG, "Unable to show floating remote panel", error)
             try { window.dismiss() } catch (_: Exception) { }
             if (popup === window) popup = null
-            Toast.makeText(this, "Control centre could not open: ${error.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+            GeminiRobotActivityLog.record("FAILED", "REMOTE PANEL OPEN", error.message ?: error.javaClass.simpleName)
+            Toast.makeText(this, "Remote panel could not open: ${error.javaClass.simpleName}", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun showMenuPage(page: Int) {
+        val selected = if (page <= 0) 0 else 1
+        menuPageOne?.visibility = if (selected == 0) View.VISIBLE else View.GONE
+        menuPageTwo?.visibility = if (selected == 1) View.VISIBLE else View.GONE
+        menuPageIndicator?.text = if (selected == 0) "●   ○" else "○   ●"
+        menuPrevious?.isEnabled = selected == 1
+        menuNext?.isEnabled = selected == 0
+        menuPrevious?.alpha = if (selected == 1) 1f else 0.35f
+        menuNext?.alpha = if (selected == 0) 1f else 0.35f
+        GeminiRobotActivityLog.record("IN", "REMOTE PAGE", "Control panel page ${selected + 1} selected.")
+    }
+
+    private fun queueOverlayTestAction(action: String) {
+        val state = PovertyKillerRuntimeStatus.snapshot()
+        if (!state.captureActive || !RobotBackgroundService.isRunning() ||
+            !Mt5RobotAccessibilityService.isConnected() ||
+            Mt5RobotAccessibilityService.activePackage() != RobotInstructionRouter.MT5_PACKAGE ||
+            !state.visionReady) {
+            val reason = "Test $action blocked: start Robot and capture, keep MT5 foreground, and wait for fresh accepted Gemini chart verification."
+            GeminiRobotActivityLog.record("FAILED", "REMOTE TEST $action", reason)
+            Toast.makeText(this, reason, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (GeminiGuidanceMemory(applicationContext).readPendingGuidanceTask() != null) {
+            Toast.makeText(this, "Another Robot action is still active. Wait for it to finish.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val detail = when (action) {
+            "BUY" -> "Open exactly one EURUSD BUY using only the lot size already configured in the visible MT5 ticket. Do not invent volume or SL/TP. Verify the resulting position from a later fresh screenshot."
+            "SELL" -> "Open exactly one EURUSD SELL using only the lot size already configured in the visible MT5 ticket. Do not invent volume or SL/TP. Verify the resulting position from a later fresh screenshot."
+            else -> "Close only one clearly identified EURUSD position if exactly one matching open position is visible. If none or multiple are visible, WAIT and report NEEDS_USER. Verify CLOSED from a later fresh screenshot."
+        }
+        val payload = JSONObject().put("action", action).put("symbol", "EURUSD")
+            .put("ticket", "").put("require_sl_tp", false)
+            .put("instruction", "OWNER-REQUESTED SINGLE MT5 TEST ACTION. $detail One visible action per fresh screenshot. A gesture is not proof; require later visual verification.")
+        try {
+            val task = GeminiGuidanceMemory(applicationContext).saveGuidanceTask(payload.toString(), "EXECUTE_ORDER", 1800000L)
+            GeminiRobotActivityLog.record("OUT", "REMOTE TEST $action QUEUED", "Single visual MT5 action queued; task=${task.id}.")
+            Mt5VisionCaptureService.requestImmediateCapture()
+            Toast.makeText(this, "TEST $action queued. Waiting for MT5 visual verification.", Toast.LENGTH_LONG).show()
+        } catch (error: Exception) {
+            GeminiRobotActivityLog.record("FAILED", "REMOTE TEST $action", error.message ?: error.javaClass.simpleName)
+            Toast.makeText(this, "TEST $action could not be queued.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showBossStatePopup() {
+        val state = PovertyKillerRuntimeStatus.snapshot()
+        val body = listOf(
+            "SCREEN CAPTURE: ${if (state.captureActive) "ACTIVE" else "STOPPED"}",
+            "ROBOT: ${if (state.robotRunning) "RUNNING" else "PAUSED"}",
+            "GEMINI VISION: ${if (state.visionReady) "READY" else "WAITING"}",
+            "CHART: ${state.symbol.ifBlank { "NOT VERIFIED" }} ${state.timeframe}",
+            "MT5 ACCESSIBILITY: ${if (Mt5RobotAccessibilityService.isConnected()) "CONNECTED" else "NOT CONNECTED"}",
+            "",
+            state.aiMessage
+        ).joinToString("\n")
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(12))
+            background = rounded(0xFF10151B.toInt(), GOLD, 18)
+        }
+        val heading = TextView(this).apply {
+            text = "BOSS STATE"
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(0xFFFFE7B5.toInt())
+        }
+        val details = TextView(this).apply {
+            text = body
+            textSize = 11f
+            setTextColor(0xFFE0E7EF.toInt())
+            setPadding(0, dp(10), 0, dp(12))
+        }
+        val close = menuButton("CLOSE", 0xFF29231A.toInt(), 0xFFFFE7B5.toInt()) { ownerPopup?.dismiss() }
+        root.addView(heading)
+        root.addView(details)
+        root.addView(close, LinearLayout.LayoutParams(-1, dp(38)))
+        val window = PopupWindow(root, min(dp(330), resources.displayMetrics.widthPixels - dp(20)), -2, true).apply {
+            isFocusable = true
+            isTouchable = true
+            isOutsideTouchable = true
+            setBackgroundDrawable(rounded(0xFF10151B.toInt(), GOLD, 18))
+            if (Build.VERSION.SDK_INT >= 23) setWindowLayoutType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            setOnDismissListener { ownerPopup = null }
+        }
+        ownerPopup = window
+        showPopupSafely(window, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0, dp(50), "Boss state")
     }
 
     private fun updateMenuState() {
