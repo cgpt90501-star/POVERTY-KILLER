@@ -65,6 +65,7 @@ class OverlayControlService : Service() {
     private var statusText: TextView? = null
     private var aiIndicator: TextView? = null
     private var robotIndicator: TextView? = null
+    private var observingButton: TextView? = null
     private val handler = Handler(Looper.getMainLooper())
     private val monitorRefresh = object : Runnable {
         override fun run() {
@@ -118,6 +119,7 @@ class OverlayControlService : Service() {
             showBubble()
             if (bubble?.isAttachedToWindow == true) {
                 activeInstance = this
+                ObservingTradingProcessOverlay.restoreIfRequested(applicationContext)
             } else {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("overlay_enabled", false).apply()
                 stopSelf()
@@ -475,6 +477,26 @@ class OverlayControlService : Service() {
         pages.addView(second, FrameLayout.LayoutParams(-1, -2))
         root.addView(pages, LinearLayout.LayoutParams(-1, dp(174)))
 
+        observingButton = menuButton(
+            if (ObservingTradingProcessOverlay.isRunning(applicationContext)) "◉  OBSERVING TRADING PROCESS · STOP"
+            else "◉  OBSERVING TRADING PROCESS · START",
+            0xFF202A32.toInt(), 0xFFFFE7B5.toInt()
+        ) {
+            val started = ObservingTradingProcessOverlay.toggle(applicationContext)
+            GeminiRobotActivityLog.record(
+                if (started) "IN" else "OUT",
+                "OBSERVING TRADING PROCESS",
+                if (started) "Owner started the display-only Stage A observing overlay."
+                else "Owner stopped the display-only observing overlay."
+            )
+            observingButton?.text = if (started) "◉  OBSERVING TRADING PROCESS · STOP"
+                else "◉  OBSERVING TRADING PROCESS · START"
+            if (!started && ObservingTradingProcessOverlay.isRunning(applicationContext)) {
+                Toast.makeText(this, "Observing overlay could not start. Check overlay permission.", Toast.LENGTH_LONG).show()
+            }
+        }
+        root.addView(observingButton, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(7) })
+
         val navigation = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -661,6 +683,9 @@ class OverlayControlService : Service() {
             "●  ROBOT RUNNING" + if (commandStage.isNotBlank()) " · ${commandStage.replace('_', ' ')}" else ""
         } else "●  ROBOT STOPPED" + if (commandStage.isNotBlank()) " · LAST ${commandStage.replace('_', ' ')}" else ""
         robotIndicator?.setTextColor(if (state.robotRunning) 0xFF70D69A.toInt() else 0xFFFF6666.toInt())
+        observingButton?.text = if (ObservingTradingProcessOverlay.isRunning(applicationContext))
+            "◉  OBSERVING TRADING PROCESS · STOP"
+        else "◉  OBSERVING TRADING PROCESS · START"
     }
 
     private var demoTestPopup: PopupWindow? = null
