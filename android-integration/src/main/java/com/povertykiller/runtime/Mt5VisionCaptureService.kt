@@ -249,7 +249,13 @@ class Mt5VisionCaptureService : Service() {
             val sequence = BodyScreenRecordingBuffer.append(bytes, now)
             if (sequence != null) {
                 if (sequence % 5L == 0L) GeminiRobotActivityLog.record("IN", "ROBOT SCREEN RECORDING", "Robot rolling frame sequence $sequence captured at ${now}.")
-                BodyScreenFrameCache.store(bytes, now)
+                // Keep the Robot rolling recording full-frame for existing Robot/Gemini evidence.
+                // The independent floating candle window receives only the cropped MT5 chart region.
+                val chartFrame = Mt5ChartFrameProcessor.cropForDisplay(bytes)
+                if (chartFrame != null) {
+                    BodyScreenFrameCache.store(chartFrame, now)
+                    chartFrame.fill(0)
+                }
                 RuntimeRecoveryManager.recordSuccess("ROBOT_RECORDING")
             }
             bytes.fill(0)
