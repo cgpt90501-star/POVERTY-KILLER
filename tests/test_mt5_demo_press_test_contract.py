@@ -7,18 +7,16 @@ def read_source(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
-def test_test_trading_is_one_tap_and_uses_automatic_demo_controller():
+def test_floating_remote_single_action_buttons_use_verified_visual_controller():
     overlay = read_source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
-    engine = read_source("android-integration/src/main/java/com/povertykiller/runtime/DemoTradingTestEngine.kt")
-    assert 'menuButton("TEST TRADING"' in overlay
-    assert "startDemoTradingTest()" in overlay
-    assert "DemoTradingTestEngine.start(applicationContext)" in overlay
-    assert "automatic_test_active" in engine
-    assert "BUY_OPEN" in engine and "SELL_OPEN" in engine
-    assert "BUY_SLTP" in engine and "SELL_SLTP" in engine
-    assert "ALL TESTS PASSED" in engine
-
-
+    brain = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert 'addGridButton(second, "BUY  TEST"' in overlay
+    assert 'addGridButton(second, "SELL  TEST"' in overlay
+    assert 'addGridButton(second, "CLOSE  TEST"' in overlay
+    assert "queueOverlayTestAction(action: String)" in overlay
+    assert 'saveGuidanceTask(payload.toString(), "EXECUTE_ORDER"' in overlay
+    assert "A gesture is not proof" in overlay
+    assert "command_id" in brain and "verified_command_id" in brain
 def test_demo_test_preserves_mt5_configured_volume_without_account_type_gate():
     engine = read_source("android-integration/src/main/java/com/povertykiller/runtime/DemoTradingTestEngine.kt")
     processor = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
