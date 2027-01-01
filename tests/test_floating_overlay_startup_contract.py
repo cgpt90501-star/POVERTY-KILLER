@@ -42,6 +42,8 @@ def test_floating_bubble_keeps_native_drag_and_tap_controls():
     assert "shape = GradientDrawable.RECTANGLE" in source
     assert "setColor(0xBFFF8500.toInt())" in source
     assert "handler.post {" in source
+    assert "handler.postDelayed({" in source
+    assert "}, 120L)" in source
     assert "WindowManager is not initialized" in source
     assert "tap to open controls · drag to move" in source
     assert "Floating oval" not in source
