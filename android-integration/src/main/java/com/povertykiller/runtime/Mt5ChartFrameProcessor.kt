@@ -26,9 +26,10 @@ internal object Mt5ChartFrameProcessor {
             if (source.width < 2 || source.height < 4) return null
             val top = (source.height * CHART_TOP_RATIO).toInt().coerceIn(0, source.height - 2)
             val bottom = (source.height * CHART_BOTTOM_RATIO).toInt().coerceIn(top + 1, source.height)
-            crop = Bitmap.createBitmap(source, 0, top, source.width, bottom - top)
+            val displayBitmap = Bitmap.createBitmap(source, 0, top, source.width, bottom - top)
+            crop = displayBitmap
             ByteArrayOutputStream().use { output ->
-                if (!crop.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)) null
+                if (!displayBitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)) null
                 else output.toByteArray()
             }
         } catch (_: Exception) {
