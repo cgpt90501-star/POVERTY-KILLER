@@ -100,6 +100,24 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
             )
             return
         }
+        if (automaticTradingMode && activeTestTask == null && !chatControlTask &&
+            result.decision in setOf("BUY", "SELL") &&
+            result.robotAction in setOf("TAP", "SWIPE", "TYPE_TEXT")
+        ) {
+            val localBlock = BodyRuntimeCoordinator.localExecutionApproval(
+                result.symbol, result.decision, now
+            )
+            if (localBlock != null) {
+                GeminiRobotActivityLog.record(
+                    "BLOCKED", "LOCAL STRATEGY VETO",
+                    "Gemini proposed ${result.decision}, but the independent local strategy did not approve: $localBlock"
+                )
+                PovertyKillerRuntimeStatus.setRobotRunning(
+                    true, "Local strategy protection: $localBlock"
+                )
+                return
+            }
+        }
         if (automaticTradingMode && activeTestTask == null && !chatControlTask) {
             // WAIT blocks a new entry, but does not block a clearly justified on-chart
             // position-management gesture (for example, modifying SL/TP or closing).
