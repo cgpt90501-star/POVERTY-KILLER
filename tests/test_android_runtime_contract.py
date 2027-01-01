@@ -61,18 +61,15 @@ def test_dashboard_manual_controls_do_not_authorize_execution():
 
 def test_floating_controls_have_independent_start_and_stop_and_truthful_status():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
-    assert 'menuButton("START"' in overlay
-    assert 'menuButton("STOP"' in overlay
+    assert 'addGridButton(first, "▶  START ROBOT"' in overlay
+    assert 'addGridButton(first, "Ⅱ  PAUSE"' in overlay
     assert "startButton" in overlay and "stopButton" in overlay
     assert "state.visionReady" in overlay
-    assert "analysisAccepted" in source("android-integration/src/main/java/com/povertykiller/runtime/PovertyKillerRuntimeStatus.kt")
     assert "state.robotRunning" in overlay
     assert "AI NOT READY" in overlay
     assert "ROBOT STOPPED" in overlay
     assert "openAppForStart()" in overlay
     assert "stopSession()" in overlay
-
-
 def test_body_voice_conversation_routes_spoken_messages_to_gemini():
     app = source("app/src/main/java/com/povertykiller/app/PovertyKillerApplication.kt")
     voice = source("android-integration/src/main/java/com/povertykiller/runtime/VoiceConversationService.kt")
@@ -226,14 +223,13 @@ def test_gemini_timeout_is_not_failed_after_only_35_seconds():
 
 def test_floating_control_exposes_gemini_robot_activity_monitor():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
-    assert "ROBOT + GEMINI WORKING" in overlay
+    assert 'addGridButton(first, "▤  JOURNAL"' in overlay
     assert "showActivityMonitor()" in overlay
-    assert "if (dx < 0) showActivityMonitor() else showGuidanceChat()" in overlay
-    assert "dx < 0" in overlay
     assert "GEMINI  ↔  ROBOT ACTIVITY" in overlay
     assert "refreshMonitorText()" in overlay
-
-
+    bubble = overlay.split("private inner class BubbleTouch", 1)[1].split("private fun snapBubbleToNearestEdge", 1)[0]
+    assert "toggleMenu()" in bubble
+    assert "showActivityMonitor()" not in bubble
 def test_gemini_and_robot_recording_traces_are_separate_and_secret_free():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
@@ -262,8 +258,9 @@ def test_large_overlay_panels_auto_hide_before_mt5_capture():
 def test_swipe_right_opens_gemini_boss_chat_with_structured_robot_order_commands():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
-    assert "if (dx < 0) showActivityMonitor() else showGuidanceChat()" in overlay
-    assert "GEMINI CONVERSATION" in overlay
+    assert "override fun onInterceptTouchEvent(event: MotionEvent)" in overlay
+    assert "showMenuPage(if (event.x - downX < 0) 1 else 0)" in overlay
+    assert 'addGridButton(first, "✦  CHAT GEMINI"' in overlay
     assert "SEND TO GEMINI" in overlay
     assert "guidanceExecutor.execute" in overlay
     assert "GEMINI: I am the boss controller" in overlay
@@ -274,8 +271,6 @@ def test_swipe_right_opens_gemini_boss_chat_with_structured_robot_order_commands
     assert "captures a fresh" in chat and "visibly verifies" in chat
     assert "systemInstruction" in chat
     assert "guidanceMemory.saveGuidanceTask(instruction, kind)" in chat
-
-
 def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
     memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
@@ -356,11 +351,10 @@ def test_quota_retry_uses_server_retry_after_and_host_does_not_retry_early():
 
 def test_boss_control_centre_shows_mindset_confidence_and_command_stage():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
-    assert "BOSS CONTROL CENTRE" in overlay
+    assert "POVERTY KILLER REMOTE" in overlay
     assert "MINDSET v" in overlay
     assert "confidence" in overlay
     assert "commandStage" in overlay
-
 def test_runtime_recovery_uses_bounded_backoff_for_recording_and_never_replays_commands():
     recovery = source("android-integration/src/main/java/com/povertykiller/runtime/RuntimeRecoveryManager.kt")
     host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
@@ -596,19 +590,16 @@ def test_gemini_decision_and_watch_conditions_reach_robot_runtime():
     assert "} else requestedCaptureDelayMs.coerceIn(1_000L, 120_000L)" in brain
 
 
-def test_floating_remote_starts_one_tap_automatic_mt5_demo_test():
+def test_floating_remote_exposes_guarded_single_action_mt5_tests():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
-    engine = source("android-integration/src/main/java/com/povertykiller/runtime/DemoTradingTestEngine.kt")
-    assert 'menuButton("TEST TRADING"' in overlay
-    assert "startDemoTradingTest()" in overlay
-    assert "DemoTradingTestEngine.start(applicationContext)" in overlay
-    assert "BUY_OPEN" in engine and "SELL_OPEN" in engine
-    assert "BUY_SLTP" in engine and "SELL_SLTP" in engine
-    assert "ALL TESTS PASSED" in engine
-    assert "automatic_test_active" in engine
-    assert "queueTest(" not in overlay
-
-
+    assert "queueOverlayTestAction(\"BUY\")" in overlay
+    assert "queueOverlayTestAction(\"SELL\")" in overlay
+    assert "queueOverlayTestAction(\"CLOSE\")" in overlay
+    assert "saveGuidanceTask(payload.toString(), \"EXECUTE_ORDER\"" in overlay
+    assert "state.visionReady" in overlay
+    assert "Mt5RobotAccessibilityService.activePackage() != RobotInstructionRouter.MT5_PACKAGE" in overlay
+    assert "One visible action per fresh screenshot" in overlay
+    assert "A gesture is not proof" in overlay
 def test_robot_is_taught_chart_only_mt5_buy_sell_sl_tp_and_close_workflow():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     lesson = source("docs/MT5-CHART-ONLY-ROBOT-LESSON.md")
@@ -786,14 +777,17 @@ def test_floating_overlay_uses_foreground_service_and_touchable_focusable_contro
     assert "setOnDismissListener" in overlay
 
 
-def test_floating_control_centre_does_not_add_voice_button_before_it_is_created():
+def test_assistive_touch_remote_has_two_pages_and_real_action_wiring():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
-    create = overlay.index('voiceButton = menuButton("VOICE CONVERSATION"')
-    add = overlay.index("root.addView(voiceButton,")
-    assert add > create
-    assert overlay.count("root.addView(voiceButton,") == 1
-
-
+    for label in ("START ROBOT", "PAUSE", "CAPTURE NOW", "CHAT GEMINI", "JOURNAL", "MORE", "BOSS STATE", "BUY  TEST", "SELL  TEST", "CLOSE  TEST", "SETTINGS", "BACK"):
+        assert label in overlay
+    assert "menuPageOne = first" in overlay and "menuPageTwo = second" in overlay
+    assert 'menuPageIndicator?.text = if (selected == 0) "●   ○" else "○   ●"' in overlay
+    assert "setOnDismissListener" in overlay
+    assert "queueOverlayTestAction(action: String)" in overlay
+    assert 'saveGuidanceTask(payload.toString(), "EXECUTE_ORDER"' in overlay
+    assert "Mt5VisionCaptureService.requestImmediateCapture()" in overlay
+    assert 'GeminiRobotActivityLog.record("OUT", "REMOTE TEST $action QUEUED"' in overlay
 def test_floating_oval_drag_is_accessible_snaps_to_edge_and_reports_window_failures():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     touch = overlay.split("private inner class BubbleTouch", 1)[1].split("private fun toggleMenu", 1)[0]
@@ -811,12 +805,10 @@ def test_floating_control_centre_is_scrollable_and_window_failure_is_visible():
     menu = overlay.split("private fun toggleMenu", 1)[1].split("private fun updateMenuState", 1)[0]
     assert "val scroll = ScrollView(this)" in menu
     assert "isVerticalScrollBarEnabled = true" in menu
-    assert "window.showAtLocation(anchor" in menu
+    assert "window.showAtLocation(anchorView" in menu
     assert "if (!window.isShowing)" in menu
     assert "Unable to show floating control centre" in menu
     assert "Control centre could not open:" in menu
-
-
 def test_every_floating_panel_uses_safe_overlay_window_attachment_and_owner_panel_scrolls():
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     assert "private fun showPopupSafely(" in overlay
