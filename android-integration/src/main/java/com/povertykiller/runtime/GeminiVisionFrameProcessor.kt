@@ -238,8 +238,6 @@ class GeminiVisionFrameProcessor(
             - If the package does not match, do not claim MT5 is foreground and do not direct Robot actions.
 
             EVIDENCE RULES:
-            - DEMO-only safety is mandatory: inspect visible MT5 account-mode evidence.
-              Return account_mode=DEMO only when the screen explicitly proves a demo account; return REAL only when explicitly proved, otherwise UNOBSERVED. Never infer DEMO.
               strategy and current screen evidence support an action.
             - You control only the visible MT5 screen through Android accessibility. Never invent hidden
               broker data or claim a tap succeeded.
@@ -278,7 +276,7 @@ class GeminiVisionFrameProcessor(
               or navigation screens set decision=WAIT and explain the inspection task.
             - Read only visible information. Never invent balance, equity, margin, prices, candles,
               indicators or history.
-            - Read account figures only when visible. Preserve the lot/volume already set by the
+            - Preserve the lot/volume already set by the
               user in the MT5 trade ticket. Change it only when the explicitly approved mindset
               clearly instructs Gemini to change the lot size.
             - If covered, stale, unreadable or ambiguous, choose WAIT and explain why.
@@ -533,7 +531,6 @@ class GeminiVisionFrameProcessor(
             .put("stopped_at", parsed.optString("stopped_at", "").take(160))
             .put("updated_at_epoch_ms", System.currentTimeMillis()))
         val invalidation = parsed.optString("invalidation", "").take(120)
-        val accountMode = parsed.optString("account_mode", "UNOBSERVED").uppercase().takeIf { it in setOf("DEMO", "REAL", "UNOBSERVED") } ?: "UNOBSERVED"
         val robotAction = parsed.optString("next_action", "WAIT").uppercase()
         val actionX = parsed.optDouble("action_x", Double.NaN)
         val actionY = parsed.optDouble("action_y", Double.NaN)
@@ -625,7 +622,7 @@ class GeminiVisionFrameProcessor(
                 else "TEST $failedAction failed; failure screenshot could not be saved."
             )
         }
-        GeminiRobotActivityLog.record("IN", "GEMINI DECISION", "screen=$mt5ScreenVisible (Gemini visual label=$modelMt5ScreenVisible, Android package=$foregroundPackage) · symbol=${symbol.ifBlank { "—" }} · timeframe=${timeframe.ifBlank { "—" }} · decision=$decision · confidence=${if (confidence.isFinite()) "${(confidence * 100).toInt()}%" else "unknown"} · account=$accountMode · action=$robotAction · accepted=$accepted · ${rationale.take(130)}")
+        GeminiRobotActivityLog.record("IN", "GEMINI DECISION", "screen=$mt5ScreenVisible (Gemini visual label=$modelMt5ScreenVisible, Android package=$foregroundPackage) · symbol=${symbol.ifBlank { "—" }} · timeframe=${timeframe.ifBlank { "—" }} · decision=$decision · confidence=${if (confidence.isFinite()) "${(confidence * 100).toInt()}%" else "unknown"} · action=$robotAction · accepted=$accepted · ${rationale.take(130)}")
         val message = if (accepted) {
             buildString {
                 append(if (identityOk) "Gemini $decision · ${(confidence * 100).toInt()}% · $timeframe" else "Gemini screen inspection · WAIT")
@@ -679,7 +676,7 @@ class GeminiVisionFrameProcessor(
             }
         }
         if (accepted) {
-            val marketSnapshot = "MT5=${if (mt5ScreenVisible) "foreground" else "unverified"}; symbol=${symbol.ifBlank { "unknown" }}; timeframe=${timeframe.ifBlank { "unknown" }}; decision=$decision; confidence=${if (confidence.isFinite()) (confidence * 100).toInt() else 0}%; setup=$context; rationale=$rationale; plan=$plan; account=$accountMode"
+            val marketSnapshot = "MT5=${if (mt5ScreenVisible) "foreground" else "unverified"}; symbol=${symbol.ifBlank { "unknown" }}; timeframe=${timeframe.ifBlank { "unknown" }}; decision=$decision; confidence=${if (confidence.isFinite()) (confidence * 100).toInt() else 0}%; setup=$context; rationale=$rationale; plan=$plan"
             guidanceMemory?.saveLatestMarketContext(marketSnapshot)
             guidanceMemory?.recordWorkerLesson(
                 lesson = "GEMINI VISUAL DECISION: $marketSnapshot",
@@ -707,7 +704,7 @@ class GeminiVisionFrameProcessor(
             rationale = if (accepted) rationale else "Chart identity or AI response was not validated.",
             requestedTimeframe = if (accepted && nextObservation == "REQUEST_TIMEFRAME") requestedTimeframe else "",
             capturedAtEpochMs = capturedAtEpochMs,
-            accountMode = if (accepted) accountMode else "UNKNOWN",
+            accountMode = "NOT_READ",
             robotAction = if (accepted) robotAction else "WAIT",
             actionX = if (accepted && actionX.isFinite()) actionX else 0.0,
             actionY = if (accepted && actionY.isFinite()) actionY else 0.0,
