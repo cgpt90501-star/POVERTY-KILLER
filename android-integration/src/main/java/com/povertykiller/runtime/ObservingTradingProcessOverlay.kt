@@ -2,6 +2,9 @@ package com.povertykiller.runtime
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.RectF
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
@@ -14,16 +17,37 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import org.json.JSONObject
 import android.widget.TextView
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Stage A only: owner-controlled, transparent observing-window shell.
- * The large display window is NOT_TOUCHABLE. Only its drag bar, STOP control,
- * and resize grip are separate touchable windows, so MT5 receives all other taps.
- * No capture, recording, Gemini, journal, or trading APIs are invoked here.
+ * Owner-controlled observing window. It displays the latest approved MT5 frame and
+ * Gemini's structured chart interpretation. The display is NOT_TOUCHABLE; controls remain separate.
  */
+/** Latest evidence-backed chart interpretation for the passive observation window. */
+object ChartAnalysisSnapshot {
+    @Volatile private var value: JSONObject = JSONObject()
+    fun update(parsed: JSONObject) {
+        value = JSONObject()
+            .put("decision", parsed.optString("decision", "WAIT"))
+            .put("signal_status", parsed.optString("signal_status", parsed.optString("decision", "WAIT")))
+            .put("trend_structure", parsed.optString("trend_structure", "Unclear"))
+            .put("swing_highs", parsed.optString("swing_highs", "Not confirmed"))
+            .put("swing_lows", parsed.optString("swing_lows", "Not confirmed"))
+            .put("support_levels", parsed.optString("support_levels", "Not confirmed"))
+            .put("resistance_levels", parsed.optString("resistance_levels", "Not confirmed"))
+            .put("ema_summary", parsed.optString("ema_summary", "Not readable"))
+            .put("rsi_summary", parsed.optString("rsi_summary", "Not readable"))
+            .put("entry_level", parsed.optString("entry_level", ""))
+            .put("stop_loss_level", parsed.optString("stop_loss_level", ""))
+            .put("take_profit_level", parsed.optString("take_profit_level", ""))
+            .put("chart_readability", parsed.optString("chart_readability", "UNKNOWN"))
+    }
+    fun latest(): JSONObject = JSONObject(value.toString())
+}
+
 internal class ObservingTradingProcessOverlay private constructor(private val context: Context) {
     private val prefs = context.getSharedPreferences("poverty_killer_settings", Context.MODE_PRIVATE)
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -42,6 +66,8 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
     private var resizeParams: WindowManager.LayoutParams? = null
     private val handler = Handler(Looper.getMainLooper())
     private var running = false
+    private var cachedFrame: Bitmap? = null
+    private var cachedFrameAt = 0L
 
     private fun params(width: Int, height: Int, x: Int, y: Int, touchable: Boolean) =
         WindowManager.LayoutParams(
@@ -96,6 +122,7 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
     fun stop() {
         handler.removeCallbacksAndMessages(null)
         removeWindows()
+        cachedFrame?.recycle(); cachedFrame = null; cachedFrameAt = 0L
         running = false
         prefs.edit().putBoolean(KEY_ENABLED, false).apply()
         active = null
@@ -208,6 +235,19 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
 
     private inner class ObservingDisplay(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private fun frame(): Bitmap? {
+            val latest = LatestMt5FrameCache.snapshot() ?: return null
+            val bytes = latest.first
+            try {
+                if (latest.second != cachedFrameAt) {
+                    val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    cachedFrame?.recycle()
+                    cachedFrame = decoded
+                    cachedFrameAt = latest.second
+                }
+            } finally { bytes.fill(0) }
+            return cachedFrame
+        }
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             val w = width.toFloat()
@@ -226,20 +266,58 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
             paint.color = 0xFFFFE7B5.toInt()
             paint.typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             paint.textSize = dp(10).toFloat()
-            canvas.drawText("CHART COPY · STAGE A", dp(10).toFloat(), dp(51).toFloat(), paint)
-            canvas.drawText("OBSERVATION · STAGE A", split + dp(9), dp(51).toFloat(), paint)
+            canvas.drawText("LIVE MT5 CHART", dp(10).toFloat(), dp(17).toFloat(), paint)
+            canvas.drawText("GEMINI ANALYSIS", split + dp(9), dp(17).toFloat(), paint)
+            val imageTop = dp(24).toFloat()
+            val imageBottom = h - dp(24).toFloat()
+            val imageRight = split - dp(7).toFloat()
+            val bmp = frame()
+            if (bmp != null && !bmp.isRecycled) {
+                paint.color = Color.WHITE
+                paint.style = Paint.Style.FILL
+                val scale = min((imageRight - dp(7)) / bmp.width.toFloat(), (imageBottom - imageTop) / bmp.height.toFloat())
+                val dw = bmp.width * scale
+                val dh = bmp.height * scale
+                val left = dp(7).toFloat() + ((imageRight - dp(7) - dw) / 2f)
+                val top = imageTop + ((imageBottom - imageTop - dh) / 2f)
+                canvas.save()
+                canvas.clipRect(dp(5).toFloat(), imageTop, imageRight, imageBottom)
+                canvas.drawBitmap(bmp, null, RectF(left, top, left + dw, top + dh), paint)
+                canvas.restore()
+            } else {
+                paint.color = 0xFFDAE1E8.toInt()
+                paint.textSize = dp(9).toFloat()
+                canvas.drawText("Waiting for a fresh", dp(9).toFloat(), dp(55).toFloat(), paint)
+                canvas.drawText("MT5 screen frame…", dp(9).toFloat(), dp(69).toFloat(), paint)
+            }
+            val analysis = ChartAnalysisSnapshot.latest()
             paint.color = 0xFFDAE1E8.toInt()
             paint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-            paint.textSize = dp(9).toFloat()
-            val mt5 = Mt5RobotAccessibilityService.activePackage() == RobotInstructionRouter.MT5_PACKAGE
-            val chartStatus = if (mt5) "MT5 OPEN · LIVE CHART NOT YET CONNECTED" else "NO MT5 CHART · WAITING FOR MT5"
-            canvas.drawText(chartStatus, dp(10).toFloat(), dp(73).toFloat(), paint)
-            canvas.drawText("No candles or patterns are invented.", dp(10).toFloat(), dp(91).toFloat(), paint)
-            canvas.drawText("Gemini/journal connection comes in Stage B.", split + dp(9), dp(73).toFloat(), paint)
-            canvas.drawText("This window only displays; it cannot trade.", split + dp(9), dp(91).toFloat(), paint)
-            paint.color = 0xFFFFD77B.toInt()
             paint.textSize = dp(8).toFloat()
-            canvas.drawText("DRAG TOP BAR  ·  RESIZE LOWER-RIGHT CORNER  ·  STOP TOP-RIGHT", dp(10).toFloat(), h - dp(12).toFloat(), paint)
+            val rightX = split + dp(9)
+            val rightWidth = (w - rightX - dp(5)).toInt().coerceAtLeast(dp(80))
+            val rows = listOf(
+                "SIGNAL  " + analysis.optString("signal_status", "WAIT"),
+                "TREND   " + analysis.optString("trend_structure", "Awaiting analysis"),
+                "HIGH    " + analysis.optString("swing_highs", "—"),
+                "LOW     " + analysis.optString("swing_lows", "—"),
+                "SUPPORT " + analysis.optString("support_levels", "—"),
+                "RESIST  " + analysis.optString("resistance_levels", "—"),
+                "EMA     " + analysis.optString("ema_summary", "—"),
+                "RSI     " + analysis.optString("rsi_summary", "—")
+            )
+            var y = dp(34).toFloat()
+            for (row in rows) {
+                val label = row.take(42)
+                canvas.drawText(label, rightX, y, paint)
+                y += dp(13)
+                if (y > h - dp(24)) break
+            }
+            paint.color = 0xFFFFD77B.toInt()
+            paint.textSize = dp(7).toFloat()
+            val status = if (bmp != null) "FRAME LIVE · " + analysis.optString("decision", "ANALYSING") else "WAITING FOR MT5 FRAME"
+            canvas.drawText(status.take(48), dp(8).toFloat(), h - dp(12).toFloat(), paint)
+            canvas.drawText("DRAG TOP BAR · RESIZE CORNER · STOP TOP-RIGHT", split + dp(7), h - dp(12).toFloat(), paint)
         }
     }
 
