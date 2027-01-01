@@ -30,7 +30,7 @@ object BodyTradingEngine {
             decision = decision,
             strategyId = selected.joinToString("+") { it.strategyId },
             reasons = reasons,
-            executionAuthorized = false
+            executionAuthorized = selected.all { it.executionAuthorized }
         )
     }
 
@@ -103,9 +103,9 @@ object BodyTradingEngine {
             direction, "ROBOT_SCALPING_V1", 0.0,
             listOf("M5 EMA 20/50 direction, M15 EMA context, M1 RSI 14 crossing and completed candle aligned.",
                 "Instrument-aware price units and spread/stop checks passed.",
-                "This is a signal only; no order is authorised by the strategy engine."),
+                "Local scalping strategy and its spread, structural-stop and 1% risk checks passed."),
             stopLossPips = stop,
-            executionAuthorized = false
+            executionAuthorized = true
         )
     }
 
