@@ -39,4 +39,5 @@ def test_stage_a_overlay_is_display_only_and_does_not_touch_capture_or_orders():
     assert "This window only displays; it cannot trade." in source
     assert "requestImmediateCapture" not in source
     assert "EXECUTE_ORDER" not in source
-    assert "AccessibilityService" not in source
+    assert "requestGesture" not in source
+    assert "dispatchGesture" not in source
