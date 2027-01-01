@@ -109,6 +109,7 @@ class OverlayControlService : Service() {
         super.onCreate()
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+            overlayAttached = false
             val reason = "Android Display over other apps permission is OFF. Enable it for Poverty Killer, then return to the app."
             Log.e(TAG, reason)
             prefs.edit().putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
