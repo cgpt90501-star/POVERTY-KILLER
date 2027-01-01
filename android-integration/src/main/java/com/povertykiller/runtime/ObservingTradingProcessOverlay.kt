@@ -109,6 +109,10 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
     fun start(): Boolean {
         if (running) return true
         val metrics = context.resources.displayMetrics
+        if (prefs.getInt(KEY_LAYOUT_VERSION, 0) < 2) {
+            prefs.edit().putInt(KEY_WIDTH, metrics.widthPixels - dp(12))
+                .putInt(KEY_HEIGHT, dp(300)).putInt(KEY_LAYOUT_VERSION, 2).apply()
+        }
         val width = prefs.getInt(KEY_WIDTH, metrics.widthPixels - dp(12)).coerceIn(dp(260), max(dp(260), metrics.widthPixels - dp(12)))
         val height = prefs.getInt(KEY_HEIGHT, dp(300)).coerceIn(dp(145), max(dp(145), metrics.heightPixels - dp(90)))
         val x = prefs.getInt(KEY_X, dp(12)).coerceIn(0, max(0, metrics.widthPixels - width))
@@ -288,7 +292,7 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
             paint.strokeWidth = dp(1).toFloat()
             paint.color = 0xDDE0B65F.toInt()
             canvas.drawRoundRect(0f, 0f, w, h, dp(10).toFloat(), dp(10).toFloat(), paint)
-            val split = w * 0.56f
+            val split = w * 0.66f
             paint.color = 0x88E0B65F.toInt()
             canvas.drawLine(split, dp(40).toFloat(), split, h - dp(8), paint)
             paint.style = Paint.Style.FILL
@@ -296,30 +300,69 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
             paint.typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             paint.textSize = dp(10).toFloat()
             canvas.drawText("LIVE MT5 CHART", dp(10).toFloat(), dp(17).toFloat(), paint)
-            canvas.drawText("GEMINI ANALYSIS", split + dp(9), dp(17).toFloat(), paint)
+            canvas.drawText("GEMINI ADVISOR", split + dp(7), dp(17).toFloat(), paint)
             val imageTop = dp(24).toFloat()
             val imageBottom = h - dp(24).toFloat()
-            val imageRight = split - dp(7).toFloat()
+            val imageLeft = dp(5).toFloat()
+            val imageRight = split - dp(5).toFloat()
             val bmp = frame()
+            var chartRect: RectF? = null
             if (bmp != null && !bmp.isRecycled) {
                 paint.color = Color.WHITE
                 paint.style = Paint.Style.FILL
-                val scale = min((imageRight - dp(7)) / bmp.width.toFloat(), (imageBottom - imageTop) / bmp.height.toFloat())
+                val scale = min((imageRight - imageLeft) / bmp.width.toFloat(), (imageBottom - imageTop) / bmp.height.toFloat())
                 val dw = bmp.width * scale
                 val dh = bmp.height * scale
-                val left = dp(7).toFloat() + ((imageRight - dp(7) - dw) / 2f)
+                val left = imageLeft + ((imageRight - imageLeft - dw) / 2f)
                 val top = imageTop + ((imageBottom - imageTop - dh) / 2f)
+                chartRect = RectF(left, top, left + dw, top + dh)
                 canvas.save()
-                canvas.clipRect(dp(5).toFloat(), imageTop, imageRight, imageBottom)
-                canvas.drawBitmap(bmp, null, RectF(left, top, left + dw, top + dh), paint)
+                canvas.clipRect(imageLeft, imageTop, imageRight, imageBottom)
+                canvas.drawBitmap(bmp, null, chartRect, paint)
                 canvas.restore()
             } else {
                 paint.color = 0xFFDAE1E8.toInt()
                 paint.textSize = dp(9).toFloat()
-                canvas.drawText("Waiting for a fresh", dp(9).toFloat(), dp(55).toFloat(), paint)
-                canvas.drawText("MT5 screen frame…", dp(9).toFloat(), dp(69).toFloat(), paint)
+                canvas.drawText("Waiting for live", dp(9).toFloat(), dp(55).toFloat(), paint)
+                canvas.drawText("MT5 chart frames…", dp(9).toFloat(), dp(69).toFloat(), paint)
             }
             val analysis = ChartAnalysisSnapshot.latest()
+            if (chartRect != null && System.currentTimeMillis() - analysis.optLong("updated_at_epoch_ms", 0L) <= 45_000L) {
+                val annotations = analysis.optJSONArray("chart_annotations") ?: org.json.JSONArray()
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = dp(1).toFloat()
+                for (index in 0 until annotations.length()) {
+                    val item = annotations.optJSONObject(index) ?: continue
+                    val rect = chartRect!!
+                    val x1 = rect.left + rect.width() * item.optDouble("x1").toFloat()
+                    val y1 = rect.top + rect.height() * item.optDouble("y1").toFloat()
+                    val x2 = rect.left + rect.width() * item.optDouble("x2").toFloat()
+                    val y2 = rect.top + rect.height() * item.optDouble("y2").toFloat()
+                    paint.color = when (item.optString("direction")) {
+                        "BUY", "BULLISH" -> 0xFF39D98A.toInt()
+                        "SELL", "BEARISH" -> 0xFFFF6262.toInt()
+                        else -> 0xFFFFD45C.toInt()
+                    }
+                    when (item.optString("kind")) {
+                        "HORIZONTAL_LINE" -> canvas.drawLine(rect.left, y1, rect.right, y1, paint)
+                        "TREND_LINE" -> canvas.drawLine(x1, y1, x2, y2, paint)
+                        "MARKER" -> {
+                            paint.style = Paint.Style.FILL
+                            canvas.drawCircle(x1, y1, dp(3).toFloat(), paint)
+                            paint.style = Paint.Style.STROKE
+                        }
+                        "LABEL" -> Unit
+                    }
+                    val label = item.optString("label")
+                    if (label.isNotBlank()) {
+                        paint.style = Paint.Style.FILL
+                        paint.textSize = dp(8).toFloat()
+                        canvas.drawText(label, x1.coerceIn(rect.left, rect.right - dp(4)),
+                            (y1 - dp(3)).coerceAtLeast(rect.top + dp(8)), paint)
+                        paint.style = Paint.Style.STROKE
+                    }
+                }
+            }
             paint.color = 0xFFDAE1E8.toInt()
             paint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             paint.textSize = dp(8).toFloat()
@@ -344,7 +387,7 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
             }
             paint.color = 0xFFFFD77B.toInt()
             paint.textSize = dp(7).toFloat()
-            val status = if (bmp != null) "FRAME LIVE · " + analysis.optString("decision", "ANALYSING") else "WAITING FOR MT5 FRAME"
+            val status = if (bmp != null && BodyScreenFrameCache.ageMs() <= 1_000L) "LIVE COPY · " + analysis.optString("decision", "ANALYSING") else "WAITING FOR LIVE MT5 FRAMES"
             canvas.drawText(status.take(48), dp(8).toFloat(), h - dp(12).toFloat(), paint)
             canvas.drawText("DRAG TOP BAR · RESIZE CORNER · STOP TOP-RIGHT", split + dp(7), h - dp(12).toFloat(), paint)
         }
@@ -357,6 +400,7 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
         private const val KEY_Y = "observing_process_overlay_y"
         private const val KEY_WIDTH = "observing_process_overlay_width"
         private const val KEY_HEIGHT = "observing_process_overlay_height"
+        private const val KEY_LAYOUT_VERSION = "observing_process_overlay_layout_version"
         @Volatile private var active: ObservingTradingProcessOverlay? = null
 
         @JvmStatic fun isRunning(context: Context): Boolean =
