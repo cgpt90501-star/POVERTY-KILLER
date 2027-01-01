@@ -727,7 +727,10 @@ def test_floating_oval_reports_live_window_state_and_cleans_every_overlay_on_shu
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     activity = source("app/src/main/java/com/povertykiller/app/MainActivity.kt")
     assert "fun isRunning(): Boolean" in overlay
-    assert "service.bubble?.isAttachedToWindow == true && service.wm != null" in overlay
+    assert "@Volatile private var overlayAttached = false" in overlay
+    assert "@JvmStatic fun isRunning(): Boolean = overlayAttached" in overlay
+    assert "overlayAttached = true" in overlay
+    assert "overlayAttached = false" in overlay
     assert 'put("serviceRunning", running)' in activity
     assert 'put("enabled", requested && allowed && running)' in activity
     destroy = overlay.split("override fun onDestroy()", 1)[1].split("override fun onBind", 1)[0]
