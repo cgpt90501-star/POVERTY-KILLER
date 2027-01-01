@@ -92,7 +92,7 @@ class OverlayControlService : Service() {
         return try {
             val anchor = bubble
             if (anchor == null || !anchor.isAttachedToWindow) {
-                throw IllegalStateException("Floating oval window is not attached")
+                throw IllegalStateException("Floating control window is not attached")
             }
             window.showAtLocation(anchor, gravity, x, y)
             if (!window.isShowing) throw IllegalStateException("$panelName window did not become visible")
@@ -216,12 +216,12 @@ class OverlayControlService : Service() {
             bubble = chip
             bubbleParams = params
         } catch (error: Exception) {
-            Log.e(TAG, "Unable to attach floating oval window", error)
+            Log.e(TAG, "Unable to attach floating control window", error)
             Toast.makeText(this, "Floating control could not attach: ${error.javaClass.simpleName}", Toast.LENGTH_LONG).show()
             bubble = null
             bubbleParams = null
             overlayAttached = false
-            val reason = "Floating oval could not attach: ${error.javaClass.simpleName}: ${error.message ?: "no details"}"
+            val reason = "Floating control could not attach: ${error.javaClass.simpleName}: ${error.message ?: "no details"}"
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
             stopSelf()
@@ -258,7 +258,7 @@ class OverlayControlService : Service() {
                         try {
                             wm?.updateViewLayout(view, params)
                         } catch (error: Exception) {
-                            Log.e(TAG, "Floating oval drag update failed", error)
+                            Log.e(TAG, "Floating control drag update failed", error)
                             Toast.makeText(this@OverlayControlService, "Floating control move failed: ${error.javaClass.simpleName}", Toast.LENGTH_SHORT).show()
                         }
                     }
@@ -295,7 +295,7 @@ class OverlayControlService : Service() {
                 try {
                     wm?.updateViewLayout(view, params)
                 } catch (error: Exception) {
-                    Log.e(TAG, "Floating oval edge docking failed", error)
+                    Log.e(TAG, "Floating control edge docking failed", error)
                     cancel()
                 }
             }
