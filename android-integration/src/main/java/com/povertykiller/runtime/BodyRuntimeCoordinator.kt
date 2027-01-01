@@ -6,6 +6,10 @@ import android.content.Context
 object BodyRuntimeCoordinator {
     private const val PREFS = "pk_system_b_body_memory"
     private const val KEY_BODY_READY = "body_ready_recorded_v1"
+    private const val MAX_EXECUTION_ASSESSMENT_AGE_MS = 30_000L
+    @Volatile private var latestAssessment: BodyStrategyAssessment? = null
+    @Volatile private var latestAssessmentSymbol: String = ""
+    @Volatile private var latestAssessmentAtEpochMs: Long = 0L
 
     fun initialize(context: Context) {
         BodyStrategyLibrary.ensureOwnerStrategy(context)
@@ -29,6 +33,9 @@ object BodyRuntimeCoordinator {
 
     fun assessMarket(context: Context, evidence: BodyMarketEvidence): BodyStrategyAssessment {
         val assessment = BodyTradingEngine.assess(context, evidence)
+        latestAssessment = assessment
+        latestAssessmentSymbol = evidence.symbol.trim().uppercase()
+        latestAssessmentAtEpochMs = evidence.nowEpochMs
         BodyMemoryStore.add(
             context,
             "LOCAL_STRATEGY_ASSESSMENT",
@@ -38,6 +45,16 @@ object BodyRuntimeCoordinator {
             if (assessment.decision == "WAIT") "WAIT" else "SIGNAL_ONLY"
         )
         return assessment
+    }
+
+    fun localExecutionApproval(symbol: String, direction: String, nowEpochMs: Long = System.currentTimeMillis()): String? {
+        val assessment = latestAssessment ?: return "Local strategy has not assessed a verified market snapshot."
+        if (latestAssessmentSymbol != symbol.trim().uppercase()) return "Local strategy evidence is for a different instrument."
+        val age = nowEpochMs - latestAssessmentAtEpochMs
+        if (age !in 0L..MAX_EXECUTION_ASSESSMENT_AGE_MS) return "Local strategy assessment is missing or stale."
+        if (assessment.decision != direction.trim().uppercase()) return "Local strategy disagrees with Gemini or has chosen WAIT."
+        if (!assessment.executionAuthorized) return assessment.reasons.joinToString(" | ").ifBlank { "Local strategy did not authorise this entry." }
+        return null
     }
 
     fun recordWorkerLesson(context: Context, lesson: String, strategyId: String, evidence: String = ""): String =
