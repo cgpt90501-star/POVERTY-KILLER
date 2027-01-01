@@ -14,7 +14,7 @@ This is a visual operating lesson, not a coordinate map. MT5 layouts, broker ski
 - Keep candles visible. If the chart is covered, stale, or ambiguous, WAIT.
 - Use only controls visibly exposed on the chart: its quick/one-click BUY/SELL panel, chart position line, inline SL/TP or Modify controls, draggable SL/TP levels and on-chart Close control.
 - A one-click button may submit immediately, so verify the intended side and visible configured volume before tapping. Before BUY/SELL, preserve the visible symbol and configured volume exactly; do not silently substitute either value.
-- Send one visible action per fresh frame.
+- Send one visible action per fresh frame. A gesture is not proof: Android accepting a gesture does not prove that MT5 completed the intended action; require a later fresh screen observation.
 - After BUY or SELL, require a later screen observation showing the matching position, symbol, side and volume.
 - For a position visible on the chart, select its entry/position line or on-chart control. Use visible SL/TP or Modify controls.
 - BUY: SL below entry and TP above entry. SELL: SL above entry and TP below entry.
