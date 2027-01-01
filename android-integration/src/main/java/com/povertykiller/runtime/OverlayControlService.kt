@@ -482,16 +482,19 @@ class OverlayControlService : Service() {
             else "◉  OBSERVING TRADING PROCESS · START",
             0xFF202A32.toInt(), 0xFFFFE7B5.toInt()
         ) {
+            val wasRunning = ObservingTradingProcessOverlay.isRunning(applicationContext)
             val started = ObservingTradingProcessOverlay.toggle(applicationContext)
+            val runningNow = ObservingTradingProcessOverlay.isRunning(applicationContext)
             GeminiRobotActivityLog.record(
-                if (started) "IN" else "OUT",
+                if (runningNow) "IN" else if (wasRunning) "OUT" else "FAILED",
                 "OBSERVING TRADING PROCESS",
-                if (started) "Owner started the display-only Stage A observing overlay."
-                else "Owner stopped the display-only observing overlay."
+                if (runningNow) "Owner started the display-only Stage A observing overlay."
+                else if (wasRunning) "Owner stopped the display-only observing overlay."
+                else "Observing overlay failed to attach; owner state remains stopped."
             )
-            observingButton?.text = if (started) "◉  OBSERVING TRADING PROCESS · STOP"
+            observingButton?.text = if (runningNow) "◉  OBSERVING TRADING PROCESS · STOP"
                 else "◉  OBSERVING TRADING PROCESS · START"
-            if (!started && ObservingTradingProcessOverlay.isRunning(applicationContext)) {
+            if (!wasRunning && !started) {
                 Toast.makeText(this, "Observing overlay could not start. Check overlay permission.", Toast.LENGTH_LONG).show()
             }
         }
