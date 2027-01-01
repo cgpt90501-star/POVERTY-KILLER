@@ -13,6 +13,7 @@ on:
       - fix-floating-overlay-interaction-2026-12-31
       - fix-floating-oval-touch-scroll-recovery-2026-12-31
       - replace-floating-square-orange-control-2027-01-01
+      - upgrade-live-chart-observation-2027-01-01
   pull_request:
     branches: [main]
   workflow_dispatch:
