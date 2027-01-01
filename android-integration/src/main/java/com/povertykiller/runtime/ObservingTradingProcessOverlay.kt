@@ -113,6 +113,9 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
     private var marketText: TextView? = null
     private var marketParams: WindowManager.LayoutParams? = null
     private var lastMarketText = ""
+    private val marketHistory = java.util.ArrayDeque<String>()
+    private var lastRecordedAnalysisAt = 0L
+    private var lastHistoryStatus = ""
     private var displayParams: WindowManager.LayoutParams? = null
     private var dragParams: WindowManager.LayoutParams? = null
     private var stopParams: WindowManager.LayoutParams? = null
@@ -214,6 +217,9 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
         marketText = null
         marketParams = null
         lastMarketText = ""
+        marketHistory.clear()
+        lastRecordedAnalysisAt = 0L
+        lastHistoryStatus = ""
         resizeGrip = null
         stopButton = null
         dragBar = null
@@ -324,32 +330,67 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
         }
     }
 
+    /**
+     * Keep a compact, time-stamped history. Append once per Gemini result so the
+     * user can scroll freely without the periodic refresh replacing older updates.
+     */
     private fun updateMarketDataPanel() {
         val target = marketText ?: return
+        val scroll = marketScroll ?: return
         val a = ChartAnalysisSnapshot.latest()
         val fresh = a.optBoolean("analysis_fresh", false)
+        val analysisAt = a.optLong("updated_at_epoch_ms", 0L)
+
+        if (fresh && analysisAt > 0L && analysisAt != lastRecordedAnalysisAt) {
+            val stamp = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+                .format(java.util.Date(analysisAt))
+            val entry = buildString {
+                append("● ").append(stamp).append("  GEMINI UPDATE\n")
+                append("SIGNAL: ").append(a.optString("signal_status", "WAIT")).append('\n')
+                append("STRUCTURE: ").append(a.optString("trend_structure", "Unclear")).append('\n')
+                append("SWING HIGH: ").append(a.optString("swing_highs", "Not confirmed")).append('\n')
+                append("SWING LOW: ").append(a.optString("swing_lows", "Not confirmed")).append('\n')
+                append("SUPPORT: ").append(a.optString("support_levels", "Not confirmed")).append('\n')
+                append("RESISTANCE: ").append(a.optString("resistance_levels", "Not confirmed")).append('\n')
+                append("EMA: ").append(a.optString("ema_summary", "Not readable")).append('\n')
+                append("RSI: ").append(a.optString("rsi_summary", "Not readable")).append('\n')
+                append("ENTRY: ").append(a.optString("entry_level").ifBlank { "Not confirmed" }).append('\n')
+                append("STOP LOSS: ").append(a.optString("stop_loss_level").ifBlank { "Not confirmed" }).append('\n')
+                append("TAKE PROFIT: ").append(a.optString("take_profit_level").ifBlank { "Not confirmed" })
+            }
+            marketHistory.addLast(entry)
+            while (marketHistory.size > MAX_MARKET_HISTORY_ENTRIES) marketHistory.removeFirst()
+            lastRecordedAnalysisAt = analysisAt
+        }
+
+        val status = if (fresh) "CURRENT STATUS: LIVE ANALYSIS" else "CURRENT STATUS: WAITING · LAST ANALYSIS IS NOT CURRENT"
+        if (status != lastHistoryStatus && !fresh) {
+            val stamp = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+            marketHistory.addLast("● $stamp  SYSTEM\nGemini analysis is not fresh. Waiting for the next update; previous entries are history only.")
+            while (marketHistory.size > MAX_MARKET_HISTORY_ENTRIES) marketHistory.removeFirst()
+            lastHistoryStatus = status
+        } else if (fresh) {
+            lastHistoryStatus = status
+        }
+
+        val wasAtBottom = !scroll.canScrollVertically(1)
         val content = buildString {
-            append(if (fresh) "LIVE GEMINI ANALYSIS" else "WAITING FOR FRESH ANALYSIS")
-            append("\n\nSIGNAL\n").append(a.optString("signal_status", "WAIT"))
-            append("\n\nMARKET STRUCTURE\n").append(a.optString("trend_structure", "Awaiting analysis"))
-            append("\n\nSWING HIGHS\n").append(a.optString("swing_highs", "Not confirmed"))
-            append("\n\nSWING LOWS\n").append(a.optString("swing_lows", "Not confirmed"))
-            append("\n\nSUPPORT\n").append(a.optString("support_levels", "Not confirmed"))
-            append("\n\nRESISTANCE\n").append(a.optString("resistance_levels", "Not confirmed"))
-            append("\n\nEMA\n").append(a.optString("ema_summary", "Awaiting fresh values"))
-            append("\n\nRSI\n").append(a.optString("rsi_summary", "Awaiting fresh values"))
-            append("\n\nENTRY\n").append(a.optString("entry_level").ifBlank { "Not confirmed" })
-            append("\n\nSTOP LOSS\n").append(a.optString("stop_loss_level").ifBlank { "Not confirmed" })
-            append("\n\nTAKE PROFIT\n").append(a.optString("take_profit_level").ifBlank { "Not confirmed" })
-            append("\n\nUPDATED\n").append(a.optLong("updated_at_epoch_ms", 0L).takeIf { it > 0L }?.let {
-                java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(it))
-            } ?: "Waiting")
-            append("\n\nSYSTEM CANDLE FEED\n").append(if (BodyScreenFrameCache.ageMs() <= 1_000L) "LIVE · independent of Gemini" else "Waiting for MT5 frames")
+            append(status)
+            append("\nCANDLE FEED: ").append(if (BodyScreenFrameCache.ageMs() <= 1_000L) "LIVE · independent of Gemini" else "WAITING FOR MT5")
+            append("\n\nMARKET ANALYSIS HISTORY")
+            append("\nNewest updates are at the bottom. Scroll up for older updates.\n")
+            if (marketHistory.isEmpty()) append("\nWaiting for the first Gemini chart analysis…")
+            else marketHistory.forEach { item -> append("\n\n────────────────\n").append(item) }
         }
         if (content != lastMarketText) {
             target.text = content
             lastMarketText = content
+            if (wasAtBottom) scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
         }
+    }
+
+    private companion object {
+        private const val MAX_MARKET_HISTORY_ENTRIES = 80
     }
 
     private inner class ObservingDisplay(context: Context) : View(context) {
