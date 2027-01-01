@@ -238,8 +238,8 @@ class GeminiVisionFrameProcessor(
             - If the package does not match, do not claim MT5 is foreground and do not direct Robot actions.
 
             EVIDENCE RULES:
-            - Do not identify, inspect, or gate trading on whether the account is DEMO or REAL.
-              The owner chooses the account. Analyse the visible chart and trade when the approved
+            - DEMO-only safety is mandatory: inspect visible MT5 account-mode evidence.
+              Return account_mode=DEMO only when the screen explicitly proves a demo account; return REAL only when explicitly proved, otherwise UNOBSERVED. Never infer DEMO.
               strategy and current screen evidence support an action.
             - You control only the visible MT5 screen through Android accessibility. Never invent hidden
               broker data or claim a tap succeeded.
@@ -533,7 +533,7 @@ class GeminiVisionFrameProcessor(
             .put("stopped_at", parsed.optString("stopped_at", "").take(160))
             .put("updated_at_epoch_ms", System.currentTimeMillis()))
         val invalidation = parsed.optString("invalidation", "").take(120)
-        val accountMode = "UNOBSERVED"
+        val accountMode = parsed.optString("account_mode", "UNOBSERVED").uppercase().takeIf { it in setOf("DEMO", "REAL", "UNOBSERVED") } ?: "UNOBSERVED"
         val robotAction = parsed.optString("next_action", "WAIT").uppercase()
         val actionX = parsed.optDouble("action_x", Double.NaN)
         val actionY = parsed.optDouble("action_y", Double.NaN)
