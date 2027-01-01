@@ -39,7 +39,7 @@ def test_floating_control_has_an_explicit_permission_setting():
     assert "getOverlayStatus" in html
     assert "setOverlayEnabled" in html
     assert "Allow display over other apps" in html
-    assert "floating ball" in html
+    assert "floating square control" in html
 
 
 def test_screen_capture_does_not_claim_the_ai_brain_is_ready():
