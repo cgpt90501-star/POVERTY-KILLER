@@ -178,7 +178,7 @@ object BodyStrategyEvaluator {
         reasons += "M15 candle and RSI confirmation aligned."
         reasons += "Session, spread, daily limits, structural stop and calculated 1% volume risk passed."
         reasons += "Signal strength is rule-based and not statistically calibrated; confidence is not claimed."
-        return BodyStrategyAssessment(direction, "OWNER_MULTI_ASSET_V1", 0.0, reasons, stopPips)
+        return BodyStrategyAssessment(direction, "OWNER_MULTI_ASSET_V1", 0.0, reasons, stopPips, executionAuthorized = true)
     }
 
     private fun completed(candles: List<BodyCandle>) = candles.filter { it.completed }
