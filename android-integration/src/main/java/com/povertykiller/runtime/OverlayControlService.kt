@@ -108,36 +108,21 @@ class OverlayControlService : Service() {
     override fun onCreate() {
         super.onCreate()
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        overlayAttached = false
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
-            overlayAttached = false
             val reason = "Android Display over other apps permission is OFF. Enable it for Poverty Killer, then return to the app."
-            Log.e(TAG, reason)
             prefs.edit().putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
+            Log.e(TAG, reason)
             stopSelf()
             return
         }
         try {
             createNotificationChannel()
+            // Promote the service before scheduling any overlay work.
             startAsForeground()
             wm = getSystemService(WINDOW_SERVICE) as WindowManager
-            showBubble()
-            if (bubble?.isAttachedToWindow == true) {
-                activeInstance = this
-                overlayAttached = true
-                prefs.edit().putBoolean("overlay_enabled", true).putString(KEY_LAST_ERROR, "").apply()
-                Log.i(TAG, "Floating oval attached and ready for touch input.")
-                ObservingTradingProcessOverlay.restoreIfRequested(applicationContext)
-            } else {
-                val reason = prefs.getString(KEY_LAST_ERROR, null)
-                    ?: "Floating oval window did not attach. Check Android overlay permission."
-                Log.e(TAG, reason)
-                overlayAttached = false
-                prefs.edit().putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
-                stopForeground(true)
-                stopSelf()
-            }
         } catch (error: Exception) {
-            val reason = "Floating control startup failed: ${error.javaClass.simpleName}: ${error.message ?: "no details"}"
+            val reason = "Floating control service startup failed: ${error.javaClass.simpleName}: ${error.message ?: "no details"}"
             Log.e(TAG, reason, error)
             overlayAttached = false
             prefs.edit().putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
@@ -196,29 +181,28 @@ class OverlayControlService : Service() {
         val savedX = prefs.getInt("overlay_x", -1)
         val savedY = prefs.getInt("overlay_y", dp(170))
         val initialX = if (savedX >= 0) savedX else (metrics.widthPixels - dp(94)).coerceAtLeast(dp(8))
+        // New square orange control. The old oval view is replaced; its menu and actions remain.
         val chip = TextView(this).apply {
             text = "PK"
-            val appIcon = packageManager.getApplicationIcon(packageName).mutate().apply { setBounds(0, 0, dp(31), dp(31)) }
-            setCompoundDrawables(null, appIcon, null, null)
-            compoundDrawablePadding = dp(1)
-            textSize = 12f
+            textSize = 13f
             gravity = Gravity.CENTER
-            setTextColor(0xFFFFE7B5.toInt())
+            setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                colors = intArrayOf(0xFF3A2A12.toInt(), 0xFF11100D.toInt())
-                setStroke(dp(2), GOLD)
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(11).toFloat()
+                setColor(0xBFFF8500.toInt())
+                setStroke(dp(2), 0xFFFFB347.toInt())
             }
             elevation = dp(10).toFloat()
             isClickable = true
             isFocusable = false
-            contentDescription = "Poverty Killer floating oval · tap for controls · drag to move"
+            contentDescription = "Poverty Killer floating square · tap to open controls · drag to move"
         }
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
         val params = WindowManager.LayoutParams(
-            dp(62), dp(66), type,
+            dp(58), dp(58), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -228,7 +212,7 @@ class OverlayControlService : Service() {
         }
         chip.setOnTouchListener(BubbleTouch())
         try {
-            wm?.addView(chip, params)
+            (wm ?: throw IllegalStateException("WindowManager is not initialized")).addView(chip, params)
             bubble = chip
             bubbleParams = params
         } catch (error: Exception) {
@@ -1112,26 +1096,42 @@ class OverlayControlService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
             val reason = "Android Display over other apps permission is OFF. Enable it for Poverty Killer, then return to the app."
+            overlayAttached = false
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
             Log.e(TAG, reason)
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (bubble?.isAttachedToWindow != true) {
-            showBubble()
-            if (bubble?.isAttachedToWindow != true) {
-                val reason = getSharedPreferences(PREFS, MODE_PRIVATE)
-                    .getString(KEY_LAST_ERROR, null) ?: "Floating oval window is not attached."
+
+        // Attach on the service's main thread after the foreground service is established.
+        handler.post {
+            try {
+                if (bubble?.isAttachedToWindow != true) showBubble()
+                val attached = bubble?.isAttachedToWindow == true && wm != null
+                overlayAttached = attached
+                if (attached) {
+                    activeInstance = this
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putBoolean("overlay_enabled", true).putString(KEY_LAST_ERROR, "").apply()
+                    Log.i(TAG, "Square floating control attached and ready for touch input.")
+                } else {
+                    val reason = getSharedPreferences(PREFS, MODE_PRIVATE)
+                        .getString(KEY_LAST_ERROR, null) ?: "Floating control window did not attach."
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
+                    Log.e(TAG, reason)
+                    stopSelf(startId)
+                }
+            } catch (error: Exception) {
+                overlayAttached = false
+                val reason = "Floating control attachment failed: ${error.javaClass.simpleName}: ${error.message ?: "no details"}"
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                     .putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
-                Log.e(TAG, reason)
+                Log.e(TAG, reason, error)
                 stopSelf(startId)
-                return START_NOT_STICKY
             }
-            activeInstance = this
         }
-        overlayAttached = bubble?.isAttachedToWindow == true && wm != null
         return START_STICKY
     }
 
