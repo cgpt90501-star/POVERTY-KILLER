@@ -34,7 +34,7 @@ def test_observing_overlay_saves_geometry_and_restores_owner_enabled_state():
 
 def test_observing_overlay_displays_fresh_mt5_frame_and_gemini_chart_structure():
     source = OVERLAY.read_text(encoding="utf-8")
-    assert "LatestMt5FrameCache.snapshot()" in source
+    assert "BodyScreenFrameCache.latestFrame()" in source
     assert "BitmapFactory.decodeByteArray" in source
     assert "ChartAnalysisSnapshot.latest()" in source
     for field in ("trend_structure", "swing_highs", "swing_lows", "support_levels",
@@ -51,3 +51,21 @@ def test_chart_analysis_snapshot_does_not_invent_missing_values():
     assert 'parsed.optString("swing_highs", "Not confirmed")' in source
     assert 'parsed.optString("support_levels", "Not confirmed")' in source
     assert 'parsed.optString("ema_summary", "Not readable")' in source
+
+def test_observing_chart_uses_existing_recording_frames_not_gemini_stills():
+    source = OVERLAY.read_text(encoding="utf-8")
+    assert "BodyScreenFrameCache.latestFrame()" in source
+    assert "System.currentTimeMillis() - latest.second > 1_000L" in source
+    assert "0.145f" in source and "0.790f" in source
+    assert "handler.postDelayed(this, 200L)" in source
+    assert "FLAG_SECURE" in source
+
+
+def test_gemini_annotations_are_temporary_overlays_not_redrawn_candles():
+    gemini = (ROOT / "android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt").read_text(encoding="utf-8")
+    overlay = OVERLAY.read_text(encoding="utf-8")
+    assert "You must NEVER create, redraw, recolour, smooth, replace or fabricate candles" in gemini
+    assert "chart_annotations" in gemini
+    assert "HORIZONTAL_LINE" in overlay and "TREND_LINE" in overlay
+    assert "updated_at_epoch_ms" in overlay
+    assert "annotations" in overlay
