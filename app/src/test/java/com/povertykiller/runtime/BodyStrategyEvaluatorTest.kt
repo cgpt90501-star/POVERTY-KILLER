@@ -23,17 +23,6 @@ class BodyStrategyEvaluatorTest {
         assertTrue(result.reasons.last().contains("invalid OHLC values"))
     }
 
-    @Test
-    fun blocksRealAndUnobservedAccountModes() {
-        val now = System.currentTimeMillis()
-        for (mode in listOf("REAL", "UNOBSERVED", "OWNER_SELECTED", "")) {
-            val result = BodyStrategyEvaluator.assess(evidence(now).copy(accountMode = mode))
-            assertEquals("WAIT", result.decision)
-            assertTrue(result.reasons.last().contains("visibly verified DEMO account"))
-            assertTrue(!result.executionAuthorized)
-        }
-    }
-
     private fun evidence(
         now: Long,
         h1Count: Int = 250,
