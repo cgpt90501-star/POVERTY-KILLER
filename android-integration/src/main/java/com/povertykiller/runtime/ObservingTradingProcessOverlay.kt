@@ -44,8 +44,31 @@ object ChartAnalysisSnapshot {
             .put("stop_loss_level", parsed.optString("stop_loss_level", ""))
             .put("take_profit_level", parsed.optString("take_profit_level", ""))
             .put("chart_readability", parsed.optString("chart_readability", "UNKNOWN"))
+            .put("chart_annotations", sanitizeAnnotations(parsed.optJSONArray("chart_annotations")))
+            .put("updated_at_epoch_ms", System.currentTimeMillis())
     }
     fun latest(): JSONObject = JSONObject(value.toString())
+
+    private fun sanitizeAnnotations(raw: org.json.JSONArray?): org.json.JSONArray {
+        val safe = org.json.JSONArray()
+        if (raw == null) return safe
+        for (index in 0 until minOf(raw.length(), 16)) {
+            val item = raw.optJSONObject(index) ?: continue
+            val kind = item.optString("kind").uppercase()
+            if (kind !in setOf("HORIZONTAL_LINE", "TREND_LINE", "MARKER", "LABEL")) continue
+            val x1 = item.optDouble("x1", Double.NaN)
+            val y1 = item.optDouble("y1", Double.NaN)
+            val x2 = item.optDouble("x2", Double.NaN)
+            val y2 = item.optDouble("y2", Double.NaN)
+            if (!x1.isFinite() || !y1.isFinite() || x1 !in 0.0..1.0 || y1 !in 0.0..1.0) continue
+            if (kind == "TREND_LINE" && (!x2.isFinite() || !y2.isFinite() || x2 !in 0.0..1.0 || y2 !in 0.0..1.0)) continue
+            safe.put(JSONObject().put("kind", kind).put("x1", x1).put("y1", y1)
+                .put("x2", if (x2.isFinite()) x2 else x1).put("y2", if (y2.isFinite()) y2 else y1)
+                .put("label", item.optString("label").take(32))
+                .put("direction", item.optString("direction").uppercase().take(8)))
+        }
+        return safe
+    }
 }
 
 internal class ObservingTradingProcessOverlay private constructor(private val context: Context) {
@@ -73,6 +96,7 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
         WindowManager.LayoutParams(
             width, height, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_SECURE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 if (touchable) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
             PixelFormat.TRANSLUCENT
@@ -85,8 +109,8 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
     fun start(): Boolean {
         if (running) return true
         val metrics = context.resources.displayMetrics
-        val width = prefs.getInt(KEY_WIDTH, dp(350)).coerceIn(dp(260), max(dp(260), metrics.widthPixels - dp(12)))
-        val height = prefs.getInt(KEY_HEIGHT, dp(190)).coerceIn(dp(145), max(dp(145), metrics.heightPixels - dp(90)))
+        val width = prefs.getInt(KEY_WIDTH, metrics.widthPixels - dp(12)).coerceIn(dp(260), max(dp(260), metrics.widthPixels - dp(12)))
+        val height = prefs.getInt(KEY_HEIGHT, dp(300)).coerceIn(dp(145), max(dp(145), metrics.heightPixels - dp(90)))
         val x = prefs.getInt(KEY_X, dp(12)).coerceIn(0, max(0, metrics.widthPixels - width))
         val y = prefs.getInt(KEY_Y, dp(90)).coerceIn(dp(24), max(dp(24), metrics.heightPixels - height))
         try {
@@ -229,20 +253,25 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
     private val refresh = object : Runnable {
         override fun run() {
             (display as? ObservingDisplay)?.invalidate()
-            if (running) handler.postDelayed(this, 1000L)
+            if (running) handler.postDelayed(this, 200L)
         }
     }
 
     private inner class ObservingDisplay(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private fun frame(): Bitmap? {
-            val latest = LatestMt5FrameCache.snapshot() ?: return null
+            val latest = BodyScreenFrameCache.latestFrame() ?: return null
             val bytes = latest.first
             try {
+                if (System.currentTimeMillis() - latest.second > 1_000L) return null
                 if (latest.second != cachedFrameAt) {
-                    val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    val full = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+                    val top = (full.height * 0.145f).toInt().coerceIn(0, full.height - 2)
+                    val bottom = (full.height * 0.790f).toInt().coerceIn(top + 1, full.height)
+                    val crop = Bitmap.createBitmap(full, 0, top, full.width, bottom - top)
+                    full.recycle()
                     cachedFrame?.recycle()
-                    cachedFrame = decoded
+                    cachedFrame = crop
                     cachedFrameAt = latest.second
                 }
             } finally { bytes.fill(0) }
