@@ -131,9 +131,9 @@ def test_robot_execution_respects_owner_selected_account_and_requires_mt5_foregr
     assert "GeminiScreenRobotRunner(this)" in app
     assert "MT5 outcome still requires independent confirmation." in router
     assert "RobotBackgroundService.isRunning()" in runner
-    assert "result.accountMode != \"DEMO\"" not in runner
+    assert "result.accountMode != \"DEMO\"" in runner
     assert "The user selects the MT5 account" not in brain
-    assert "positively identify the account as DEMO" not in brain
+    assert "account_mode=\"DEMO\"" in brain
     assert "fun isRunning(): Boolean = activeInstance?.running == true" in service
 
 
@@ -175,7 +175,7 @@ def test_gemini_visual_plan_reaches_accessibility_robot_hands():
     hands = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
     assert "GeminiScreenRobotRunner(this)" in app
     assert "VisionResultConsumer" in host and "onVisionResult(result)" in host
-    assert "next_action" in brain and "account_mode" not in brain
+    assert "next_action" in brain and "account_mode" in brain
     assert "mt5_screen_visible" in brain and "next_options" in brain
     assert "result.mt5ScreenVerified" in runner
     assert "!result.chartIdentityVerified" not in runner
@@ -628,7 +628,7 @@ def test_robot_is_taught_to_use_existing_mt5_ema_and_rsi_without_reconfiguring_c
     assert "EMA + RSI OWNER-CHART TRADING LESSON" in brain
     assert "never assume yellow/white identifies a period" in brain
     assert "One action per fresh screenshot" in brain
-    assert "DEMO only" not in brain
+    assert "DEMO-only safety is mandatory" in brain
 
 
 def test_optional_robot_trading_modes_are_independent_and_off_by_default():
@@ -924,3 +924,12 @@ def test_local_strategy_assessment_is_shared_with_robot_and_required_for_entries
     assert "BodyRuntimeCoordinator.localExecutionApproval(" in runner
     assert '"LOCAL STRATEGY VETO"' in runner
     assert "requestedEntryDirection in setOf(\"BUY\", \"SELL\")" in runner
+
+
+def test_local_and_gemini_entry_paths_fail_closed_without_visible_demo_proof():
+    evaluator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyStrategyEvaluator.kt")
+    engine = source("android-integration/src/main/java/com/povertykiller/runtime/BodyTradingEngine.kt")
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    assert "input.accountMode.equals(\"DEMO\"" in evaluator
+    assert "evidence.accountMode.equals(\"DEMO\"" in engine
+    assert "result.accountMode != \"DEMO\"" in runner
