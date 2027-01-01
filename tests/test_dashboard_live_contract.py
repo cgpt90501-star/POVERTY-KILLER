@@ -53,3 +53,9 @@ def test_main_screen_supports_user_selected_mt5_symbols_and_accounts():
     assert "ANY MT5 SYMBOL" in html
     assert "USER-SELECTED ACCOUNT" in html
     assert "KEEP MT5 VISIBLE IN SPLIT-SCREEN" in html
+
+
+def test_dashboard_does_not_run_continuous_status_refresh_polling():
+    html = dashboard()
+    assert "setInterval(" not in html
+    assert "location.reload" not in html
