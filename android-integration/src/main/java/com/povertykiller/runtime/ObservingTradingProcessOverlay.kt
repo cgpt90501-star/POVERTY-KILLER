@@ -47,7 +47,33 @@ object ChartAnalysisSnapshot {
             .put("chart_annotations", sanitizeAnnotations(parsed.optJSONArray("chart_annotations")))
             .put("updated_at_epoch_ms", System.currentTimeMillis())
     }
-    fun latest(): JSONObject = JSONObject(value.toString())
+    fun latest(nowEpochMs: Long = System.currentTimeMillis()): JSONObject {
+        val snapshot = JSONObject(value.toString())
+        val updatedAt = snapshot.optLong("updated_at_epoch_ms", 0L)
+        val age = nowEpochMs - updatedAt
+        if (updatedAt <= 0L || age !in 0L..MAX_ANALYSIS_AGE_MS) {
+            return JSONObject()
+                .put("decision", "WAIT")
+                .put("signal_status", "WAIT · NO FRESH ANALYSIS")
+                .put("trend_structure", "Awaiting fresh MT5 analysis")
+                .put("swing_highs", "Not confirmed")
+                .put("swing_lows", "Not confirmed")
+                .put("support_levels", "Not confirmed")
+                .put("resistance_levels", "Not confirmed")
+                .put("ema_summary", "Awaiting fresh values")
+                .put("rsi_summary", "Awaiting fresh values")
+                .put("entry_level", "")
+                .put("stop_loss_level", "")
+                .put("take_profit_level", "")
+                .put("chart_readability", "UNKNOWN")
+                .put("chart_annotations", org.json.JSONArray())
+                .put("analysis_fresh", false)
+                .put("updated_at_epoch_ms", updatedAt)
+        }
+        return snapshot.put("analysis_fresh", true)
+    }
+
+    private const val MAX_ANALYSIS_AGE_MS = 8_000L
 
     private fun sanitizeAnnotations(raw: org.json.JSONArray?): org.json.JSONArray {
         val safe = org.json.JSONArray()
@@ -387,7 +413,7 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
             }
             paint.color = 0xFFFFD77B.toInt()
             paint.textSize = dp(7).toFloat()
-            val status = if (bmp != null && BodyScreenFrameCache.ageMs() <= 1_000L) "LIVE COPY · " + analysis.optString("decision", "ANALYSING") else "WAITING FOR LIVE MT5 FRAMES"
+            val status = when { bmp == null || BodyScreenFrameCache.ageMs() > 1_000L -> "WAITING FOR LIVE MT5 FRAMES"; !analysis.optBoolean("analysis_fresh", false) -> "LIVE COPY · WAITING FOR FRESH ANALYSIS"; else -> "LIVE COPY · " + analysis.optString("decision", "ANALYSING") }
             canvas.drawText(status.take(48), dp(8).toFloat(), h - dp(12).toFloat(), paint)
             canvas.drawText("DRAG TOP BAR · RESIZE CORNER · STOP TOP-RIGHT", split + dp(7), h - dp(12).toFloat(), paint)
         }

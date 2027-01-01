@@ -69,3 +69,20 @@ def test_gemini_annotations_are_temporary_overlays_not_redrawn_candles():
     assert "HORIZONTAL_LINE" in overlay and "TREND_LINE" in overlay
     assert "updated_at_epoch_ms" in overlay
     assert "annotations" in overlay
+
+
+def test_stale_gemini_market_analysis_expires_to_wait_instead_of_reusing_old_levels():
+    source = OVERLAY.read_text(encoding="utf-8")
+    assert "MAX_ANALYSIS_AGE_MS = 8_000L" in source
+    assert 'put("decision", "WAIT")' in source
+    assert 'put("chart_annotations", org.json.JSONArray())' in source
+    assert 'put("analysis_fresh", false)' in source
+    assert "WAITING FOR FRESH ANALYSIS" in source
+
+
+def test_orange_floating_control_is_excluded_from_media_projection_evidence():
+    source = CONTROL.read_text(encoding="utf-8")
+    bubble = source.split("private fun showBubble()", 1)[1].split("private inner class BubbleTouch", 1)[0]
+    assert 'text = "PK"' in bubble
+    assert "FLAG_SECURE" in bubble
+    assert "chip.setOnTouchListener(BubbleTouch())" in bubble
