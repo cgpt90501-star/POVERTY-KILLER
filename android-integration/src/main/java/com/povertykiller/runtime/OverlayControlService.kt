@@ -1104,33 +1104,36 @@ class OverlayControlService : Service() {
             return START_NOT_STICKY
         }
 
-        // Attach on the service's main thread after the foreground service is established.
+        // Attach after the service is promoted, then verify after WindowManager has
+        // completed the attach/layout pass. Do not reject a valid window too early.
         handler.post {
-            try {
-                if (bubble?.isAttachedToWindow != true) showBubble()
-                val attached = bubble?.isAttachedToWindow == true && wm != null
-                overlayAttached = attached
-                if (attached) {
-                    activeInstance = this
-                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putBoolean("overlay_enabled", true).putString(KEY_LAST_ERROR, "").apply()
-                    Log.i(TAG, "Square floating control attached and ready for touch input.")
-                } else {
-                    val reason = getSharedPreferences(PREFS, MODE_PRIVATE)
-                        .getString(KEY_LAST_ERROR, null) ?: "Floating control window did not attach."
+            if (bubble?.isAttachedToWindow != true) showBubble()
+            handler.postDelayed({
+                try {
+                    val attached = bubble?.isAttachedToWindow == true && wm != null
+                    overlayAttached = attached
+                    if (attached) {
+                        activeInstance = this
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putBoolean("overlay_enabled", true).putString(KEY_LAST_ERROR, "").apply()
+                        Log.i(TAG, "Square floating control attached and ready for touch input.")
+                    } else {
+                        val reason = getSharedPreferences(PREFS, MODE_PRIVATE)
+                            .getString(KEY_LAST_ERROR, null) ?: "Floating control window did not attach after the layout pass."
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
+                        Log.e(TAG, reason)
+                        stopSelf(startId)
+                    }
+                } catch (error: Exception) {
+                    overlayAttached = false
+                    val reason = "Floating control attachment verification failed: ${error.javaClass.simpleName}: ${error.message ?: "no details"}"
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                         .putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
-                    Log.e(TAG, reason)
+                    Log.e(TAG, reason, error)
                     stopSelf(startId)
                 }
-            } catch (error: Exception) {
-                overlayAttached = false
-                val reason = "Floating control attachment failed: ${error.javaClass.simpleName}: ${error.message ?: "no details"}"
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putBoolean("overlay_enabled", false).putString(KEY_LAST_ERROR, reason).apply()
-                Log.e(TAG, reason, error)
-                stopSelf(startId)
-            }
+            }, 120L)
         }
         return START_STICKY
     }
