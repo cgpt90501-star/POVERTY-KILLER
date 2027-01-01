@@ -130,7 +130,7 @@ window.addEventListener('pk:runtime-status',event=>applySession(event.detail));
 window.addEventListener('pk:connection-error',event=>{state.starting=false;refreshSession();const message=(event.detail&&event.detail.message)||'Session could not start.';show(message);addMessage('SYSTEM',message)});
 window.addEventListener('pk:gemini-test-result',event=>{const d=event.detail||{};state.geminiConnected=!!d.success;show(d.message||'Gemini test finished.');addMessage('GEMINI',d.message||'Connection test finished.');refreshGemini()});
 window.addEventListener('pk:automatic-status',event=>{const d=event.detail||{};addMessage('ROBOT',d.message|| (d.running?'Robot started.':'Robot stopped.'))});
-refreshSession();refreshOverlay();refreshGemini();refreshGeminiTraining();refreshTradingModes();setInterval(refreshTradingModes,3000);setInterval(refreshSession,1400);setInterval(refreshOverlay,2500);setInterval(refreshGeminiTraining,1500);
+refreshSession();refreshOverlay();refreshGemini();refreshGeminiTraining();refreshTradingModes();
 })();
 </script>
 </body>
