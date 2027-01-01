@@ -797,7 +797,7 @@ def test_floating_oval_drag_is_accessible_snaps_to_edge_and_reports_window_failu
     assert "isClickable = true" in overlay
     assert "view.performClick()" in touch
     assert "wm?.updateViewLayout(view, params)" in touch
-    assert "Floating oval drag update failed" in touch
+    assert "Floating control drag update failed" in touch
     assert "snapBubbleToNearestEdge(view, params)" in touch
     assert "ValueAnimator.ofInt" in overlay
     assert 'putInt("overlay_x", params.x)' in overlay
