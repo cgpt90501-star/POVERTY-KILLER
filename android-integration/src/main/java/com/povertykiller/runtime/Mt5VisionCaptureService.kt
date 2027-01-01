@@ -46,6 +46,7 @@ class Mt5VisionCaptureService : Service() {
     @Volatile private var immediateCaptureRequested = false
     @Volatile private var paused = false
     @Volatile private var lastRobotFrameAtMs = 0L
+    @Volatile private var lastRejectedForegroundPackage = ""
 
     private val sampleRunnable = object : Runnable {
         override fun run() {
@@ -150,7 +151,7 @@ class Mt5VisionCaptureService : Service() {
             attachFrameListener()
             BodyScreenRecordingBuffer.clear()
             BodyScreenFrameCache.clear()
-            PovertyKillerRuntimeStatus.setCaptureActive(true, "Robot rolling screen recording is active; Gemini receives separate still screenshots.")
+            PovertyKillerRuntimeStatus.setCaptureActive(true, "MT5-only rolling screen recording is active; non-MT5 foreground frames are discarded.")
             MainActivity.dispatchFromRuntime()
             handler?.postDelayed(sampleRunnable, INITIAL_GEMINI_DELAY_MS)
         } catch (error: Exception) {
@@ -203,6 +204,27 @@ class Mt5VisionCaptureService : Service() {
         var bitmap: Bitmap? = null
         var cropped: Bitmap? = null
         try {
+            // Never record another app (for example ChatGPT or the PK overlay screen) as market evidence.
+            // MediaProjection mirrors the whole display, so foreground identity is a hard capture boundary.
+            val foregroundPackage = Mt5RobotAccessibilityService.activePackage()
+            if (foregroundPackage != RobotInstructionRouter.MT5_PACKAGE) {
+                BodyScreenRecordingBuffer.clear()
+                BodyScreenFrameCache.clear()
+                LatestMt5FrameCache.clear()
+                lastRobotFrameAtMs = 0L
+                if (foregroundPackage != lastRejectedForegroundPackage) {
+                    lastRejectedForegroundPackage = foregroundPackage
+                    GeminiRobotActivityLog.record(
+                        "BLOCKED", "NON-MT5 FRAME REJECTED",
+                        "Screen recording is active, but frame delivery is paused because foreground package is not MetaTrader 5. No non-MT5 screen is stored or sent for chart analysis."
+                    )
+                    PovertyKillerRuntime.host?.onVisionUnavailable(
+                        "Waiting for MetaTrader 5 in the foreground. Other app screens are excluded from chart recording and Gemini analysis."
+                    )
+                }
+                return
+            }
+            lastRejectedForegroundPackage = ""
             val now = System.currentTimeMillis()
             if (now - lastRobotFrameAtMs < ROBOT_FRAME_INTERVAL_MS) return
             lastRobotFrameAtMs = now
@@ -299,7 +321,7 @@ class Mt5VisionCaptureService : Service() {
         BodyScreenRecordingBuffer.clear()
         BodyScreenFrameCache.clear()
         lastRobotFrameAtMs = 0L
-        PovertyKillerRuntimeStatus.setCaptureActive(false, "Robot screen recording stopped.")
+        PovertyKillerRuntimeStatus.setCaptureActive(false, "MT5-only Robot screen recording stopped.")
         MainActivity.dispatchFromRuntime()
         PovertyKillerRuntime.host?.onVisionUnavailable("Gemini still-screen capture and Robot screen recording stopped.")
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
