@@ -109,6 +109,10 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
     private var dragBar: TextView? = null
     private var stopButton: TextView? = null
     private var resizeGrip: TextView? = null
+    private var marketScroll: android.widget.ScrollView? = null
+    private var marketText: TextView? = null
+    private var marketParams: WindowManager.LayoutParams? = null
+    private var lastMarketText = ""
     private var displayParams: WindowManager.LayoutParams? = null
     private var dragParams: WindowManager.LayoutParams? = null
     private var stopParams: WindowManager.LayoutParams? = null
@@ -146,6 +150,26 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
         try {
             displayParams = params(width, height, x, y, false)
             display = ObservingDisplay(context).also { wm.addView(it, displayParams) }
+            val split = (width * 0.66f).toInt()
+            marketScroll = android.widget.ScrollView(context).apply {
+                isFillViewport = true
+                isVerticalScrollBarEnabled = true
+                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                setBackgroundColor(0xEE101010.toInt())
+                marketText = TextView(context).apply {
+                    textSize = 9f
+                    setTextColor(0xFFDAE1E8.toInt())
+                    setPadding(dp(7), dp(7), dp(7), dp(7))
+                    typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                }
+                addView(marketText, android.widget.ScrollView.LayoutParams(
+                    android.widget.ScrollView.LayoutParams.MATCH_PARENT,
+                    android.widget.ScrollView.LayoutParams.WRAP_CONTENT
+                ))
+            }.also {
+                marketParams = params(width - split - dp(8), height - dp(64), x + split + dp(3), y + dp(40), true)
+                wm.addView(it, marketParams)
+            }
             dragBar = makeControl("OBSERVING PROCESS  ·  DRAG", 0xCC17130C.toInt()).also {
                 dragParams = params(width - dp(58), dp(34), x, y, true)
                 wm.addView(it, dragParams)
@@ -183,9 +207,13 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
     }
 
     private fun removeWindows() {
-        listOf(resizeGrip, stopButton, dragBar, display).forEach { view ->
+        listOf(resizeGrip, stopButton, dragBar, marketScroll, display).forEach { view ->
             try { if (view?.isAttachedToWindow == true) wm.removeViewImmediate(view) } catch (_: Exception) { }
         }
+        marketScroll = null
+        marketText = null
+        marketParams = null
+        lastMarketText = ""
         resizeGrip = null
         stopButton = null
         dragBar = null
@@ -231,6 +259,14 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
         resizeParams?.let {
             it.x = p.x + p.width - dp(36); it.y = p.y + p.height - dp(36)
             try { resizeGrip?.let { v -> wm.updateViewLayout(v, it) } } catch (_: Exception) { }
+        }
+        marketParams?.let {
+            val split = (p.width * 0.66f).toInt()
+            it.x = p.x + split + dp(3)
+            it.y = p.y + dp(40)
+            it.width = (p.width - split - dp(8)).coerceAtLeast(dp(80))
+            it.height = (p.height - dp(64)).coerceAtLeast(dp(60))
+            try { marketScroll?.let { v -> wm.updateViewLayout(v, it) } } catch (_: Exception) { }
         }
     }
 
@@ -283,7 +319,36 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
     private val refresh = object : Runnable {
         override fun run() {
             (display as? ObservingDisplay)?.invalidate()
+            updateMarketDataPanel()
             if (running) handler.postDelayed(this, 200L)
+        }
+    }
+
+    private fun updateMarketDataPanel() {
+        val target = marketText ?: return
+        val a = ChartAnalysisSnapshot.latest()
+        val fresh = a.optBoolean("analysis_fresh", false)
+        val content = buildString {
+            append(if (fresh) "LIVE GEMINI ANALYSIS" else "WAITING FOR FRESH ANALYSIS")
+            append("\n\nSIGNAL\n").append(a.optString("signal_status", "WAIT"))
+            append("\n\nMARKET STRUCTURE\n").append(a.optString("trend_structure", "Awaiting analysis"))
+            append("\n\nSWING HIGHS\n").append(a.optString("swing_highs", "Not confirmed"))
+            append("\n\nSWING LOWS\n").append(a.optString("swing_lows", "Not confirmed"))
+            append("\n\nSUPPORT\n").append(a.optString("support_levels", "Not confirmed"))
+            append("\n\nRESISTANCE\n").append(a.optString("resistance_levels", "Not confirmed"))
+            append("\n\nEMA\n").append(a.optString("ema_summary", "Awaiting fresh values"))
+            append("\n\nRSI\n").append(a.optString("rsi_summary", "Awaiting fresh values"))
+            append("\n\nENTRY\n").append(a.optString("entry_level").ifBlank { "Not confirmed" })
+            append("\n\nSTOP LOSS\n").append(a.optString("stop_loss_level").ifBlank { "Not confirmed" })
+            append("\n\nTAKE PROFIT\n").append(a.optString("take_profit_level").ifBlank { "Not confirmed" })
+            append("\n\nUPDATED\n").append(a.optLong("updated_at_epoch_ms", 0L).takeIf { it > 0L }?.let {
+                java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(it))
+            } ?: "Waiting")
+            append("\n\nSYSTEM CANDLE FEED\n").append(if (BodyScreenFrameCache.ageMs() <= 1_000L) "LIVE · independent of Gemini" else "Waiting for MT5 frames")
+        }
+        if (content != lastMarketText) {
+            target.text = content
+            lastMarketText = content
         }
     }
 
@@ -295,11 +360,7 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
             try {
                 if (System.currentTimeMillis() - latest.second > 1_000L) return null
                 if (latest.second != cachedFrameAt) {
-                    val full = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-                    val top = (full.height * 0.145f).toInt().coerceIn(0, full.height - 2)
-                    val bottom = (full.height * 0.790f).toInt().coerceIn(top + 1, full.height)
-                    val crop = Bitmap.createBitmap(full, 0, top, full.width, bottom - top)
-                    full.recycle()
+                    val crop = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
                     cachedFrame?.recycle()
                     cachedFrame = crop
                     cachedFrameAt = latest.second
@@ -392,25 +453,6 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
             paint.color = 0xFFDAE1E8.toInt()
             paint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             paint.textSize = dp(8).toFloat()
-            val rightX = split + dp(9)
-            val rightWidth = (w - rightX - dp(5)).toInt().coerceAtLeast(dp(80))
-            val rows = listOf(
-                "SIGNAL  " + analysis.optString("signal_status", "WAIT"),
-                "TREND   " + analysis.optString("trend_structure", "Awaiting analysis"),
-                "HIGH    " + analysis.optString("swing_highs", "—"),
-                "LOW     " + analysis.optString("swing_lows", "—"),
-                "SUPPORT " + analysis.optString("support_levels", "—"),
-                "RESIST  " + analysis.optString("resistance_levels", "—"),
-                "EMA     " + analysis.optString("ema_summary", "—"),
-                "RSI     " + analysis.optString("rsi_summary", "—")
-            )
-            var y = dp(34).toFloat()
-            for (row in rows) {
-                val label = row.take(42)
-                canvas.drawText(label, rightX, y, paint)
-                y += dp(13)
-                if (y > h - dp(24)) break
-            }
             paint.color = 0xFFFFD77B.toInt()
             paint.textSize = dp(7).toFloat()
             val status = when { bmp == null || BodyScreenFrameCache.ageMs() > 1_000L -> "WAITING FOR LIVE MT5 FRAMES"; !analysis.optBoolean("analysis_fresh", false) -> "LIVE COPY · WAITING FOR FRESH ANALYSIS"; else -> "LIVE COPY · " + analysis.optString("decision", "ANALYSING") }
