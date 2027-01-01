@@ -56,7 +56,10 @@ def test_observing_chart_uses_existing_recording_frames_not_gemini_stills():
     source = OVERLAY.read_text(encoding="utf-8")
     assert "BodyScreenFrameCache.latestFrame()" in source
     assert "System.currentTimeMillis() - latest.second > 1_000L" in source
-    assert "0.145f" in source and "0.790f" in source
+    assert "Mt5ChartFrameProcessor.cropForDisplay(bytes)" in (ROOT / "android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt").read_text(encoding="utf-8")
+    cropper = (ROOT / "android-integration/src/main/java/com/povertykiller/runtime/Mt5ChartFrameProcessor.kt").read_text(encoding="utf-8")
+    assert "CHART_TOP_RATIO = 0.145f" in cropper
+    assert "CHART_BOTTOM_RATIO = 0.675f" in cropper
     assert "handler.postDelayed(this, 200L)" in source
     assert "FLAG_SECURE" in source
 
@@ -86,3 +89,24 @@ def test_orange_floating_control_is_excluded_from_media_projection_evidence():
     assert 'text = "PK"' in bubble
     assert "FLAG_SECURE" in bubble
     assert "chip.setOnTouchListener(BubbleTouch())" in bubble
+
+
+def test_system_candle_window_uses_cropped_original_mt5_pixels_independent_of_gemini():
+    service = (ROOT / "android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt").read_text(encoding="utf-8")
+    cropper = (ROOT / "android-integration/src/main/java/com/povertykiller/runtime/Mt5ChartFrameProcessor.kt").read_text(encoding="utf-8")
+    assert "BodyScreenRecordingBuffer.append(bytes, now)" in service
+    assert "Mt5ChartFrameProcessor.cropForDisplay(bytes)" in service
+    assert "BodyScreenFrameCache.store(chartFrame, now)" in service
+    assert "CHART_BOTTOM_RATIO = 0.675f" in cropper
+    assert "Bitmap.createBitmap(source, 0, top, source.width, bottom - top)" in cropper
+    assert "No candles are" in cropper
+
+
+def test_market_data_window_is_separately_scrollable_and_updates_from_analysis():
+    source = OVERLAY.read_text(encoding="utf-8")
+    assert "android.widget.ScrollView" in source
+    assert "isVerticalScrollBarEnabled = true" in source
+    assert "marketScroll" in source and "marketText" in source
+    assert "updateMarketDataPanel()" in source
+    assert "LIVE · independent of Gemini" in source
+    assert "marketParams" in source
