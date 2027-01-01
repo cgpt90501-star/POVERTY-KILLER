@@ -23,13 +23,24 @@ class BodyStrategyEvaluatorTest {
         assertTrue(result.reasons.last().contains("invalid OHLC values"))
     }
 
+    @Test
+    fun blocksRealAndUnobservedAccountModes() {
+        val now = System.currentTimeMillis()
+        for (mode in listOf("REAL", "UNOBSERVED", "OWNER_SELECTED", "")) {
+            val result = BodyStrategyEvaluator.assess(evidence(now).copy(accountMode = mode))
+            assertEquals("WAIT", result.decision)
+            assertTrue(result.reasons.last().contains("visibly verified DEMO account"))
+            assertTrue(!result.executionAuthorized)
+        }
+    }
+
     private fun evidence(
         now: Long,
         h1Count: Int = 250,
         h1: List<BodyCandle> = candles(h1Count, 60 * 60 * 1000L, now)
     ) = BodyMarketEvidence(
         symbol = "EURUSD",
-        accountMode = "OWNER_SELECTED",
+        accountMode = "DEMO",
         nowEpochMs = now,
         currentPrice = 1.1000,
         spreadPips = 1.0,
