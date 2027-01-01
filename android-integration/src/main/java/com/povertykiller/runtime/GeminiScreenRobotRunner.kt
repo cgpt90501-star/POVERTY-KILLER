@@ -105,6 +105,11 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
                 org.json.JSONObject(activeTestTask.instruction).optString("action").uppercase()
             } catch (_: Exception) { "" }
         } else result.decision
+        if (!chatControlTask && requestedEntryDirection in setOf("BUY", "SELL") && result.accountMode != "DEMO") {
+            GeminiRobotActivityLog.record("BLOCKED", "DEMO-ONLY SAFETY GATE", "New entry blocked because visible DEMO proof is missing or failed.")
+            PovertyKillerRuntimeStatus.setRobotRunning(true, "DEMO-only protection: visible DEMO account verification is missing or failed.")
+            return
+        }
         if (!chatControlTask && requestedEntryDirection in setOf("BUY", "SELL") &&
             (activeTestTask != null || automaticTradingMode) &&
             (activeTestTask != null || result.robotAction in setOf("TAP", "SWIPE", "TYPE_TEXT"))
