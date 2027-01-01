@@ -87,7 +87,6 @@ object BodyStrategyEvaluator {
         val reasons = mutableListOf<String>()
         fun wait(reason: String) = BodyStrategyAssessment("WAIT", "OWNER_MULTI_ASSET_V1", 0.0, reasons + reason)
 
-        if (!input.accountMode.equals("DEMO", ignoreCase = true)) return wait("A visibly verified DEMO account is required; REAL or unobserved account mode is blocked.")
         val pipSize = BodyInstrumentRules.pipSize(input.symbol, input.instrumentSpec)
             ?: return wait("Instrument price specification is missing or unsupported; no pip or risk values will be guessed.")
         if (input.instrumentSpec != null && !input.instrumentSpec.isValid()) return wait("Instrument tick/contract specification is invalid.")
@@ -122,12 +121,6 @@ object BodyStrategyEvaluator {
         if (listOf(h1Fast, h1Slow, h4Fast, h4Slow, m15Fast, rsi, atrPips).any { !it.isFinite() }) {
             return wait("Indicator calculation did not produce valid values.")
         }
-
-        val local = Instant.ofEpochMilli(input.nowEpochMs).atZone(ZoneId.of("Africa/Kampala"))
-        val minuteOfDay = local.hour * 60 + local.minute
-        val london = minuteOfDay in (10 * 60)..(13 * 60)
-        val newYork = minuteOfDay in (15 * 60 + 30)..(19 * 60)
-        if (!london && !newYork) return wait("Outside the configured London and New York EAT sessions.")
 
         val h1Prior = h1.dropLast(1).takeLast(5)
         if (h1Prior.size < 5) return wait("Five completed H1 structure candles are required.")
