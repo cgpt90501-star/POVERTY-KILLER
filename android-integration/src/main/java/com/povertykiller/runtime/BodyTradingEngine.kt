@@ -8,6 +8,7 @@ import android.content.Context
  */
 object BodyTradingEngine {
     fun assess(context: Context, evidence: BodyMarketEvidence): BodyStrategyAssessment {
+        if (!evidence.accountMode.equals("DEMO", ignoreCase = true)) return BodyStrategyAssessment("WAIT", "ROBOT_SAFETY_GATE", 0.0, listOf("A visibly verified DEMO account is required; REAL or unobserved account mode is blocked."))
         val modes = BodyTradingModes.snapshot(context)
         if (modes.usesExistingRobotBehaviour) return BodyStrategyEvaluator.assess(evidence)
 
