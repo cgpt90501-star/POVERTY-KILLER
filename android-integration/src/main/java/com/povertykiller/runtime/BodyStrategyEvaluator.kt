@@ -87,6 +87,7 @@ object BodyStrategyEvaluator {
         val reasons = mutableListOf<String>()
         fun wait(reason: String) = BodyStrategyAssessment("WAIT", "OWNER_MULTI_ASSET_V1", 0.0, reasons + reason)
 
+        if (!input.accountMode.equals("DEMO", ignoreCase = true)) return wait("A visibly verified DEMO account is required; REAL or unobserved account mode is blocked.")
         val pipSize = BodyInstrumentRules.pipSize(input.symbol, input.instrumentSpec)
             ?: return wait("Instrument price specification is missing or unsupported; no pip or risk values will be guessed.")
         if (input.instrumentSpec != null && !input.instrumentSpec.isValid()) return wait("Instrument tick/contract specification is invalid.")
