@@ -12,6 +12,9 @@ def test_floating_service_does_not_silently_swallow_startup_or_attach_failures()
     assert "Floating oval could not attach:" in source
     assert "KEY_LAST_ERROR" in source
     assert "lastError(context: android.content.Context)" in source
+    assert "@Volatile private var overlayAttached = false" in source
+    assert "@JvmStatic fun isRunning(): Boolean = overlayAttached" in source
+    assert "overlayAttached = false" in source
 
 
 def test_floating_toggle_starts_service_on_main_thread_and_reports_real_attachment():
@@ -25,6 +28,17 @@ def test_floating_toggle_starts_service_on_main_thread_and_reports_real_attachme
 def test_dashboard_shows_live_overlay_state_and_failure_reason():
     source = DASHBOARD.read_text(encoding="utf-8")
     assert "ON · floating button attached and ready" in source
-    assert "Starting floating button · checking attachment…" in source
+    assert "waiting for Android window attachment…" in source
+    assert "state.overlayRequested=!!d.requested" in source
+    assert "STARTING…" in source
+    assert "setTimeout(refreshOverlay,3000)" in source
     assert "d.lastError" in source
     assert "classList.toggle('off',!state.overlayEnabled)" in source
+
+
+def test_floating_bubble_keeps_native_drag_and_tap_controls():
+    source = SERVICE.read_text(encoding="utf-8")
+    assert "chip.setOnTouchListener(BubbleTouch())" in source
+    assert "wm?.updateViewLayout(view, params)" in source
+    assert "toggleMenu()" in source
+    assert "snapBubbleToNearestEdge(view, params)" in source
