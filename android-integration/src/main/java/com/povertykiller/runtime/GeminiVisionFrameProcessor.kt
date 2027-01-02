@@ -157,8 +157,8 @@ class GeminiVisionFrameProcessor(
               exactly as shown, including suffixes such as EURUSDm or XAUUSDm, and any timeframe MT5 presents.
             - The screenshot is the sole visual evidence. Read and respect whatever timeframe is visible.
               Use your own reasoning rather than a fixed-indicator signal generator or a mandatory candle recipe.
-            - If EMA periods are visible, read their labels rather than guessing from colours. Read RSI
-              period/value only when legible. Consider visible indicators as evidence, not requirements.
+            - Read EMA periods from visible labels rather than guessing from colours. Read RSI period/value only when legible.
+              Consider visible indicators as evidence, not requirements.
             - The existing floating candle window uses the full screenshot width and vertical range
               14.5% through 67.5%; its copied candle window excludes the lower RSI pane.
               The original screenshot sent to Gemini remains the full screen.
@@ -177,14 +177,14 @@ class GeminiVisionFrameProcessor(
             - Choose the next observation time based on what you see. Use local watch conditions only
               for events the existing local watcher can genuinely observe; do not pretend it can detect
               visual-only pattern changes.
-            - Examine BOTH BUY and SELL opportunities symmetrically, but do not force a directional answer.
+            - Examine BOTH BUY and SELL opportunities symmetrically, but do not force a directional answer. Consider visible market structure.
               WAIT means no new entry is justified by Gemini's visual analysis; the independent Robot
               manages its own strategy and positions.
             - You must NEVER create, redraw, recolour, smooth, replace or fabricate candles or EMA/RSI lines.
               Original MT5 pixels remain unchanged; chart annotations are temporary overlay metadata only.
             - Use the Robot's local event filter sparingly. Do not create watches for every small price movement.
-              Keep a stable id for each unchanged condition. The delay must be between 1000 and 300000 milliseconds.
-            - next_capture_delay_ms (integer 1000..300000) is chosen adaptively from the screenshot.
+              Keep a stable id for each unchanged condition. Keep the delay between 1000 and 300000 milliseconds.
+            - Choose next_capture_delay_ms adaptively (integer 1000..300000) from the screenshot.
             - The Robot's filtered event state below may summarize visible MT5 text and the selected chart.
               This context is not a replacement for the screenshot.
 
@@ -202,7 +202,7 @@ class GeminiVisionFrameProcessor(
             - Gemini analysis is supporting information; it must not replace or control the Robot.
 
             CURRENT CONTEXT:
-            Pending Robot execution:
+            PENDING ROBOT EXECUTION:
             $pendingExecution
 
             Current owner-requested analysis context:
