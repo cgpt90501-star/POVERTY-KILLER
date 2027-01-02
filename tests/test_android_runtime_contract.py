@@ -314,6 +314,11 @@ def test_robot_owns_live_video_observation_timing_not_gemini_response():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     assert "next_capture_delay_ms (integer 1000..300000" in brain
     assert "Choose next_capture_delay_ms adaptively" in brain
+    assert "Keep the delay between 1000 and 300000 milliseconds" in brain
+    assert "Keep the delay between 1000 and 120000 milliseconds" not in brain
+    assert "guidanceMemory?.replaceLocalWatchConditions(watchConditions)" in brain
+    memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
+    assert "RobotLocalObservationEngine.replaceWatchConditions(appContext, conditions)" in memory
     coordinator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyRuntimeCoordinator.kt")
     assert "RobotLocalObservationEngine.observe(context, packageName, visibleText)" in coordinator
     assert "Mt5VisionCaptureService.requestImmediateCapture()" in coordinator
