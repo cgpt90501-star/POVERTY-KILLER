@@ -1062,14 +1062,15 @@ def test_gemini_chart_output_reaches_existing_overlay_with_price_time_metadata_o
 
 def test_gemini_event_watches_preserve_demo_test_watches_and_only_demo_pnl_closes_test_positions():
     observer = source("android-integration/src/main/java/com/povertykiller/runtime/RobotLocalObservationEngine.kt")
-    memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
     assert "fun replaceGeminiWatchConditions" in observer
     assert 'item.optString("id").startsWith("gemini-")' in observer
     assert "existingNonGeminiWatches + geminiWatches" in observer
     assert 'condition.copy(id = "gemini-$id")' in observer
     assert "if (demoPnlTriggered) DemoTradingTestEngine.onPnlWatchTriggered(context)" in observer
     assert 'condition.type != "CANDLE_CLOSE"' in observer
-    assert "RobotLocalObservationEngine.replaceGeminiWatchConditions(appContext, conditions)" in memory
+    assert "if (result.analysisAccepted)" in runner
+    assert "RobotLocalObservationEngine.replaceGeminiWatchConditions(appContext, result.watchConditions)" in runner
 
 
 def test_robot_local_watch_events_request_one_gemini_observation_without_touching_recorder():
