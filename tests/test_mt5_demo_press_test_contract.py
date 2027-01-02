@@ -79,9 +79,11 @@ def test_automatic_mode_allows_verified_chart_position_management_while_waiting_
     assert "modify SL/TP or close" in brain
 
 
-def test_gemini_rejects_non_chart_mt5_screens_for_robot_actions():
+def test_gemini_accepts_non_chart_mt5_navigation_only_with_wait_decision():
     brain = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
-    assert "val accepted = mt5ScreenVisible && frameStillFresh && decisionOk && visible" in brain
+    assert 'val modelMt5ScreenVisible = parsed.optBoolean("mt5_screen_visible", false)' in brain
+    assert 'val screenContextOk = visible || (modelMt5ScreenVisible && decision == "WAIT")' in brain
+    assert "val accepted = mt5ScreenVisible && frameStillFresh && decisionOk && screenContextOk" in brain
 
 
 def test_legacy_start_automatic_uses_the_same_connected_start_session_path():
