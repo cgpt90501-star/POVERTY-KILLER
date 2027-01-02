@@ -27,13 +27,14 @@ import java.io.ByteArrayOutputStream
 
 /**
  * One user-approved capture session with two separate consumers:
- * 1) Robot: continuous, bounded rolling screen recording in BodyScreenRecordingBuffer.
- * 2) Gemini: one timestamped JPEG screenshot is selected from the same in-memory stream
- *    and sent as a still image only when its adaptive observation is due.
+ * 1) Gemini: the latest direct full-display JPEG is kept briefly in a one-frame memory cache
+ *    and sent as one still image when its adaptive observation is due.
+ * 2) Robot: its existing bounded rolling evidence buffer remains restricted to MT5 frames.
  *
- * Robot recording is independent of Gemini response timing; screenshot requests follow
- * the next-observation delay selected by Gemini. Recording is never written
- * to Gallery or uploaded. The rolling buffer is kept in phone memory only.
+ * Gemini screenshot delivery does not depend on Android's MT5 accessibility/focus detection.
+ * The original display composition, including visible floating windows, is preserved; no
+ * chart crop or overlay-hiding step is applied to Gemini's screenshot. Nothing is written
+ * to Gallery or persisted to disk.
  */
 class Mt5VisionCaptureService : Service() {
     private var projection: MediaProjection? = null
@@ -334,7 +335,7 @@ class Mt5VisionCaptureService : Service() {
             .setContentTitle("POVERTY KILLER • ROBOT SCREEN RECORDING")
             .setContentText("Robot rolling screen recording is active.")
             .setStyle(Notification.BigTextStyle().bigText(
-                "Robot records a rolling sequence of screen frames in temporary phone memory. Gemini receives one still JPEG screenshot from the existing in-memory recording stream only when requested. Nothing is saved to Gallery."
+                "Gemini receives one still JPEG of the current full display when its next observation is due. The screenshot is held briefly in phone memory only. The Robot's separate rolling evidence remains MT5-only. Nothing is saved to Gallery."
             ))
             .setContentIntent(openApp)
             .setCategory(Notification.CATEGORY_SERVICE)
