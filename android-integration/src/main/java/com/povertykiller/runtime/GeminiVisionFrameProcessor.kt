@@ -600,7 +600,8 @@ class GeminiVisionFrameProcessor(
         // Network latency can make a once-fresh screenshot stale while Gemini is responding.
         // Never dispatch an action or clear a task from evidence older than the live-frame limit.
         val frameStillFresh = (System.currentTimeMillis() - capturedAtEpochMs) in 0L..MAX_FRAME_AGE_MS
-        val accepted = mt5ScreenVisible && frameStillFresh && decisionOk && visible && confidenceOk && nextOk &&
+        val screenContextOk = visible || (modelMt5ScreenVisible && decision == "WAIT")
+        val accepted = mt5ScreenVisible && frameStillFresh && decisionOk && screenContextOk && confidenceOk && nextOk &&
             actionOk && orderStateOk && verificationOk && guidanceTaskStatusOk
         if (executionVerification == "FAILED" && activeGuidanceTask?.kind == "EXECUTE_ORDER" &&
             pendingExecutionRecord != null
