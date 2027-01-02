@@ -256,7 +256,6 @@ class GeminiVisionFrameProcessor(
             verified_action (BUY, SELL, CLOSE, MODIFY or empty), verified_symbol, verified_ticket, verified_lot, verified_sl, verified_tp.
             Do not generate a Robot command. next_action must remain WAIT.
         """.trimIndent()
-        """.trimIndent()
         val parsed = try {
             requestLock.lock()
             try {
