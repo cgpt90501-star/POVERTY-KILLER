@@ -6,10 +6,10 @@ System B is the Android body: screen capture, local OCR, Accessibility hands, fl
 
 ## Implemented components
 
-1. **Eyes:** Mt5VisionCaptureService uses Android MediaProjection after user consent. It stores a bounded rolling sequence of JPEG frames in memory and supplies separate still frames to the Gemini processor on its scheduler.
+1. **Eyes:** Mt5VisionCaptureService uses Android MediaProjection after user consent. It stores a bounded rolling sequence of JPEG frames in memory and supplies scheduled timestamped JPEG video frames from that same recording stream to the persistent Gemini Live WebSocket.
 2. **Local sight reading:** BodyScreenTextRecognizer uses ML Kit OCR. RobotBackgroundService samples the rolling buffer and passes visible text to BodyRuntimeCoordinator. OCR observations are not a verified candle feed.
 3. **Hands:** Mt5RobotAccessibilityService and RobotInstructionRouter provide visible MT5 taps, swipes and text actions. The execution ledger records dispatch and later verification states. Gesture acceptance is not MT5 success.
-4. **Gemini visual worker:** PovertyKillerApplication installs GeminiVisionFrameProcessor and GeminiScreenRobotRunner. Gemini actions require fresh accepted screen evidence and owner-enabled automatic mode or a pending owner task. The runner holds new actions while a previous command remains unresolved.
+4. **Gemini visual worker:** PovertyKillerApplication installs GeminiVisionFrameProcessor, which uses a persistent Gemini Live WebSocket for scheduled video-frame input, and GeminiScreenRobotRunner. Gemini actions require fresh accepted screen evidence and owner-enabled automatic mode or a pending owner task. The runner holds new actions while a previous command remains unresolved.
 5. **Floating control:** OverlayControlService hosts the movable PK bubble, control centre, activity monitor, owner instructions and Gemini conversation. Start/pause/resume paths must keep the Gemini mode and capture/Robot service lifecycle consistent.
 6. **Memory and learning:** BodyMemoryStore, BodyLearningEngine, GeminiGuidanceMemory, and RobotExecutionLedger have separate local persistence roles.
 7. **Local strategy:** BodyTradingEngine and BodyStrategyEvaluator calculate deterministic assessments from validated completed OHLC candles. The evaluator includes the existing strategy rules and emits BUY/SELL signal candidates or WAIT only. It never dispatches orders.
