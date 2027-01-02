@@ -631,18 +631,16 @@ def test_floating_remote_exposes_guarded_single_action_mt5_tests():
     assert "Mt5RobotAccessibilityService.activePackage() != RobotInstructionRouter.MT5_PACKAGE" in overlay
     assert "One visible action per fresh screenshot" in overlay
     assert "A gesture is not proof" in overlay
-def test_robot_can_use_all_relevant_mt5_screens_for_buy_sell_sl_tp_and_close():
+def test_gemini_is_a_visual_analysis_supporter_and_robot_keeps_its_mt5_lesson():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     lesson = source("docs/MT5-CHART-ONLY-ROBOT-LESSON.md")
     for phrase in (
-        "FULL MT5 ANDROID ROBOT LESSON",
-        "not limited",
-        "Quotes, Chart, Trade/Positions",
-        "BUY: SL below entry and TP above entry",
-        "SELL: SL above entry",
-        "TP below entry",
-        "configured volume",
-        "A gesture is not proof",
+        "visual market-analysis assistant",
+        "NOT the Robot",
+        "Do not tap, swipe, type, navigate MT5",
+        "market structure",
+        "chart_annotations",
+        "next_action must always be WAIT",
     ):
         assert phrase in brain
     for phrase in (
@@ -655,20 +653,18 @@ def test_robot_can_use_all_relevant_mt5_screens_for_buy_sell_sl_tp_and_close():
         "A gesture is not proof",
     ):
         assert phrase in lesson
-    assert "Do not navigate to Quotes" not in brain
-    assert "do not switch tabs as a workaround" not in brain
 
 
-def test_robot_is_taught_to_use_existing_mt5_ema_and_rsi_without_reconfiguring_chart():
+def test_gemini_reads_existing_ema_rsi_as_visual_evidence_without_reconfiguring_chart():
     lesson = source("docs/MT5-EMA-RSI-ROBOT-LESSON.md")
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     assert "Never assume yellow means EMA 50 or white means EMA 200" in lesson
     assert "BUY setup" in lesson and "SELL setup" in lesson
     assert "RSI repeatedly crosses 50" in lesson
     assert "completed bullish candle" in lesson and "completed bearish candle" in lesson
-    assert "EMA + RSI OWNER-CHART TRADING LESSON" in brain
-    assert "never assume yellow/white identifies a period" in brain
-    assert "One action per fresh screenshot" in brain
+    assert "Read EMA periods from visible labels" in brain
+    assert "Read RSI period/value only when legible" in brain
+    assert "Do not tap, swipe, type, navigate MT5" in brain
 
 
 def test_optional_robot_trading_modes_are_independent_and_off_by_default():
@@ -1010,18 +1006,13 @@ def test_gemini_annotation_coordinates_match_the_existing_candle_only_crop():
     assert "lower RSI/indicator pane is excluded from the copied candle window" in vision
     assert "vertical range 14.5% through 79.0%" not in vision
 
-def test_robot_can_work_across_mt5_screens_without_a_chart_only_navigation_restriction():
+def test_gemini_does_not_navigate_or_operate_mt5_controls():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
-    assert "FULL MT5 ANDROID ROBOT LESSON" in brain
-    assert "not limited" in brain
-    assert "Quotes, Chart, Trade/Positions" in brain
-    assert "Do not navigate to Quotes" not in brain
-    assert "Follow the chart-only order lesson" not in brain
-    assert "Never leave MT5" in brain
-    assert "not restricted to the chart screen" in brain
-    assert "Navigate within the visible MT5 app" in brain
-    assert "Do not navigate to account overview" not in brain
-    assert "Use only controls visibly" not in brain
+    assert "NOT the Robot" in brain
+    assert "Do not tap, swipe, type, navigate MT5" in brain
+    assert "next_action must always be WAIT" in brain
+    assert 'val robotAction = "WAIT"' in brain
+    assert "FULL MT5 ANDROID ROBOT LESSON" not in brain
 def test_verified_non_chart_mt5_screens_are_accepted_for_navigation_but_not_new_entries():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     assert 'val modelMt5ScreenVisible = parsed.optBoolean("mt5_screen_visible", false)' in brain
