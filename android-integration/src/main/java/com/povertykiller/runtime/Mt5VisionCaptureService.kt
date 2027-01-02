@@ -83,8 +83,9 @@ class Mt5VisionCaptureService : Service() {
             val host = PovertyKillerRuntime.host
             if (host == null) {
                 latest.first.fill(0)
-                PovertyKillerRuntimeStatus.clearVision("Screen capture is active; Gemini analysis worker is not connected.")
+                PovertyKillerRuntimeStatus.clearVision("Screen capture is active; Gemini analysis worker is reconnecting.")
                 MainActivity.dispatchFromRuntime()
+                handler?.postDelayed(this, GEMINI_FRAME_WAIT_RETRY_MS)
                 return
             }
             try {
@@ -244,12 +245,22 @@ class Mt5VisionCaptureService : Service() {
             cropped = if (paddedWidth == width) bitmap else Bitmap.createBitmap(bitmap, 0, 0, width, height)
             val output = ByteArrayOutputStream()
             if (!cropped.compress(Bitmap.CompressFormat.JPEG, ROBOT_JPEG_QUALITY, output)) {
-                throw IllegalStateException("Robot frame encoding failed")
+                throw IllegalStateException("Gemini screenshot encoding failed")
             }
-            val bytes = output.toByteArray()
+            var bytes = output.toByteArray()
+            // Preserve high detail by default; reduce JPEG quality only if a complex
+            // full-screen image would exceed the bounded in-memory/API payload size.
+            if (bytes.size > MAX_FRAME_BYTES) {
+                bytes.fill(0)
+                output.reset()
+                if (!cropped.compress(Bitmap.CompressFormat.JPEG, FALLBACK_JPEG_QUALITY, output)) {
+                    throw IllegalStateException("Gemini screenshot fallback encoding failed")
+                }
+                bytes = output.toByteArray()
+            }
             if (bytes.isEmpty() || bytes.size > MAX_FRAME_BYTES) {
                 bytes.fill(0)
-                throw IllegalStateException("Robot frame is empty or exceeds the recording buffer limit")
+                throw IllegalStateException("Full-screen screenshot exceeds the supported image size after compression")
             }
             synchronized(geminiFrameLock) {
                 latestGeminiJpeg?.fill(0)
@@ -413,5 +424,6 @@ class Mt5VisionCaptureService : Service() {
         private const val ROBOT_FRAME_INTERVAL_MS = 200L
         private const val MAX_FRAME_BYTES = 8 * 1024 * 1024
         private const val ROBOT_JPEG_QUALITY = 92
+        private const val FALLBACK_JPEG_QUALITY = 72
     }
 }
