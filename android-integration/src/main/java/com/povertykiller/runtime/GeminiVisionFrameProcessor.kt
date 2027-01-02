@@ -242,9 +242,10 @@ class GeminiVisionFrameProcessor(
             - Use the Robot's local event filter sparingly. When the screenshot exposes a reliable
               numeric value and a meaningful threshold, return only important watch_conditions such as
               a price crossing a key structure/entry-invalidation level, a material spread increase,
-              or a relevant candle close. Do not create watches for every small price movement, do not
-              repeat unchanged conditions, and do not invent a threshold when the visible value is
-              unreadable. Structure changes or strong candle movement that local text cannot verify
+              or a relevant candle close. Do not create watches for every small price movement.
+              Keep a stable id for each unchanged condition; reuse a CANDLE_CLOSE id to arm the
+              following candle after each completed-candle observation. Do not invent a threshold
+              when the visible value is unreadable. Structure changes or strong candle movement that local text cannot verify
               must be handled by choosing the next observation delay, not by pretending a local watch
               can detect them. If you choose WAIT_FOR_CHANGE, include at least one locally monitorable
               condition; otherwise choose a concrete next_capture_delay_ms.
