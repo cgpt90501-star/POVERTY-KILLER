@@ -76,7 +76,8 @@ def test_gemini_annotations_are_temporary_overlays_not_redrawn_candles():
 
 def test_stale_gemini_market_analysis_expires_to_wait_instead_of_reusing_old_levels():
     source = OVERLAY.read_text(encoding="utf-8")
-    assert "MAX_ANALYSIS_AGE_MS = 8_000L" in source
+    assert "ANALYSIS_GRACE_MS = 20_000L" in source
+    assert "expectedInterval + ANALYSIS_GRACE_MS" in source
     assert 'put("decision", "WAIT")' in source
     assert 'put("chart_annotations", org.json.JSONArray())' in source
     assert 'put("analysis_fresh", false)' in source
