@@ -930,3 +930,21 @@ def test_entry_paths_do_not_add_unrequested_demo_account_gate():
     assert "input.accountMode.equals(\"DEMO\"" not in evaluator
     assert "evidence.accountMode.equals(\"DEMO\"" not in engine
     assert "DEMO-ONLY SAFETY GATE" not in runner
+
+
+
+def test_mt5_visual_analysis_uses_persistent_gemini_live_video_transport():
+    processor = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    live = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
+    gradle = source("app/build.gradle.kts")
+    capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
+    process = processor.split("override fun processFrame", 1)[1].split("private fun request", 1)[0]
+    assert "liveSession.analyze(prompt, jpeg)" in process
+    assert "request(prompt, jpeg)" not in process
+    assert "models/gemini-live-1" in live
+    assert "realtimeInput" in live and '"video"' in live
+    assert "report_chart_analysis" in live
+    assert "setupComplete" in live and "turnComplete" in live
+    assert "com.squareup.okhttp3:okhttp:4.12.0" in gradle
+    assert "BodyScreenRecordingBuffer.append" in capture
+    assert "Mt5ChartFrameProcessor.cropForDisplay(bytes)" in capture
