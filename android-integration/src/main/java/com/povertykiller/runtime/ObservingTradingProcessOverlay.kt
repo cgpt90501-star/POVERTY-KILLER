@@ -34,6 +34,11 @@ object ChartAnalysisSnapshot {
             .put("decision", parsed.optString("decision", "WAIT"))
             .put("signal_status", parsed.optString("signal_status", parsed.optString("decision", "WAIT")))
             .put("trend_structure", parsed.optString("trend_structure", "Unclear"))
+            .put("structure_events", parsed.optString("structure_events", "Not confirmed"))
+            .put("candle_patterns", parsed.optString("candle_patterns", "Not confirmed"))
+            .put("momentum_summary", parsed.optString("momentum_summary", "Not readable"))
+            .put("liquidity_sweeps", parsed.optString("liquidity_sweeps", "Not confirmed"))
+            .put("key_price_levels", parsed.optString("key_price_levels", "Not confirmed"))
             .put("swing_highs", parsed.optString("swing_highs", "Not confirmed"))
             .put("swing_lows", parsed.optString("swing_lows", "Not confirmed"))
             .put("support_levels", parsed.optString("support_levels", "Not confirmed"))
@@ -56,6 +61,11 @@ object ChartAnalysisSnapshot {
                 .put("decision", "WAIT")
                 .put("signal_status", "WAIT · NO FRESH ANALYSIS")
                 .put("trend_structure", "Awaiting fresh MT5 analysis")
+                .put("structure_events", "Not confirmed")
+                .put("candle_patterns", "Not confirmed")
+                .put("momentum_summary", "Not readable")
+                .put("liquidity_sweeps", "Not confirmed")
+                .put("key_price_levels", "Not confirmed")
                 .put("swing_highs", "Not confirmed")
                 .put("swing_lows", "Not confirmed")
                 .put("support_levels", "Not confirmed")
@@ -91,7 +101,9 @@ object ChartAnalysisSnapshot {
             safe.put(JSONObject().put("kind", kind).put("x1", x1).put("y1", y1)
                 .put("x2", if (x2.isFinite()) x2 else x1).put("y2", if (y2.isFinite()) y2 else y1)
                 .put("label", item.optString("label").take(32))
-                .put("direction", item.optString("direction").uppercase().take(8)))
+                .put("direction", item.optString("direction").uppercase().take(8))
+                .put("price_level", item.optString("price_level", "NONE").take(32))
+                .put("candle_time_epoch_ms", item.optLong("candle_time_epoch_ms", 0L)))
         }
         return safe
     }
@@ -456,7 +468,7 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
                 canvas.drawText("MT5 chart frames…", dp(9).toFloat(), dp(69).toFloat(), paint)
             }
             val analysis = ChartAnalysisSnapshot.latest()
-            if (chartRect != null && System.currentTimeMillis() - analysis.optLong("updated_at_epoch_ms", 0L) <= 45_000L) {
+            if (chartRect != null && System.currentTimeMillis() - analysis.optLong("updated_at_epoch_ms", 0L) <= 300_000L) {
                 val annotations = analysis.optJSONArray("chart_annotations") ?: org.json.JSONArray()
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = dp(1).toFloat()
