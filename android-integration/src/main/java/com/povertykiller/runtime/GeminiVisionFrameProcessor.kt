@@ -61,14 +61,7 @@ class GeminiVisionFrameProcessor(
         rateLimitBackoffMs = 15_000L
     }
 
-    fun testConnection(): String {
-        val prompt = "Reply with exactly this JSON object and no other text: {\"connected\":true,\"model\":\"$MODEL\"}"
-        val parsed = JSONObject(extractText(request(prompt, null)))
-        if (!parsed.optBoolean("connected", false) || parsed.optString("model") != MODEL) {
-            throw IllegalStateException("Gemini responded, but the connection identity check failed.")
-        }
-        return "Gemini API connection successful · $MODEL"
-    }
+    fun testConnection(): String = liveSession.testConnection()
 
     @Synchronized
     override fun processFrame(jpeg: ByteArray, capturedAtEpochMs: Long): VisionFrameResult {
