@@ -28,10 +28,11 @@ import java.io.ByteArrayOutputStream
 /**
  * One user-approved capture session with two separate consumers:
  * 1) Robot: continuous, bounded rolling screen recording in BodyScreenRecordingBuffer.
- * 2) Gemini: occasional still screenshots requested by the AI scheduler.
+ * 2) Gemini: timestamped JPEG video frames from the same recording stream are sent
+ *    through the persistent Gemini Live WebSocket when the AI scheduler requests them.
  *
- * Robot recording is independent of Gemini response timing; Gemini still screenshots
- * then follow the next-observation delay selected by Gemini. Recording is never written
+ * Robot recording is independent of Gemini response timing; Live video frames follow
+ * the next-observation delay selected by Gemini. Recording is never written
  * to Gallery or uploaded. The rolling buffer is kept in phone memory only.
  */
 class Mt5VisionCaptureService : Service() {
@@ -52,7 +53,7 @@ class Mt5VisionCaptureService : Service() {
         override fun run() {
             if (projection == null || paused) return
             immediateCaptureRequested = false
-            // Hide optional floating panels only for the Gemini still; Robot recording remains continuous.
+            // Hide optional floating panels while selecting the Gemini frame; Robot recording remains continuous.
             if (OverlayControlService.hidePanelsForCapture()) {
                 handler?.postDelayed(this, PANEL_HIDE_SETTLE_MS)
                 return
@@ -71,15 +72,15 @@ class Mt5VisionCaptureService : Service() {
                 return
             }
             try {
-                // Gemini receives a still JPEG only when its scheduler requests one.
-                GeminiRobotActivityLog.record("OUT", "SCREEN CAPTURE", "Fresh still screenshot selected for Gemini; Robot rolling recording remains independent.")
+                // Gemini Live receives the latest JPEG frame from the existing rolling recording stream.
+                GeminiRobotActivityLog.record("OUT", "SCREEN CAPTURE", "Fresh MT5 video frame selected for the persistent Gemini Live session; Robot rolling recording remains independent.")
                 host.onVisionFrame(latest.jpeg, latest.capturedAtEpochMs)
             } catch (error: Exception) {
                 latest.jpeg.fill(0)
                 RuntimeRecoveryManager.recordFailure("GEMINI_SCREENSHOT")
                 GeminiRobotActivityLog.record("IN", "GEMINI SCREENSHOT ERROR",
                     "${error.javaClass.simpleName}: ${(error.message ?: "no details").take(160)}")
-                PovertyKillerRuntime.host?.onVisionUnavailable("Gemini screenshot delivery failed; Robot recording continues.")
+                PovertyKillerRuntime.host?.onVisionUnavailable("Gemini Live video-frame delivery failed; Robot recording continues.")
                 scheduleNextCapture(RuntimeRecoveryManager.nextRetryDelayMs("GEMINI_SCREENSHOT"))
             }
         }
@@ -293,7 +294,7 @@ class Mt5VisionCaptureService : Service() {
             .setContentTitle("POVERTY KILLER • ROBOT SCREEN RECORDING")
             .setContentText("Robot rolling screen recording is active.")
             .setStyle(Notification.BigTextStyle().bigText(
-                "Robot records a rolling sequence of screen frames in temporary phone memory. Gemini receives separate still screenshots when requested. Nothing is saved to Gallery."
+                "Robot records a rolling sequence of screen frames in temporary phone memory. Gemini Live receives frames from the existing recording stream when requested. Nothing is saved to Gallery."
             ))
             .setContentIntent(openApp)
             .setCategory(Notification.CATEGORY_SERVICE)
@@ -329,7 +330,7 @@ class Mt5VisionCaptureService : Service() {
         lastRobotFrameAtMs = 0L
         PovertyKillerRuntimeStatus.setCaptureActive(false, "MT5-only Robot screen recording stopped.")
         MainActivity.dispatchFromRuntime()
-        PovertyKillerRuntime.host?.onVisionUnavailable("Gemini still-screen capture and Robot screen recording stopped.")
+        PovertyKillerRuntime.host?.onVisionUnavailable("Gemini Live video-frame delivery and Robot screen recording stopped.")
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
             @Suppress("DEPRECATION") stopForeground(true)
         }
