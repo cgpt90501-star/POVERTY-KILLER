@@ -52,9 +52,8 @@ class GeminiVisionFrameProcessor(
 
     // The test reads one fresh still image from the existing MT5 rolling buffer.
     fun testConnection(): String {
-        if (Mt5RobotAccessibilityService.visibleMt5Package() != RobotInstructionRouter.MT5_PACKAGE) {
-            throw IllegalStateException("MetaTrader 5 is not currently visible. Open MT5 and keep its chart on screen before testing Gemini.")
-        }
+        // The screenshot itself is the input. Do not block the test on Android's focused-app identity;
+        // floating windows can change accessibility focus while the MT5 chart remains on screen.
         val frame = BodyScreenRecordingBuffer.latest()
             ?: throw IllegalStateException("No MT5 screenshot is available. Start screen observation while MetaTrader 5 is visible, then test Gemini.")
         try {
@@ -279,12 +278,11 @@ class GeminiVisionFrameProcessor(
             GeminiRobotActivityLog.record("IN", "GEMINI ERROR", (error.message ?: error.javaClass.simpleName).take(260))
             throw error
         }
-        // Android Accessibility is the authoritative app-identity signal. Gemini can
-        // misread text-heavy overlays as another app, so its visual label must not
-        // override a verified MT5 foreground package. Chart readability remains
-        // separately determined from the screenshot below.
+        // Gemini verifies the chart from the screenshot itself. Android package/focus
+        // detection is not a prerequisite for visual analysis because floating windows
+        // can own accessibility focus while the MT5 chart remains visible.
         val modelMt5ScreenVisible = parsed.optBoolean("mt5_screen_visible", false)
-        val mt5ScreenVisible = trustedMt5Foreground
+        val mt5ScreenVisible = modelMt5ScreenVisible
         val visible = parsed.optBoolean("chart_visible", false)
         val symbol = parsed.optString("symbol", "")
         val nextOptions = parsed.optString("next_options", "").take(220)
