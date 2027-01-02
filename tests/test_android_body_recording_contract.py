@@ -21,9 +21,11 @@ def test_media_projection_keeps_robot_recording_and_sends_only_still_jpeg_to_gem
     source = read("Mt5VisionCaptureService.kt")
     assert "setOnImageAvailableListener" in source
     assert "BodyScreenRecordingBuffer.append" in source
-    assert "host.onVisionFrame(latest.jpeg" in source
-    assert "one still JPEG screenshot selected from the existing in-memory recording stream" in source
-    assert "Robot recording is independent of Gemini response timing" in source
+    assert "host.onVisionFrame(latest.first, latest.second)" in source
+    assert "latestGeminiJpeg = bytes.copyOf()" in source
+    assert "fun latestGeminiScreenshot(): Pair<ByteArray, Long>?" in source
+    assert "One fresh, unmodified full-display screenshot sent to Gemini" in source
+    assert "Robot's persistent rolling evidence remains MT5-only" in source
     live = read("GeminiLiveVideoSession.kt")
     assert "generateContent" in live and "image/jpeg" in live
     assert "realtimeInput" not in live
