@@ -304,14 +304,12 @@ def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
     assert "saveLatestMarketContext(marketSnapshot)" in brain
 
 
-def test_gemini_controls_live_video_frame_timing_not_robot_recording():
-    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+def test_robot_owns_live_video_observation_timing_not_gemini_response():
     host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
-    assert "next_capture_delay_ms" in brain
-    assert "nextCaptureDelayMs = nextCaptureDelayMs" in brain
-    assert "robotRunner?.runCycle()" in host
-    assert "Mt5VisionCaptureService.requestNextCapture(result.nextCaptureDelayMs)" in host
+    assert "GEMINI_OBSERVATION_INTERVAL_MS = 60_000L" in host
+    assert "requestNextCapture(GEMINI_OBSERVATION_INTERVAL_MS)" in host
+    assert "requestNextCapture(result.nextCaptureDelayMs)" not in host
     assert "persistent Gemini Live session" in capture
     live = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
     assert "realtimeInput" in live and "turnComplete" in live
@@ -1016,7 +1014,7 @@ def test_existing_50_question_training_starts_automatically_when_robot_prerequis
     service = source("android-integration/src/main/java/com/povertykiller/runtime/RobotBackgroundService.kt")
     assert "maybeStartGeminiBodyTraining()" in service
     assert 'status !in setOf("NOT_STARTED", "PAUSED")' in service
-    assert "GeminiBodyTrainingEngine.start(applicationContext, GeminiApiKeyStore(applicationContext))" in service
+    assert "GeminiBodyTrainingEngine.start(applicationContext, keyStore)" in service
     assert "TRAINING_START_RETRY_MS = 5_000L" in service
 
 
