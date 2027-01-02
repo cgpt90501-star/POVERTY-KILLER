@@ -316,6 +316,7 @@ def test_robot_owns_live_video_observation_timing_not_gemini_response():
     assert "Choose next_capture_delay_ms adaptively" in brain
     assert "Use the Robot's local event filter sparingly" in brain
     assert "Do not create watches for every small price movement" in brain
+    assert "Keep a stable id for each unchanged condition" in brain
     assert "Keep the delay between 1000 and 300000 milliseconds" in brain
     assert "Keep the delay between 1000 and 120000 milliseconds" not in brain
     assert "guidanceMemory?.replaceLocalWatchConditions(watchConditions)" in brain
@@ -1066,6 +1067,7 @@ def test_gemini_event_watches_preserve_demo_test_watches_and_only_demo_pnl_close
     assert "existingNonGeminiWatches + geminiWatches" in observer
     assert 'condition.copy(id = "gemini-$id")' in observer
     assert "if (demoPnlTriggered) DemoTradingTestEngine.onPnlWatchTriggered(context)" in observer
+    assert 'condition.type != "CANDLE_CLOSE"' in observer
     assert "RobotLocalObservationEngine.replaceGeminiWatchConditions(appContext, conditions)" in memory
 
 
