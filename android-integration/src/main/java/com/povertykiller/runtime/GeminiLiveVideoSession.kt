@@ -29,6 +29,11 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
         val error = AtomicReference<String?>()
     }
 
+    fun testConnection(): String = synchronized(lock) {
+        if (socket == null) connectLocked()
+        "Gemini Live WebSocket session established."
+    }
+
     fun analyze(prompt: String, jpeg: ByteArray): JSONObject = synchronized(lock) {
         require(jpeg.isNotEmpty()) { "Empty MT5 video frame." }
         if (socket == null || System.currentTimeMillis() - lastInputAt > 100_000L) {
