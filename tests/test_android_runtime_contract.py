@@ -295,7 +295,7 @@ def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
     assert "saveLatestMarketContext(marketSnapshot)" in brain
 
 
-def test_gemini_controls_only_still_screenshot_timing_not_robot_recording():
+def test_gemini_controls_live_video_frame_timing_not_robot_recording():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
@@ -303,7 +303,9 @@ def test_gemini_controls_only_still_screenshot_timing_not_robot_recording():
     assert "nextCaptureDelayMs = nextCaptureDelayMs" in brain
     assert "robotRunner?.runCycle()" in host
     assert "Mt5VisionCaptureService.requestNextCapture(result.nextCaptureDelayMs)" in host
-    assert "Gemini still screenshots" in capture
+    assert "persistent Gemini Live session" in capture
+    live = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
+    assert "realtimeInput" in live and "turnComplete" in live
     assert "Robot recording is independent of Gemini response timing" in capture
     assert "setOnImageAvailableListener" in capture
 
