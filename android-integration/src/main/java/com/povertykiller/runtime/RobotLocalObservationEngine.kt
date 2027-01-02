@@ -147,7 +147,7 @@ object RobotLocalObservationEngine {
         val raw = prefs.getString(KEY_CONDITIONS, null) ?: return false
         val conditions = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
         var triggered = false
-        var pnlTriggered = false
+        var demoPnlTriggered = false
         for (index in 0 until conditions.length()) {
             val item = conditions.optJSONObject(index) ?: continue
             if (item.optBoolean("triggered", false)) continue
@@ -181,7 +181,9 @@ object RobotLocalObservationEngine {
                 item.put("triggered", true).put("triggeredAtEpochMs", now)
                 if (observed != null) item.put("observedValue", observed)
                 triggered = true
-                if (type == "PNL_ABOVE" || type == "PNL_BELOW") pnlTriggered = true
+                if (item.optString("id").startsWith("demo-") && type in setOf("PNL_ABOVE", "PNL_BELOW")) {
+                    demoPnlTriggered = true
+                }
                 GeminiRobotActivityLog.record(
                     "IN", "LOCAL WATCH TRIGGERED",
                     "${item.optString("id")} $type ${if (type == "TEXT_CONTAINS") matchText else target}; observed=${observed ?: "visible text/time/candle event"}. Gemini will reassess."
@@ -190,7 +192,7 @@ object RobotLocalObservationEngine {
         }
         if (triggered) {
             prefs.edit().putString(KEY_CONDITIONS, conditions.toString()).commit()
-            if (pnlTriggered) DemoTradingTestEngine.onPnlWatchTriggered(context)
+            if (demoPnlTriggered) DemoTradingTestEngine.onPnlWatchTriggered(context)
         }
         return triggered
     }
