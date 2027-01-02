@@ -401,7 +401,7 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
         }
 
         val status = when { analysisAt <= 0L -> "WAITING FOR FIRST MT5 SCREENSHOT ANALYSIS"; fresh -> "GEMINI ANALYSIS READY · NEXT SCREENSHOT SCHEDULED"; else -> "NEXT GEMINI ANALYSIS OVERDUE · RETRYING" }
-        if (status != lastHistoryStatus && !fresh) {
+        if (analysisAt > 0L && status != lastHistoryStatus && !fresh) {
             val stamp = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
             marketHistory.addLast("● $stamp  SYSTEM\nThe next scheduled Gemini screenshot analysis has not arrived yet. The last confirmed analysis remains in the history above.")
             while (marketHistory.size > MAX_MARKET_HISTORY_ENTRIES) marketHistory.removeFirst()
