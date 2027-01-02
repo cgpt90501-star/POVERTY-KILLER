@@ -130,11 +130,6 @@ class GeminiVisionFrameProcessor(
                 "Original dispatch detail: ${it.optString("dispatchDetail").ifBlank { it.optString("detail") }}"
         } ?: "No command is currently awaiting visual verification."
         val trustedMt5Foreground = foregroundPackage == RobotInstructionRouter.MT5_PACKAGE
-        // Supplement the screenshot with text Android exposes from the same visible MT5 window.
-        // This is not broker/API data and is never read from a background app.
-        val visibleMt5AccessibilityText = if (trustedMt5Foreground) {
-            Mt5RobotAccessibilityService.readVisibleText(3_000).take(3_000)
-        } else ""
         val modeInstruction = when {
             activeGuidanceTask?.kind == "EXECUTE_ORDER" ->
                 "MANUAL OWNER-AUTHORIZED ORDER MODE. Follow only the exact active order task. Do not create extra trades."
@@ -211,13 +206,13 @@ class GeminiVisionFrameProcessor(
             the active owner-authorized task, or the enabled automatic trading mode. Use BUY and SELL
             symmetrically when the evidence supports them. Do not manufacture an entry just to trade.
 
-            TRUSTED ANDROID SCREEN CONTEXT:
-            - Android Accessibility currently reports foreground package: $foregroundPackage
+            ANDROID SCREENSHOT CONTEXT:
+            - Android's visible application-window check reports MT5 visible: $trustedMt5Foreground.
             - The approved MetaTrader 5 Android package is ${RobotInstructionRouter.MT5_PACKAGE}.
-            - This package identity comes from Android Accessibility, not visual guessing.
-            - Supplementary text exposed by this same visible MT5 window (may be incomplete):
-            ${visibleMt5AccessibilityText.ifBlank { "No additional Accessibility text is exposed." }}
-            - Treat the screenshot as visual truth; use this text only to help read visible labels and figures.
+            - This package identity is capture metadata only, not market data.
+            - This request contains one still JPEG screenshot, not a video, recording, or frame sequence.
+            - The screenshot is the sole visual evidence. Do not use Accessibility/OCR text, external quotes,
+              hidden feed values, or guessed chart details to fill anything that is unreadable.
             - The durable BOSS STATE below includes the Robot's locally filtered MT5 watch state
               (latest visible price, spread, P/L and any triggered watch conditions). Treat those
               entries as event context accompanying this screenshot, not as a substitute for the
