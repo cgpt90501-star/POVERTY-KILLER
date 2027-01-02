@@ -307,9 +307,15 @@ def test_market_conversation_instructions_reach_the_autonomous_vision_brain():
 def test_robot_owns_live_video_observation_timing_not_gemini_response():
     host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
-    assert "GEMINI_OBSERVATION_INTERVAL_MS = 60_000L" in host
-    assert "requestNextCapture(GEMINI_OBSERVATION_INTERVAL_MS)" in host
-    assert "requestNextCapture(result.nextCaptureDelayMs)" not in host
+    assert "requestNextCapture(result.nextCaptureDelayMs)" in host
+    assert "GEMINI_OBSERVATION_INTERVAL_MS" not in host
+    assert "MAX_GEMINI_OBSERVATION_DELAY_MS = 300_000L" in capture
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "next_capture_delay_ms (integer 1000..300000" in brain
+    assert "choose next_capture_delay_ms adaptively" in brain
+    coordinator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyRuntimeCoordinator.kt")
+    assert "RobotLocalObservationEngine.observe(context, packageName, visibleText)" in coordinator
+    assert "Mt5VisionCaptureService.requestImmediateCapture()" in coordinator
     assert "persistent Gemini Live session" in capture
     live = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
     assert "realtimeInput" in live and "turnComplete" in live
@@ -1005,9 +1011,8 @@ def test_verified_non_chart_mt5_screens_are_accepted_for_navigation_but_not_new_
 
 def test_gemini_observation_interval_is_owned_by_robot_not_gemini_response():
     host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
-    assert "GEMINI_OBSERVATION_INTERVAL_MS = 60_000L" in host
-    assert "requestNextCapture(GEMINI_OBSERVATION_INTERVAL_MS)" in host
-    assert "requestNextCapture(result.nextCaptureDelayMs)" not in host
+    assert "requestNextCapture(result.nextCaptureDelayMs)" in host
+    assert "GEMINI_OBSERVATION_INTERVAL_MS" not in host
 
 
 def test_existing_50_question_training_starts_automatically_when_robot_prerequisites_are_ready():
