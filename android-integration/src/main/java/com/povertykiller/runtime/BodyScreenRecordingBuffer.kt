@@ -11,7 +11,7 @@ data class BodyRecordedFrame(
 /**
  * Short rolling Robot screen recording made from timestamped frames.
  * Frames remain in bounded memory only; this is a live visual buffer, not a saved Gallery video.
- * Gemini receives separate still-frame requests from the same capture session.
+ * Gemini Live receives timestamped video-frame inputs selected from the same capture session.
  */
 object BodyScreenRecordingBuffer {
     private const val MAX_FRAMES = 60
