@@ -18,8 +18,6 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
         .readTimeout(0, TimeUnit.MILLISECONDS).writeTimeout(25, TimeUnit.SECONDS).build()
     private val lock = Any()
     @Volatile private var socket: WebSocket? = null
-    @Volatile private var setupLatch: CountDownLatch? = null
-    @Volatile private var setupError: String? = null
     @Volatile private var pending: Pending? = null
     @Volatile private var lastInputAt = 0L
 
@@ -68,8 +66,8 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
 
     private fun connectLocked() {
         val key = keyStore.readApiKey() ?: throw IllegalStateException("Gemini API key is not saved on this device.")
-        setupLatch = CountDownLatch(1)
-        setupError = null
+        val connectionLatch = CountDownLatch(1)
+        val connectionError = AtomicReference<String?>()
         val url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" +
             java.net.URLEncoder.encode(key, "UTF-8")
         socket = client.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
@@ -88,20 +86,22 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
                     .put("outputAudioTranscription", JSONObject())
                     .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", JSONArray().put(fn)))))
                 if (!ws.send(setup.toString())) {
-                    setupError = "Gemini Live setup could not be sent."
-                    setupLatch?.countDown()
+                    connectionError.set("Gemini Live setup could not be sent.")
+                    connectionLatch.countDown()
                 }
             }
 
             override fun onMessage(ws: WebSocket, text: String) {
+                if (socket !== ws) return
                 try {
                     val message = JSONObject(text)
-                    if (message.has("setupComplete")) setupLatch?.countDown()
+                    if (message.has("setupComplete")) connectionLatch.countDown()
                     if (message.has("error")) {
                         val detail = message.optJSONObject("error")?.optString("message").orEmpty()
-                        setupError = "Gemini Live API error: " + detail.take(200)
-                        pending?.let { it.error.set(setupError); it.done.countDown() }
-                        setupLatch?.countDown()
+                        val detailMessage = "Gemini Live API error: " + detail.take(200)
+                        connectionError.set(detailMessage)
+                        pending?.let { it.error.set(detailMessage); it.done.countDown() }
+                        connectionLatch.countDown()
                     }
                     val calls = message.optJSONObject("toolCall")?.optJSONArray("functionCalls")
                     if (calls != null) for (i in 0 until calls.length()) {
@@ -127,25 +127,29 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
             }
 
             override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
-                setupError = "Gemini Live connection failed: " + (t.message ?: t.javaClass.simpleName).take(160)
-                setupLatch?.countDown()
-                pending?.let { it.error.set(setupError); it.done.countDown() }
-                if (socket === ws) socket = null
+                val detail = "Gemini Live connection failed: " + (t.message ?: t.javaClass.simpleName).take(160)
+                connectionError.set(detail)
+                connectionLatch.countDown()
+                if (socket === ws) {
+                    pending?.let { it.error.set(detail); it.done.countDown() }
+                    socket = null
+                }
             }
 
             override fun onClosed(ws: WebSocket, code: Int, reason: String) {
-                if (socket === ws) socket = null
+                if (socket !== ws) return
+                socket = null
                 pending?.let {
                     if (it.result.get() == null) it.error.set("Gemini Live session closed before analysis completed.")
                     it.done.countDown()
                 }
             }
         })
-        if (setupLatch?.await(30, TimeUnit.SECONDS) != true) {
+        if (!connectionLatch.await(30, TimeUnit.SECONDS)) {
             closeLocked()
             throw IllegalStateException("Gemini Live setup timed out.")
         }
-        setupError?.let { closeLocked(); throw IllegalStateException(it) }
+        connectionError.get()?.let { closeLocked(); throw IllegalStateException(it) }
         if (socket == null) throw IllegalStateException("Gemini Live closed during setup.")
         lastInputAt = System.currentTimeMillis()
     }
@@ -157,7 +161,6 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
         socket = null
         pending?.let { it.error.set("Gemini Live session reset."); it.done.countDown() }
         pending = null
-        setupLatch = null
         lastInputAt = 0L
     }
 }
