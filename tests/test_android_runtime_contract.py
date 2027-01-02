@@ -319,9 +319,9 @@ def test_robot_owns_live_video_observation_timing_not_gemini_response():
     assert "Keep a stable id for each unchanged condition" in brain
     assert "Keep the delay between 1000 and 300000 milliseconds" in brain
     assert "Keep the delay between 1000 and 120000 milliseconds" not in brain
-    assert "guidanceMemory?.replaceLocalWatchConditions(watchConditions)" in brain
-    memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
-    assert "RobotLocalObservationEngine.replaceGeminiWatchConditions(appContext, conditions)" in memory
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    assert "if (result.analysisAccepted)" in runner
+    assert "RobotLocalObservationEngine.replaceGeminiWatchConditions(appContext, result.watchConditions)" in runner
     coordinator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyRuntimeCoordinator.kt")
     assert "RobotLocalObservationEngine.observe(context, packageName, visibleText)" in coordinator
     assert "Mt5VisionCaptureService.requestImmediateCapture()" in coordinator
@@ -455,8 +455,9 @@ def test_local_watch_conditions_preserve_trigger_state_without_invalid_json_numb
     observer = source("android-integration/src/main/java/com/povertykiller/runtime/RobotLocalObservationEngine.kt")
     assert "previousById" in observer
     assert "val unchanged = old != null" in observer
-    assert '.put("triggered", unchanged && old?.optBoolean("triggered", false) == true)' in observer
-    assert 'if (unchanged && old != null && old.has("observedPrice"))' in observer
+    assert 'val preserveTriggered = unchanged && condition.type != "CANDLE_CLOSE"' in observer
+    assert '.put("triggered", preserveTriggered)' in observer
+    assert 'if (unchanged && condition.type != "CANDLE_CLOSE" && old != null && old.has("observedPrice"))' in observer
     assert 'next.put("observedPrice", old.optDouble("observedPrice"))' in observer
 
 def test_verified_robot_procedure_memory_is_written_only_after_fresh_verified_result():
