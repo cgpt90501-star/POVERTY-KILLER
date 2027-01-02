@@ -278,7 +278,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             return JSONObject().put("ok", true).put("pending", true)
-                .put("message", "Testing a real Gemini Live session.").toString()
+                .put("message", "Testing Gemini by reading one fresh MT5 screenshot. No video is sent.").toString()
         }
 
 
