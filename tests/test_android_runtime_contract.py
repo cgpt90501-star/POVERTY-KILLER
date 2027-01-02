@@ -1054,8 +1054,8 @@ def test_gemini_chart_output_reaches_existing_overlay_with_price_time_metadata_o
     assert "ChartAnalysisSnapshot.update(it)" not in brain
     assert "current_price (exact currently visible price/quote" in brain
     assert "spread_summary (exact visible spread and its units" in brain
-    assert 'parsed.optString("current_price", "NOT READABLE")' in overlay
-    assert 'parsed.optString("spread_summary", "NOT READABLE")' in overlay
+    assert 'parsed.optString("current_price", "NOT READABLE").take(64)' in overlay
+    assert 'parsed.optString("spread_summary", "NOT READABLE").take(64)' in overlay
     assert 'append("CURRENT PRICE: ")' in overlay and 'append("SPREAD: ")' in overlay
     for field in ("structure_events", "candle_patterns", "momentum_summary", "liquidity_sweeps", "key_price_levels"):
         assert f'.put("{field}", parsed.optString("{field}"' in overlay
