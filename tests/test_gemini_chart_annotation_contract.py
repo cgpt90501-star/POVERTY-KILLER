@@ -39,3 +39,24 @@ def test_gemini_annotation_contract_forbids_guessed_or_synthetic_structures():
     assert "return an empty chart_annotations array rather than guessed coordinates" in source
     assert "Never alter, recreate, recolour, or replace the candlesticks or indicators." in source
     assert "Each drawing must be supported by visible chart pixels." in source
+
+
+def test_recorded_chart_fills_only_the_existing_candle_pane_without_distortion():
+    overlay = OVERLAY.read_text(encoding="utf-8")
+    assert "Center-crop the recorded MT5 chart pixels to fill only the candle pane." in overlay
+    assert "val scale = max(" in overlay
+    assert "canvas.clipRect(imageLeft, imageTop, imageRight, imageBottom)" in overlay
+    assert "chartRect = RectF(left, top, left + dw, top + dh)" in overlay
+    assert "val split = w * 0.66f" in overlay
+
+
+def test_actual_gemini_screenshot_receipt_and_next_request_times_are_displayed():
+    overlay = OVERLAY.read_text(encoding="utf-8")
+    capture = (ROOT / "android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt").read_text(encoding="utf-8")
+    assert "object GeminiCaptureTiming" in overlay
+    assert "markScreenshotReceived(System.currentTimeMillis())" in capture
+    assert "markNextScreenshotRequested(effectiveDelay)" in capture
+    assert '"RX $received  ·  NEXT $next"' in overlay
+    assert "requestNextCapture(result.nextCaptureDelayMs)" in (
+        ROOT / "android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt"
+    ).read_text(encoding="utf-8")
