@@ -1003,3 +1003,24 @@ def test_verified_non_chart_mt5_screens_are_accepted_for_navigation_but_not_new_
     assert 'val screenContextOk = visible || (modelMt5ScreenVisible && decision == "WAIT")' in brain
     assert 'frameStillFresh && decisionOk && screenContextOk' in brain
     assert 'val identityOk = visible' in brain
+
+
+def test_gemini_observation_interval_is_owned_by_robot_not_gemini_response():
+    host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
+    assert "GEMINI_OBSERVATION_INTERVAL_MS = 60_000L" in host
+    assert "requestNextCapture(GEMINI_OBSERVATION_INTERVAL_MS)" in host
+    assert "requestNextCapture(result.nextCaptureDelayMs)" not in host
+
+
+def test_existing_50_question_training_starts_automatically_when_robot_prerequisites_are_ready():
+    service = source("android-integration/src/main/java/com/povertykiller/runtime/RobotBackgroundService.kt")
+    assert "maybeStartGeminiBodyTraining()" in service
+    assert 'status !in setOf("NOT_STARTED", "PAUSED")' in service
+    assert "GeminiBodyTrainingEngine.start(applicationContext, GeminiApiKeyStore(applicationContext))" in service
+    assert "TRAINING_START_RETRY_MS = 5_000L" in service
+
+
+def test_robot_local_watch_event_requests_an_extra_gemini_review_frame():
+    coordinator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyRuntimeCoordinator.kt")
+    assert "RobotLocalObservationEngine.observe(context, packageName, visibleText)" in coordinator
+    assert "Mt5VisionCaptureService.requestImmediateCapture()" in coordinator
