@@ -131,381 +131,122 @@ class GeminiVisionFrameProcessor(
                 "Original dispatch detail: ${it.optString("dispatchDetail").ifBlank { it.optString("detail") }}"
         } ?: "No command is currently awaiting visual verification."
         val trustedMt5Foreground = foregroundPackage == RobotInstructionRouter.MT5_PACKAGE
-        val modeInstruction = when {
-            activeGuidanceTask?.kind == "EXECUTE_ORDER" ->
-                "MANUAL OWNER-AUTHORIZED ORDER MODE. Follow only the exact active order task. Do not create extra trades."
-            GeminiAutoMode.isEnabled() ->
-                "AUTOMATIC TRADING MODE. Examine BOTH BUY and SELL opportunities. Do not favour BUY/long entries or wait only for long setups. When a clear, strong, evidence-backed opportunity appears in either direction, use the visible MT5 controls to enter it; otherwise WAIT. Never invent prices or signals. Do not inspect or restrict trading based on account type."
-            else ->
-                "OBSERVATION MODE. Do not start a trade by yourself. Answer screen questions and handle only an explicit owner-authorized Robot task. Otherwise WAIT."
-        }
-        val mt5RobotLesson = """
-            FULL MT5 ANDROID ROBOT LESSON (OWNER REQUESTED):
-            Work across the visible MetaTrader 5 application when the task needs it. The chart is
-            the primary source for candle and indicator analysis, but this workflow is not limited
-            to the chart screen. You may navigate to the MT5 Quotes, Chart, Trade/Positions,
-            History or other relevant MT5 screens when needed to inspect the requested information
-            or reach a required MT5 control. Never leave MT5 or treat another app as trading evidence.
-            MT5 layouts vary: identify the current screen, labels and controls from the fresh
-            screenshot; never assume a tab, control or coordinate exists. If a screen or control
-            cannot be identified, WAIT and report the exact limitation.
-            Before BUY/SELL, read the currently selected symbol and configured volume from MT5 and
-            check the intended side. A one-click button may submit immediately, so verify details
-            before tapping. Send one visible action per fresh frame. After BUY or SELL, inspect the
-            relevant MT5 position screen and require a later screenshot showing the matching
-            position, symbol, side and volume.
-            For an existing position, inspect the relevant MT5 position details and use its visible
-            Modify/SL/TP controls. BUY: SL below entry and TP above entry. SELL: SL above entry and
-            TP below entry. Never invent SL/TP prices; use only owner-supplied or explicitly
-            authorised values. Verify both saved values on a later screenshot before reporting
-            modification success.
-            To close, identify the exact position in MT5, use its visible Close control, confirm
-            the correct position if MT5 asks, then verify it is visibly closed on a later screenshot.
-            A gesture is not proof. Do not impose an account-type restriction, and never use broker
-            APIs, MQL5 or hidden execution routes.
-        """.trimIndent()
-        val emaRsiRobotLesson = """
-            EMA + RSI OWNER-CHART TRADING LESSON (OWNER REQUESTED):
-            Use only the EMA lines and RSI already displayed on the owner's MT5 chart. Never add,
-            remove, recolour or reconfigure indicators. Read their visible labels and periods;
-            never assume yellow/white identifies a period. Baseline lesson is EMA 50 + EMA 200 +
-            RSI 14 only when those exact settings are visibly confirmed. If labels/values are
-            unreadable or ambiguous, WAIT and say what cannot be read.
-            EMA 200 gives broad trend context; EMA 50 gives nearer trend/pullback context.
-            RSI 50 is the momentum reference. RSI 70/30 are context zones, not automatic
-            reversal signals. Indicators lag and can fail in sideways markets.
-            BUY evidence: EMA 50 above EMA 200, preferably both rising and price generally above
-            EMA 200; price pulls back toward EMA 50 or visible support; RSI turns upward and
-            regains/holds above 50; then a completed bullish confirmation candle closes. Do not
-            chase an extended candle or act before candle close.
-            SELL evidence: EMA 50 below EMA 200, preferably both falling and price generally below
-            EMA 200; price pulls back toward EMA 50 or visible resistance; RSI turns downward and
-            falls/remains below 50; then a completed bearish confirmation candle closes. Do not
-            chase an extended candle or act before candle close.
-            Prefer H4 broad context, H1 trend alignment and M15 pullback/entry only when those
-            timeframes are already available and authorised. Never claim multi-timeframe evidence
-            you have not actually seen or change the owner's chart settings to obtain it.
-            WAIT if EMA lines are flat/tangled/crossing repeatedly, RSI whipsaws around 50,
-            indicators/candles conflict, the confirming candle is unfinished, evidence is hidden,
-            or structural risk is unclear. Never trade just to create activity.
-            Place BUY SL beyond a visible structural swing low; SELL SL beyond a visible swing high.
-            Choose TP from visible structure and the owner's authorised risk rules. Do not invent
-            prices, force a 1:4 target, widen risk, change configured volume or use martingale.
-            Respect the owner's active risk settings. Do not check or restrict the account type
-            in the current visible frame before every order. Follow the full MT5 order lesson.
-            One action per fresh screenshot; verify all order and protection changes visually.
-            Missing, contradictory or unreadable evidence means WAIT, never a guessed signal.
-        """.trimIndent()
         val prompt = """
-            $modeInstruction
+            ROLE:
+            You are GEMINI, the MT5 visual market-analysis assistant. You are NOT the Robot,
+            NOT the phone controller, and NOT the order-execution system.
+            Read the single still JPEG screenshot in this request, think carefully about the visible
+            market structure, return evidence-based chart annotations and market information.
+            The Robot receives your analysis as supporting evidence and remains responsible for its
+            own strategy, decisions and actions. Do not tap, swipe, type, navigate MT5, submit,
+            modify or close an order. Your next_action must always be WAIT.
 
-            $mt5RobotLesson
-
-            $emaRsiRobotLesson
-
-            You are GEMINI, the visual MT5 controller. Inspect the current screenshot and follow
-            the active owner-authorized task, or the enabled automatic trading mode. Use BUY and SELL
-            symmetrically when the evidence supports them. Do not manufacture an entry just to trade.
-
-            ANDROID SCREENSHOT CONTEXT:
-            - Android's visible application-window check reports MT5 visible: $trustedMt5Foreground.
-            - The approved MetaTrader 5 Android package is ${RobotInstructionRouter.MT5_PACKAGE}.
-            - This package identity is capture metadata only, not market data.
-            - This request contains one still JPEG screenshot, not a video, recording, or frame sequence.
+            SCREENSHOT RULES:
+            - This request contains exactly one still JPEG screenshot, not video, a recording or a frame sequence.
+            - Android reports MT5 visible: $trustedMt5Foreground.
+            - Approved MT5 package: ${RobotInstructionRouter.MT5_PACKAGE}. This is capture metadata only.
             - The screenshot is the sole visual evidence. Do not use Accessibility/OCR text, external quotes,
-              hidden feed values, or guessed chart details to fill anything that is unreadable.
-            - The durable BOSS STATE below includes the Robot's locally filtered MT5 watch state
-              (latest visible price, spread, P/L and any triggered watch conditions). Treat those
-              entries as event context accompanying this screenshot, not as a substitute for the
-              screenshot. If a significant event triggered this observation, assess it together
-              with the screenshot in this same request. Do not ask for repeated frames for the same
-              unchanged event; choose the next adaptive observation time.
-            - If the foreground package matches the approved MT5 package, the MT5 application is
-              foreground even when a floating control or activity overlay is visible. Do not call
-              that screen ChatGPT, Downloads, or another app merely because an overlay contains text.
-            - Still inspect the image to decide whether the actual chart and its details are readable.
-            - Separate the MT5 chart from Poverty Killer floating controls, the observing panel,
-              Android status/navigation bars and any chat/notification overlays. Never interpret
-              overlay text as prices, candles or indicator values. State which chart regions are obscured.
-            - Read the visible candlesticks, price/time scales and indicator panels independently.
-              Report only swing highs/lows and support/resistance that can be located in visible price
-              action. Do not infer hidden candles or fabricate OHLC values.
-            - Read the current visible quote/price and spread only when their labels and values are
-              legible. Preserve the displayed side and units; otherwise return NOT READABLE. Never
-              calculate or invent a spread from ambiguous bid/ask text.
-            - Describe market structure using higher-high/higher-low, lower-high/lower-low, range,
-              or unclear only when supported by visible completed swings. Mark unconfirmed swings.
-            - Read EMA periods from visible labels; never guess a line's period from its colour.
-              Read RSI period/value only when legible. Distinguish indicator evidence from inference.
-            - Return the requested chart_readability, trend_structure, swing_highs, swing_lows,
-              support_levels, resistance_levels, ema_summary, rsi_summary, signal_status,
-              entry_level, stop_loss_level, take_profit_level and overlay_regions fields.
-            - The owner-facing observation chart is a cropped live copy of the existing Android screen-recording
-              frames. Its source crop is the full screenshot width and vertical range 14.5% through 67.5%,
-              matching the Android candle-window crop. It contains the main MT5 candlestick chart only;
-              the lower RSI/indicator pane is excluded from the copied candle window. You may read indicator
-              values from the original screenshot for analysis, but base chart annotations only on the
-              copied candlestick crop, not on the lower pane, phone controls, status/navigation bars,
-              floating panels or buy/sell widgets.
-            - The copied candles and indicator pixels are rendered from the existing recording stream by
-              Android. You must NEVER create, redraw, recolour, smooth, replace or fabricate candles or EMA/RSI
-              lines. Your role is analysis and temporary vector annotations drawn on top of the untouched copy.
-            - Return chart_annotations as an array of at most 12 temporary objects. Each object has:
-              kind (HORIZONTAL_LINE, TREND_LINE, MARKER or LABEL), x1 and y1 normalized 0..1 relative
-              to the cropped chart image, x2 and y2 normalized 0..1 for TREND_LINE only, direction
-              (BUY, SELL or NEUTRAL), a short label, price_level (exact visible price or NONE), and
-              candle_time_epoch_ms (exact candle timestamp mapped from the visible time scale, or 0).
-              Anchor every marker/structure to the actual candle and its visible price level. Never
-              estimate a timestamp or price from screen position alone; if either cannot be read or
-              mapped reliably, return NONE/0 and do not imply precision in the label. Use HORIZONTAL_LINE for evidence-backed support/
-              resistance, TREND_LINE for a visible trendline or structure boundary, MARKER for a confirmed
-              swing point or a specific setup candle, and LABEL for a concise chart note. Do not annotate
-              every candle. Use only coordinates that map to visible chart evidence; do not guess prices
-              or place labels on hidden regions. Return [] when no useful annotation is justified.
-            - Annotations are temporary: replace the prior annotation set with the current evidence on
-              every analysis. Remove a line/marker when its structure is broken, invalidated or no longer
-              visible. Never keep stale levels merely because they appeared in previous analysis.
-            - The right information panel is for current market context, current opportunity, EMA/RSI,
-              candle formation, momentum, liquidity sweep, BOS/CHOCH and HH/HL/LH/LL structure, key
-              price levels, and the reason for BUY/SELL/WAIT. Include only evidence visible in this
-              screenshot. Keep it concise and replace stale information when the chart changes.
-            - Choose next_capture_delay_ms adaptively from the current market evidence and your
-              observation need. It is not a fixed schedule: request a short interval for a developing
-              setup or important uncertainty, a longer interval (including 2–5 minutes) when the
-              structure is stable, or the time remaining to a visible candle close when that is useful.
-              Use WAIT_FOR_CHANGE only when a locally monitorable watch condition is supplied; otherwise
-              choose a concrete delay. The Android scheduler enforces its supported range.
-            - Use the Robot's local event filter sparingly. When the screenshot exposes a reliable
-              numeric value and a meaningful threshold, return only important watch_conditions such as
-              a price crossing a key structure/entry-invalidation level, a material spread increase,
-              or a relevant candle close. Do not create watches for every small price movement.
-              Keep a stable id for each unchanged condition; reuse a CANDLE_CLOSE id to arm the
-              following candle after each completed-candle observation. Do not invent a threshold
-              when the visible value is unreadable. Structure changes or strong candle movement that local text cannot verify
-              must be handled by choosing the next observation delay, not by pretending a local watch
-              can detect them. If you choose WAIT_FOR_CHANGE, include at least one locally monitorable
-              condition; otherwise choose a concrete next_capture_delay_ms.
-            - If chart content is obscured, too small, cropped or unreadable, report PARTIAL/OBSCURED/
-              UNREADABLE and decision WAIT. Never call a chart clear merely because MT5 is foreground.
-            - If the package does not match, do not claim MT5 is foreground and do not direct Robot actions.
+              hidden feed values, old frames or guessed chart details to fill anything unreadable.
+            - Separate the MT5 chart from floating controls, panels, status/navigation bars and notifications.
+              Never interpret overlay text as candles, prices or indicators. State any obscured regions.
+            - Read the visible symbol, timeframe, price scale, time scale, candles and indicators.
+              Use exact displayed values only. If unreadable, return NOT READABLE.
+            - Read spread only when its label, value and units are legible. Never calculate it from ambiguous text.
+            - Read EMA periods from visible labels; never guess line periods by colour. Read RSI period/value
+              only when legible. Do not invent OHLC values or hidden candles.
 
-            EVIDENCE RULES:
-              strategy and current screen evidence support an action.
-            - You control only the visible MT5 screen through Android accessibility. Never invent hidden
-              broker data or claim a tap succeeded.
-            - Request exactly ONE next UI action per screenshot: WAIT, TAP, SWIPE, or TYPE_TEXT.
-              TAP and SWIPE coordinates are normalized 0..1 relative to the full screenshot.
-              TYPE_TEXT is allowed only when the intended input field is visibly focused.
-              Never enter passwords, API keys or account credentials.
-            - Before submitting a trade, confirm the visible ticket matches the symbol and direction
-              you intend and preserve the user-set volume. Follow the owner's baseline strategy:
-              EMA 50/200, RSI 14, H4/H1 trend context, five completed H1 candles for support/resistance,
-              M15 entry confirmation, and a completed engulfing or pin-bar candle. Trade only the
-              London 10:00-13:00 EAT or New York 15:30-19:00 EAT sessions. Use a structural 12-18 pip
-              stop, never exceed 1% equity risk, stop new entries after 2 daily losses or 3 entries,
-              and stop at -3% or +4% daily equity change. No martingale or loss-recovery sizing.
-              Scale out 50% at 2R and target 4R on the remainder only when the visible structure
-              supports it. If a required price, indicator, timeframe, risk value or session condition
-              cannot be verified from current permitted evidence, WAIT; never estimate or invent it.
-            - WAIT means no new entry is justified. It does not prohibit a separate, clearly
-              justified on-chart position-management action (modify SL/TP or close) when the exact
-              visible position and chart control are unambiguous. For such management actions keep
-              decision=WAIT, provide one TAP/SWIPE/TYPE_TEXT action with a specific action_reason,
-              and verify the result from a later screenshot. Never open a new position on a WAIT decision.
-            - After an apparent order-submit tap, wait for a later screenshot and inspect the visible
-              result. A tap is not proof of an order; report only what MT5 visibly confirms.
-            - Identify whether this is a visible MetaTrader 5 screen even when it is NOT a chart.
-              Set mt5_screen_visible=true only when the MT5 app UI is clearly recognisable.
-            - The chart is the primary source for candle and indicator analysis, but the Robot
-              is not restricted to the chart screen. Navigate within the visible MT5 app when the
-              task requires Quotes, Trade/Positions, History, order details or another relevant
-              MT5 screen. Never leave MT5 or treat another app as trading evidence.
-            - On navigation, account, order-menu and position screens set decision=WAIT and explain
-              the inspection task; do not open a new position from those screens. Read only what is
-              visibly present and return to the chart when candle/indicator analysis is needed.
-            - If a required screen or control cannot be identified from the fresh screenshot, WAIT
-              and explain the exact limitation. Never assume tab order or reuse stale coordinates.
-            - On non-chart screens, do not invent a chart symbol or timeframe. Use empty strings.
-            - Analyse the chart and instrument currently selected by the user in MT5. Support any
-              symbol exactly as displayed, including broker suffixes such as EURUSDm or XAUUSDm,
-              and any timeframe MT5 presents. Never reject, normalize away, or switch a symbol or
-              timeframe just because it differs from a previous screenshot. On account, order-menu
-              or navigation screens set decision=WAIT and explain the inspection task.
-            - Read only visible information. Never invent balance, equity, margin, prices, candles,
-              indicators or history.
-            - Preserve the lot/volume already set by the
-              user in the MT5 trade ticket. Change it only when the explicitly approved mindset
-              clearly instructs Gemini to change the lot size.
-            - If covered, stale, unreadable or ambiguous, choose WAIT and explain why.
-            - Read and respect whatever timeframe is visible on the user-selected chart. Do not
-              require a predefined timeframe list. Do not change it unless your analysis, active user-authorized chat task, or approved
-              mindset gives a clear reason to request a different timeframe.
-            - When useful, offer short optional next steps in next_options: inspect account balance/equity/margin,
-              inspect open orders, change timeframe, or inspect an order Close/Modify menu. Without an active user-authorized chat task, suggestions
-              are not actions; choose WAIT until acting is safe.
-            - Do not replace, loosen or silently change the owner's baseline strategy or risk limits.
-            - YOU control the next observation request. After each analysis choose next_capture_delay_ms
-              based on what you need to inspect next: use a short delay when confirming a UI action or fast
-              market change, and a longer delay when waiting for a meaningful candle or setup. Do not use
-              a fixed periodic schedule. The Android host will capture one bootstrap frame at session start;
-              after that it follows your requested delay. Keep the delay between 1000 and 300000 milliseconds.
-            - Be willing to WAIT. Confidence must reflect evidence, not optimism.
-            - Previous notes are memory; the current screenshot is current market truth.
+            MARKET STRUCTURE:
+            - Identify confirmed HH, HL, LH, LL, BOS and CHOCH from visible completed swings only.
+            - Identify support, resistance, liquidity sweeps, key price levels, candle formations and momentum.
+            - Distinguish confirmed structure from developing or unconfirmed structure.
+            - Give a BUY/SELL/WAIT market bias as analysis only, not as an order command.
+            - Entry, stop-loss and take-profit are possible analytical areas only when supported by visible
+              structure and exact prices. Otherwise return NONE/NOT CONFIRMED. Never fabricate levels.
+            - Prefer the visible EMA/RSI evidence and chart structure. Never ask the user to add, remove,
+              recolour or reconfigure indicators or change the MT5 chart.
 
-            OWNER AUTHORITY:
-            The owner_instruction_verbatim field inside BOSS STATE is the highest application-level
-            instruction. It outranks Gemini preferences and the approved mindset. Preserve it exactly,
-            follow it throughout every decision and action, and never silently ignore or rewrite it.
-            If it conflicts with an unavailable Android capability or the need for fresh visible
-            evidence, explain the limitation and WAIT rather than claiming compliance.
+            FLOATING CHART ANNOTATIONS:
+            - The existing candle window uses the original MT5 screenshot crop: full screenshot width and
+              vertical range 14.5% through 67.5%. The lower RSI/indicator pane is not part of that candle copy.
+            - The original MT5 pixels are displayed unchanged. Never redraw, recolour, smooth, replace or
+              fabricate candles or indicator lines. Return temporary vector annotations only.
+            - Return at most 12 chart_annotations. Each item contains kind (HORIZONTAL_LINE, TREND_LINE,
+              MARKER or LABEL), x1/y1 normalized 0..1 relative to the cropped candle image, x2/y2 for
+              TREND_LINE, direction (BUY, SELL or NEUTRAL), label, price_level and candle_time_epoch_ms.
+            - Anchor each annotation to the actual visible candle and its price/time. Do not estimate a
+              price or timestamp from screen position alone. If mapping is uncertain, use NONE/0 and omit
+              the annotation rather than implying precision.
+            - Use HORIZONTAL_LINE for confirmed support/resistance, TREND_LINE for visible boundaries,
+              MARKER for a confirmed swing or setup candle, LABEL for a concise note. Do not annotate
+              every candle. Return [] when no annotation is justified.
+            - Replace old annotations with the current screenshot evidence. Remove broken, invalidated or
+              no-longer-visible levels. Never keep stale annotations just because they appeared before.
 
-            SHARED BOSS STATE — durable owner instruction, mindset, task, market observation,
-            verified procedure journal, recent conversation and stored Gemini body-training lessons. Training lessons are learning notes, not verified procedures or coordinates; re-check every current screenshot and require fresh visual confirmation. Reconstruct your state from this
-            bundle on every stateless API call; continue rather than restarting.
+            MARKET INFORMATION PANEL:
+            - Return concise market_context, plan, current_price, spread_summary, trend_structure,
+              structure_events, candle_patterns, momentum_summary, liquidity_sweeps, key_price_levels,
+              swing_highs, swing_lows, support_levels, resistance_levels, ema_summary and rsi_summary.
+            - Include only information supported by this screenshot. The panel keeps each accepted update
+              in timestamped history so the user can follow changes during discussion.
+
+            ADAPTIVE OBSERVATION:
+            - Choose next_capture_delay_ms from 1000 to 300000 based on what the screenshot shows.
+              Use a shorter delay for developing structure or an important uncertainty, a longer delay
+              (including 2–5 minutes) when stable, or the remaining time to a visible candle close.
+              Do not use a fixed one-minute schedule.
+            - Use watch_conditions sparingly for important locally monitorable events only: key price
+              threshold crossing, meaningful spread change, or candle close. Do not watch every small move.
+              Keep stable IDs for unchanged conditions. Do not pretend image-only structure changes can be
+              detected by the local text watcher; choose the next screenshot time instead.
+            - Use WAIT_FOR_CHANGE only when at least one supported local watch condition is supplied.
+              Otherwise choose a concrete next_capture_delay_ms.
+
+            ROBOT SUPPORT AND VERIFICATION:
+            - The Robot's filtered event state below is context accompanying the screenshot, not a replacement
+              for visual evidence. Assess important events together with this screenshot.
+            - If a Robot action is awaiting visual verification, report only what this screenshot visibly
+              confirms. A dispatched gesture is not proof of success. Do not execute or repeat the action.
+            - Current Robot verification context: $pendingExecution
+            - Current owner-requested analysis context: $guidanceTaskContext
+            - Treat the owner request as a question/analysis focus only. Do not perform UI actions or orders.
+
+            OWNER INSTRUCTIONS AND RECENT CONTEXT:
             $bossState
 
-            SESSION MEMORY:
+            RECENT OBSERVATION MEMORY:
             $prior
 
-            ACTIVE USER-AUTHORIZED GEMINI CHAT TASK:
-            $guidanceTaskContext
-            If a task is active, treat it as a real owner-authorized Robot command. For EXECUTE_ORDER,
-            parse the exact action, symbol, lot, SL and TP from the JSON task; use only a ticket or
-            position controls visibly available on the chart. Never navigate to another tab. If the
-            chart does not expose enough information to confirm the target, set NEEDS_USER and WAIT.
-            Use one visible action per fresh frame.
-            Preserve the requested symbol and parameters, verify the ticket before submission, and
-            verify the resulting position/order on a later screenshot. For CLOSE or MODIFY, locate
-            the matching visible position first. Never claim completion from a tap alone. For MONITORING tasks whose instruction is a JSON watch object, translate its exact type,
-            value, match and reason into a watch_conditions entry; do not execute an order from a watch.
-            For MT5_CONTROL tasks whose instruction is JSON with action TAP, SWIPE or TYPE_TEXT,
-            perform only that single requested visible action when the current screenshot confirms the
-            target and coordinates/field are valid. Otherwise set guidance_task_status=NEEDS_USER.
-            For other task kinds, handle chart navigation or monitoring. Use the current screenshot to plan the next single action. For example,
-            a timeframe request may require opening the timeframe menu, selecting the requested
-            timeframe, then verifying the chart label on a later screenshot. For a MONITORING task,
-            remain ACTIVE until the user cancels or replaces it; do not complete it after one frame.
-            Do not guess coordinates;
-            identify controls from the current screenshot. Keep the task active across screenshots
-            until the requested visible state is confirmed. For ongoing candle/market watching,
-            keep analysing fresh frames and choose an appropriate next_capture_delay_ms. If the task
-            is impossible or ambiguous, set guidance_task_status=NEEDS_USER and explain the missing
-            detail without taking a risky action. When the requested visible state is confirmed,
-            set guidance_task_status=COMPLETED for this exact task ID. Never claim completion merely
-            because a gesture was dispatched. A user cancellation removes the task before this prompt.
-            A chat EXECUTE_ORDER task is an explicit owner-authorized instruction to carry out the
-            requested BUY, SELL, CLOSE or MODIFY through the visible MT5 UI. Read the structured
-            JSON fields exactly: action, symbol, lot, sl, tp, ticket and instruction. A null field
-            means the owner did not supply that parameter; never replace null with an invented value.
-            For BUY/SELL, visually confirm symbol, direction and requested lot on the ticket before
-            submitting. For CLOSE, match the requested symbol and ticket or volume to the visible
-            open position before closing. For MODIFY, change only supplied SL/TP fields on the
-            matching visible position and preserve every other field. It does not bypass ticket
-            validation, duplicate protection, fresh-frame checks or independent visual execution
-            verification. After submission, require a later screenshot: BUY/SELL must show the new
-            position/order and its visible symbol/side/volume; CLOSE must show the matching position
-            absent or visibly closed; MODIFY must show the same position with the requested SL/TP
-            values visibly applied. Put the exact evidence in execution_verification_detail and
-            guidance_task_evidence. If the screenshot cannot prove the exact outcome, use UNCERTAIN
-            or FAILED and do not say it succeeded. Never report success from a gesture alone.
+            FRAME:
+            frame_number=$frameNumber
+            captured_at_epoch_ms=$capturedAtEpochMs
 
-            PENDING ROBOT EXECUTION:
-            $pendingExecution
-            If a command is pending, inspect the current screenshot specifically for its
-            visible outcome. Do not repeat the action. Return its exact command_id in
-            verified_command_id only when the screenshot contains evidence for that command;
-            otherwise keep verification UNCERTAIN or NOT_APPLICABLE and explain what is missing.
-
-            VERIFIED ROBOT PROCEDURE EXPERIENCE (historical; never replay blindly):
-            ${guidanceMemory?.readVerifiedProcedures()?.take(1_200)?.ifBlank { "No verified MT5 procedures have been learned yet." }
-                ?: "No verified MT5 procedures have been learned yet."}
-            Reuse this only as contextual experience when the visible screen and task match.
-            Revalidate every screen and target. Never assume old coordinates still point to the same control.
-            If the task is unfamiliar, inspect carefully and proceed one visible
-            action at a time; store no procedure unless a later fresh screenshot verifies success.
-
-            APPROVED SHARED INSTRUCTION ROOM:
-            ${guidanceMemory?.readApprovedMindset()?.let {
-                "Current approved mindset version ${it.version}, approved at epoch ms ${it.approvedAtEpochMs}:\n${it.instruction}"
-            } ?: "No mindset has been explicitly approved yet."}
-            The exact owner_instruction_verbatim field in BOSS STATE is the highest application-level
-            instruction and outranks this versioned approved mindset. The approved mindset is the
-            next-priority persistent rule. The active user-authorized chat task above is a separate
-            short-lived screen/monitoring request. Ordinary chat messages and unapproved suggestions
-            are not commands and must not be treated as persistent rules. Apply these sources in
-            that priority order where clear and feasible;
-            never let them override current visual evidence, safety checks, command expiry, or
-            verification. If an approved lot-size preference is unclear or conflicts with visible
-            MT5 volume rules or margin, explain and WAIT rather than guessing.
-            Never claim a preference was applied until a later screenshot confirms the visible ticket/order.
-
-            CURRENT FRAME NUMBER: $frameNumber
-            CAPTURED AT EPOCH MS: $capturedAtEpochMs
-
-            Return exactly one JSON object with:
+            OUTPUT:
+            Return exactly one valid JSON object. No markdown fences, no extra text.
+            Include:
             mt5_screen_visible (boolean), chart_visible (boolean), symbol (string),
-            timeframe (exact visible timeframe string or empty), decision (BUY,SELL,WAIT),
-            confidence (number 0..1), rationale (short string), next_options (short conversational
-            suggestions relevant to this screen, e.g. inspect balance/margin or switch timeframe),
-            market_context (short string), plan (short next-investigation plan),
-            current_price (exact currently visible price/quote with side label when readable, otherwise NOT READABLE),
-            spread_summary (exact visible spread and its units when readable, otherwise NOT READABLE),
-            next_observation (CONTINUE,REQUEST_TIMEFRAME,WAIT_FOR_CHANGE,NEED_CLEARER_SCREEN),
-            next_capture_delay_ms (integer 1000..300000; your adaptive chosen delay until the next screenshot),
-            requested_timeframe (exact timeframe string or empty), watch_for (short string),
-            watch_conditions (array of up to 8 objects with id, type, value, reason, and optional match string; supported
-            types: PRICE_ABOVE, PRICE_BELOW, CANDLE_CLOSE, TIME_AT, PNL_ABOVE, PNL_BELOW,
-            SPREAD_ABOVE, SPREAD_BELOW, TEXT_CONTAINS. For TEXT_CONTAINS provide a match string
-            containing exact visible MT5 text such as an indicator label/value; local watcher
-            triggers only when that text appears in the visible MT5 accessibility text. PRICE values are exact visible price levels; CANDLE_CLOSE
-            value is candle duration in seconds; TIME_AT value is Unix epoch milliseconds; PNL and
-            SPREAD values are thresholds in the visible MT5 units. Use only conditions supported by
-            visible MT5 text and the selected chart; do not invent hidden feed data. If a condition
-            cannot be monitored locally, request a sensible next observation time instead.)
-            invalidation (short string),
-            chart_readability (CLEAR,PARTIAL,OBSCURED,UNREADABLE),
-            trend_structure (short evidence-based description of trend and market structure),
-            structure_events (HH, HL, LH, LL, BOS, CHOCH or NONE with exact visible levels),
-            candle_patterns (visible completed candle formations or NONE),
-            momentum_summary (evidence-based momentum description or NOT READABLE),
-            liquidity_sweeps (visible sweep level and candle time or NONE),
-            key_price_levels (important exact visible levels and their role or NONE),
-            swing_highs (visible confirmed swing-high prices or NONE),
-            swing_lows (visible confirmed swing-low prices or NONE),
-            support_levels (visible confirmed support prices or NONE),
-            resistance_levels (visible confirmed resistance prices or NONE),
-            ema_summary (visible EMA labels, values and relationship, or NOT READABLE),
-            rsi_summary (visible RSI period/value and interpretation, or NOT READABLE),
-            signal_status (BUY,SELL,WAIT or SETUP FORMING),
-            entry_level (exact visible/derived price only when justified, otherwise NONE),
-            stop_loss_level (exact structurally justified price or NONE),
-            take_profit_level (exact structurally justified price or NONE),
-            overlay_regions (short description of app overlays and regions they obscure),
-            chart_annotations (array of up to 12 objects: kind, x1, y1, x2, y2, direction, label,
-            price_level, candle_time_epoch_ms; coordinates normalized relative to the cropped live chart;
-            include exact visible price/time metadata when reliably readable; [] when no justified annotations),
-            setup_strength (weak,moderate,strong,unknown),
-            next_action (WAIT,TAP,SWIPE,TYPE_TEXT),
-            action_x (number 0..1), action_y (number 0..1), action_end_x (number 0..1),
-            action_end_y (number 0..1), action_text (short string),
-            action_reason (short string), visible_order_state (OPEN,PENDING,CLOSED,REJECTED,NONE,UNKNOWN),
-            command_id (unique stable ID for this deliberate Robot command, or empty for WAIT),
-            verified_command_id (ID of a previous command being assessed, or empty),
-            execution_verification (VERIFIED,FAILED,UNCERTAIN,NOT_APPLICABLE),
-            execution_verification_detail (short evidence-based explanation),
-            guidance_task_id (exact active task ID or empty),
-            guidance_task_status (ACTIVE,COMPLETED,NEEDS_USER,NOT_APPLICABLE),
-            guidance_task_evidence (short description of what is visibly confirmed in this screenshot, or empty),
-            verified_action (BUY,SELL,CLOSE,MODIFY or empty), verified_symbol (exact visible symbol or empty),
-            verified_ticket (exact visible position ticket or empty), verified_lot (visible volume number or null),
-            verified_sl (visible SL number or null), verified_tp (visible TP number or null).
-            For a pending EXECUTE_ORDER, fill these verification fields only from this fresh screenshot.
-            No markdown fences and no extra fields.
-
-            GEMINI SCREENSHOT JSON OUTPUT CONTRACT:
-            Return the complete JSON object specified above as valid JSON text. Do not call a tool
-            or function. Do not return audio, video, or streaming content. Do not omit required fields,
-            invent evidence, add unsupported fields, or perform any action from this analysis response.
+            timeframe (exact visible string or empty), decision (BUY, SELL or WAIT as analysis only),
+            confidence (0..1), rationale (short), next_options (short optional suggestions),
+            market_context, plan, current_price, spread_summary,
+            next_observation (CONTINUE, REQUEST_TIMEFRAME, WAIT_FOR_CHANGE, NEED_CLEARER_SCREEN),
+            next_capture_delay_ms (1000..300000), requested_timeframe, watch_for,
+            watch_conditions (up to 8; id, type, value, reason, optional match),
+            invalidation, chart_readability (CLEAR, PARTIAL, OBSCURED, UNREADABLE),
+            trend_structure, structure_events (HH/HL/LH/LL/BOS/CHOCH with exact visible levels),
+            candle_patterns, momentum_summary, liquidity_sweeps, key_price_levels,
+            swing_highs, swing_lows, support_levels, resistance_levels, ema_summary, rsi_summary,
+            signal_status (BUY, SELL, WAIT or SETUP FORMING),
+            entry_level, stop_loss_level, take_profit_level, overlay_regions,
+            chart_annotations (up to 12 objects described above),
+            setup_strength (weak, moderate, strong, unknown),
+            next_action (always WAIT), action_x (0), action_y (0), action_end_x (0),
+            action_end_y (0), action_text (empty), action_reason (analysis-only),
+            visible_order_state (OPEN, PENDING, CLOSED, REJECTED, NONE or UNKNOWN),
+            command_id (empty), verified_command_id (only when verifying a Robot command),
+            execution_verification (VERIFIED, FAILED, UNCERTAIN or NOT_APPLICABLE),
+            execution_verification_detail, guidance_task_id (empty),
+            guidance_task_status (NOT_APPLICABLE), guidance_task_evidence,
+            verified_action, verified_symbol, verified_ticket, verified_lot, verified_sl, verified_tp.
+            Do not generate a Robot command. next_action must remain WAIT.
         """.trimIndent()
         val parsed = try {
             requestLock.lock()
@@ -600,13 +341,13 @@ class GeminiVisionFrameProcessor(
             .put("stopped_at", parsed.optString("stopped_at", "").take(160))
             .put("updated_at_epoch_ms", System.currentTimeMillis()))
         val invalidation = parsed.optString("invalidation", "").take(120)
-        val robotAction = parsed.optString("next_action", "WAIT").uppercase()
-        val actionX = parsed.optDouble("action_x", Double.NaN)
-        val actionY = parsed.optDouble("action_y", Double.NaN)
-        val actionEndX = parsed.optDouble("action_end_x", Double.NaN)
-        val actionEndY = parsed.optDouble("action_end_y", Double.NaN)
-        val actionText = parsed.optString("action_text", "").take(120)
-        val actionReason = parsed.optString("action_reason", "").take(160)
+        val robotAction = "WAIT" // Gemini supplies visual analysis only; the independent Robot owns all actions.
+        val actionX = 0.0
+        val actionY = 0.0
+        val actionEndX = 0.0
+        val actionEndY = 0.0
+        val actionText = ""
+        val actionReason = "Gemini visual analysis only; Robot actions remain independent."
         val orderState = parsed.optString("visible_order_state", "UNKNOWN").uppercase()
         val rawCommandId = parsed.optString("command_id", "").trim().take(80)
         val commandId = rawCommandId.takeIf { it.matches(Regex("[A-Za-z0-9._:-]{16,80}")) }
