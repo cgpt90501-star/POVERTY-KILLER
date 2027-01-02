@@ -974,3 +974,12 @@ def test_gemini_annotation_coordinates_match_the_existing_candle_only_crop():
     assert "vertical range 14.5% through 67.5%" in vision
     assert "lower RSI/indicator pane is excluded from the copied candle window" in vision
     assert "vertical range 14.5% through 79.0%" not in vision
+
+def test_robot_can_work_across_mt5_screens_without_a_chart_only_navigation_restriction():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "FULL MT5 ANDROID ROBOT LESSON" in brain
+    assert "not limited" in brain
+    assert "Quotes, Chart, Trade/Positions" in brain
+    assert "Do not navigate to Quotes" not in brain
+    assert "Follow the chart-only order lesson" not in brain
+    assert "Never leave MT5" in brain
