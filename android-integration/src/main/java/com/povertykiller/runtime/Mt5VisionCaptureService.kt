@@ -102,7 +102,6 @@ class Mt5VisionCaptureService : Service() {
                 return
             }
             try {
-                GeminiCaptureTiming.markScreenshotReceived(System.currentTimeMillis())
                 GeminiRobotActivityLog.record("OUT", "SCREEN CAPTURE", "One fresh, unmodified full-display screenshot sent to Gemini for independent visual interpretation.")
                 host.onVisionFrame(latest.first, latest.second)
             } catch (error: Exception) {
@@ -183,12 +182,10 @@ class Mt5VisionCaptureService : Service() {
             BodyScreenRecordingBuffer.clear()
             BodyScreenFrameCache.clear()
             clearLatestGeminiFrame()
-            GeminiCaptureTiming.clear()
             lastRobotFrameAtMs = 0L
             lastGeminiFrameAtMs = 0L
             PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen capture is active; Gemini receives the direct full-display screenshot while Robot rolling evidence remains MT5-only.")
             MainActivity.dispatchFromRuntime()
-            GeminiCaptureTiming.markNextScreenshotRequested(INITIAL_GEMINI_DELAY_MS)
             handler?.postDelayed(sampleRunnable, INITIAL_GEMINI_DELAY_MS)
         } catch (error: Exception) {
             PovertyKillerRuntime.host?.onVisionUnavailable("Screen recording could not start: ${error.javaClass.simpleName}")
@@ -217,7 +214,6 @@ class Mt5VisionCaptureService : Service() {
         BodyScreenFrameCache.clear()
         LatestMt5FrameCache.clear()
         clearLatestGeminiFrame()
-        GeminiCaptureTiming.clear()
         lastRobotFrameAtMs = 0L
         lastGeminiFrameAtMs = 0L
         PovertyKillerRuntimeStatus.setCaptureActive(false, "Screen observation paused; Android capture permission is retained for quick resume.")
@@ -238,7 +234,6 @@ class Mt5VisionCaptureService : Service() {
         PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen observation resumed using the existing Android capture permission.")
         MainActivity.dispatchFromRuntime()
         handler?.removeCallbacks(sampleRunnable)
-        GeminiCaptureTiming.markNextScreenshotRequested(INITIAL_GEMINI_DELAY_MS)
         handler?.postDelayed(sampleRunnable, INITIAL_GEMINI_DELAY_MS)
     }
 
@@ -413,7 +408,6 @@ class Mt5VisionCaptureService : Service() {
         if (projection == null) return
         if (immediate) immediateCaptureRequested = true
         val effectiveDelay = if (immediateCaptureRequested) 1_000L else delayMs.coerceIn(1_000L, MAX_GEMINI_OBSERVATION_DELAY_MS)
-        GeminiCaptureTiming.markNextScreenshotRequested(effectiveDelay)
         target.removeCallbacks(sampleRunnable)
         target.postDelayed(sampleRunnable, effectiveDelay)
     }
