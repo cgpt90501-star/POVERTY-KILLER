@@ -491,7 +491,8 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
             if (chartRect != null && System.currentTimeMillis() - analysis.optLong("updated_at_epoch_ms", 0L) <= 300_000L) {
                 val annotations = analysis.optJSONArray("chart_annotations") ?: org.json.JSONArray()
                 paint.style = Paint.Style.STROKE
-                paint.strokeWidth = dp(1).toFloat()
+                paint.strokeWidth = dp(2).toFloat()
+                paint.strokeCap = Paint.Cap.ROUND
                 for (index in 0 until annotations.length()) {
                     val item = annotations.optJSONObject(index) ?: continue
                     val rect = chartRect!!
@@ -499,18 +500,30 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
                     val y1 = rect.top + rect.height() * item.optDouble("y1").toFloat()
                     val x2 = rect.left + rect.width() * item.optDouble("x2").toFloat()
                     val y2 = rect.top + rect.height() * item.optDouble("y2").toFloat()
-                    paint.color = when (item.optString("direction")) {
+                    val annotationColor = when (item.optString("direction")) {
                         "BUY", "BULLISH" -> 0xFF39D98A.toInt()
                         "SELL", "BEARISH" -> 0xFFFF6262.toInt()
                         else -> 0xFFFFD45C.toInt()
                     }
+                    paint.color = annotationColor
                     when (item.optString("kind")) {
                         "HORIZONTAL_LINE" -> canvas.drawLine(rect.left, y1, rect.right, y1, paint)
-                        "TREND_LINE" -> canvas.drawLine(x1, y1, x2, y2, paint)
-                        "MARKER" -> {
+                        "TREND_LINE" -> {
+                            canvas.drawLine(x1, y1, x2, y2, paint)
                             paint.style = Paint.Style.FILL
                             canvas.drawCircle(x1, y1, dp(3).toFloat(), paint)
+                            canvas.drawCircle(x2, y2, dp(3).toFloat(), paint)
                             paint.style = Paint.Style.STROKE
+                        }
+                        "MARKER" -> {
+                            paint.style = Paint.Style.FILL
+                            canvas.drawCircle(x1, y1, dp(4).toFloat(), paint)
+                            paint.color = Color.WHITE
+                            paint.style = Paint.Style.STROKE
+                            paint.strokeWidth = dp(1).toFloat()
+                            canvas.drawCircle(x1, y1, dp(5).toFloat(), paint)
+                            paint.strokeWidth = dp(2).toFloat()
+                            paint.color = annotationColor
                         }
                         "LABEL" -> Unit
                     }
@@ -527,10 +540,24 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
                     }
                     if (label.isNotBlank()) {
                         paint.style = Paint.Style.FILL
-                        paint.textSize = dp(8).toFloat()
-                        canvas.drawText(label, x1.coerceIn(rect.left, rect.right - dp(4)),
-                            (y1 - dp(3)).coerceAtLeast(rect.top + dp(8)), paint)
+                        paint.textSize = dp(9).toFloat()
+                        paint.typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                        val padX = dp(4).toFloat()
+                        val padY = dp(2).toFloat()
+                        val textWidth = paint.measureText(label)
+                        val labelLeft = (x1 + dp(5)).coerceIn(rect.left, (rect.right - textWidth - padX * 2).coerceAtLeast(rect.left))
+                        val baseline = (y1 - dp(7)).coerceIn(rect.top + dp(12).toFloat(), rect.bottom - dp(3).toFloat())
+                        val labelBox = RectF(labelLeft, baseline - dp(11), labelLeft + textWidth + padX * 2, baseline + padY)
+                        paint.color = 0xE810151C.toInt()
+                        canvas.drawRoundRect(labelBox, dp(3).toFloat(), dp(3).toFloat(), paint)
+                        paint.color = annotationColor
                         paint.style = Paint.Style.STROKE
+                        paint.strokeWidth = dp(1).toFloat()
+                        canvas.drawRoundRect(labelBox, dp(3).toFloat(), dp(3).toFloat(), paint)
+                        paint.style = Paint.Style.FILL
+                        canvas.drawText(label, labelBox.left + padX, baseline, paint)
+                        paint.style = Paint.Style.STROKE
+                        paint.strokeWidth = dp(2).toFloat()
                     }
                 }
             }
