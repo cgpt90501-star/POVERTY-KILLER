@@ -164,8 +164,9 @@ def test_gemini_live_rate_limits_trigger_bounded_backoff_instead_of_request_stor
 
 def test_mt5_foreground_identity_uses_accessibility_and_reads_visible_account_figures():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
-    assert "val foregroundPackage = Mt5RobotAccessibilityService.activePackage()" in brain
+    assert "val foregroundPackage = Mt5RobotAccessibilityService.visibleMt5Package()" in brain
     assert "val trustedMt5Foreground = foregroundPackage == RobotInstructionRouter.MT5_PACKAGE" in brain
+    assert "readVisibleText(" not in brain
     assert "val mt5ScreenVisible = trustedMt5Foreground" in brain
     assert "floating control or activity overlay is visible" in brain
     assert "positively identify the account as DEMO" not in brain
