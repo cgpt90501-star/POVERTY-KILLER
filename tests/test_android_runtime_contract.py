@@ -969,7 +969,8 @@ def test_mt5_visual_analysis_uses_one_still_jpeg_and_structured_generate_content
     assert "liveSession.analyze(prompt, jpeg)" in processor
     assert "GEMINI SCREENSHOT JSON OUTPUT CONTRACT" in processor
     assert "screenshot-reading test" in processor
-    assert "models/gemini-3.8-flash:generateContent" in api
+    assert "models/$MODEL:generateContent" in api
+    assert 'const val MODEL = "gemini-3.8-flash"' in api
     assert "inlineData" in api and '"image/jpeg"' in api
     assert "responseMimeType" in api and '"application/json"' in api
     assert "thinkingLevel" in api
