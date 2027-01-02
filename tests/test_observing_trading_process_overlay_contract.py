@@ -61,7 +61,7 @@ def test_observing_chart_uses_existing_recording_frames_not_gemini_stills():
     assert "CHART_TOP_RATIO = 0.145f" in cropper
     assert "CHART_BOTTOM_RATIO = 0.675f" in cropper
     assert "handler.postDelayed(this, 200L)" in source
-    assert "FLAG_SECURE" in source
+    assert "FLAG_SECURE" not in source
 
 
 def test_gemini_annotations_are_temporary_overlays_not_redrawn_candles():
@@ -88,7 +88,7 @@ def test_orange_floating_control_is_excluded_from_media_projection_evidence():
     source = CONTROL.read_text(encoding="utf-8")
     bubble = source.split("private fun showBubble()", 1)[1].split("private inner class BubbleTouch", 1)[0]
     assert 'text = "PK"' in bubble
-    assert "FLAG_SECURE" in bubble
+    assert "FLAG_SECURE" not in bubble
     assert "chip.setOnTouchListener(BubbleTouch())" in bubble
 
 
