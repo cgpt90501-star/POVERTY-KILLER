@@ -90,11 +90,13 @@ def test_body_voice_conversation_routes_spoken_messages_to_gemini():
 def test_gemini_key_is_encrypted_and_never_embedded_in_source():
     store = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiApiKeyStore.kt")
     processor = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    live = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
     assert "AndroidKeyStore" in store
     assert "AES/GCM/NoPadding" in store
-    assert "x-goog-api-key" in processor
-    assert "gemini-3.5-flash-lite" in processor
-    assert "apiKey=" not in processor
+    assert "readApiKey()" in live
+    assert "URLEncoder.encode(key" in live
+    assert "x-goog-api-key" not in processor + live
+    assert "apiKey=" not in processor + live
 
 
 def test_gemini_is_stateful_and_can_plan_its_next_observation():
@@ -148,12 +150,16 @@ def test_gemini_network_work_runs_off_the_capture_sampling_thread():
     assert "requestNextCapture(delayMs: Long)" in capture
 
 
-def test_gemini_rate_limits_trigger_bounded_backoff_instead_of_request_storm():
+def test_gemini_live_rate_limits_trigger_bounded_backoff_instead_of_request_storm():
     processor = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
-    assert "status == 429 || status == 503" in processor
-    assert "MAX_RATE_LIMIT_BACKOFF_MS = 120_000L" in processor
-    assert "nextRequestAllowedAtMs" in processor
-    assert "Gemini rate-limit pause" in processor
+    live = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
+    host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
+    assert "statusCode == 429 || statusCode == 503" in live
+    assert "MAX_RATE_LIMIT_BACKOFF_MS = 120_000L" in live
+    assert "nextRequestAllowedAtMs" in live
+    assert "Gemini rate-limit pause" in live
+    assert "override fun retryAfterMs(): Long = liveSession.retryAfterMs()" in processor
+    assert "processor.retryAfterMs()" in host
 
 
 def test_mt5_foreground_identity_uses_accessibility_and_reads_visible_account_figures():
@@ -212,10 +218,12 @@ def test_gemini_accepts_any_visible_mt5_timeframe_without_allowlist():
     assert "identityMatches = verified" in status
 
 
-def test_gemini_timeout_is_not_failed_after_only_35_seconds():
+def test_gemini_live_turn_timeout_is_ninety_seconds_and_does_not_authorise_action():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
-    assert "READ_TIMEOUT_MS = 90_000" in brain
-    assert "SocketTimeoutException" in brain
+    live = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
+    assert "TURN_TIMEOUT_MS = 90_000L" in live
+    assert "turn.done.await(TURN_TIMEOUT_MS, TimeUnit.MILLISECONDS)" in live
+    assert "Gemini Live analysis timed out." in live
     assert "no Robot action was authorised" in brain
 
 
@@ -340,12 +348,14 @@ def test_gemini_command_identity_and_verification_are_tied_to_fresh_screenshots(
     assert "Supplementary text exposed by this same visible MT5 window" in brain
 
 
-def test_quota_retry_uses_server_retry_after_and_host_does_not_retry_early():
+def test_gemini_live_quota_retry_uses_handshake_retry_after_and_host_cooldown():
+    live = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
-    assert "Retry-After" in brain
-    assert "parseGeminiRetryDelayMs" in brain
-    assert "retryAfterMs()" in brain
+    assert 'response?.header("Retry-After")' in live
+    assert "RETRY_DELAY_PATTERN" in live
+    assert "retryAfterMs(): Long" in live
+    assert "override fun retryAfterMs(): Long = liveSession.retryAfterMs()" in brain
     assert "processor.retryAfterMs()" in host
     assert "serverCooldown" in host
 
