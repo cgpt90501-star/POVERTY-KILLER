@@ -211,7 +211,11 @@ class GeminiVisionFrameProcessor(
             - Return chart_annotations as an array of at most 12 temporary objects. Each object has:
               kind (HORIZONTAL_LINE, TREND_LINE, MARKER or LABEL), x1 and y1 normalized 0..1 relative
               to the cropped chart image, x2 and y2 normalized 0..1 for TREND_LINE only, direction
-              (BUY, SELL or NEUTRAL), and a short label. Use HORIZONTAL_LINE for evidence-backed support/
+              (BUY, SELL or NEUTRAL), a short label, price_level (exact visible price or NONE), and
+              candle_time_epoch_ms (exact candle timestamp mapped from the visible time scale, or 0).
+              Anchor every marker/structure to the actual candle and its visible price level. Never
+              estimate a timestamp or price from screen position alone; if either cannot be read or
+              mapped reliably, return NONE/0 and do not imply precision in the label. Use HORIZONTAL_LINE for evidence-backed support/
               resistance, TREND_LINE for a visible trendline or structure boundary, MARKER for a confirmed
               swing point or a specific setup candle, and LABEL for a concise chart note. Do not annotate
               every candle. Use only coordinates that map to visible chart evidence; do not guess prices
@@ -220,7 +224,15 @@ class GeminiVisionFrameProcessor(
               every analysis. Remove a line/marker when its structure is broken, invalidated or no longer
               visible. Never keep stale levels merely because they appeared in previous analysis.
             - The right information panel is for current market context, current opportunity, EMA/RSI,
-              and the reason for BUY/SELL/WAIT. Keep it concise and update it as the chart changes.
+              candle formation, momentum, liquidity sweep, BOS/CHOCH and HH/HL/LH/LL structure, key
+              price levels, and the reason for BUY/SELL/WAIT. Include only evidence visible in this
+              screenshot. Keep it concise and replace stale information when the chart changes.
+            - Choose next_capture_delay_ms adaptively from the current market evidence and your
+              observation need. It is not a fixed schedule: request a short interval for a developing
+              setup or important uncertainty, a longer interval (including 2–5 minutes) when the
+              structure is stable, or the time remaining to a visible candle close when that is useful.
+              Use WAIT_FOR_CHANGE only when a locally monitorable watch condition is supplied; otherwise
+              choose a concrete delay. The Android scheduler enforces its supported range.
             - If chart content is obscured, too small, cropped or unreadable, report PARTIAL/OBSCURED/
               UNREADABLE and decision WAIT. Never call a chart clear merely because MT5 is foreground.
             - If the package does not match, do not claim MT5 is foreground and do not direct Robot actions.
@@ -385,7 +397,7 @@ class GeminiVisionFrameProcessor(
             suggestions relevant to this screen, e.g. inspect balance/margin or switch timeframe),
             market_context (short string), plan (short next-investigation plan),
             next_observation (CONTINUE,REQUEST_TIMEFRAME,WAIT_FOR_CHANGE,NEED_CLEARER_SCREEN),
-            next_capture_delay_ms (integer 1000..120000; your chosen delay until the next screenshot),
+            next_capture_delay_ms (integer 1000..300000; your adaptive chosen delay until the next screenshot),
             requested_timeframe (exact timeframe string or empty), watch_for (short string),
             watch_conditions (array of up to 8 objects with id, type, value, reason, and optional match string; supported
             types: PRICE_ABOVE, PRICE_BELOW, CANDLE_CLOSE, TIME_AT, PNL_ABOVE, PNL_BELOW,
@@ -410,8 +422,9 @@ class GeminiVisionFrameProcessor(
             stop_loss_level (exact structurally justified price or NONE),
             take_profit_level (exact structurally justified price or NONE),
             overlay_regions (short description of app overlays and regions they obscure),
-            chart_annotations (array of up to 12 objects: kind, x1, y1, x2, y2, direction, label;
-            coordinates normalized relative to the cropped live chart; [] when no justified annotations),
+            chart_annotations (array of up to 12 objects: kind, x1, y1, x2, y2, direction, label,
+            price_level, candle_time_epoch_ms; coordinates normalized relative to the cropped live chart;
+            include exact visible price/time metadata when reliably readable; [] when no justified annotations),
             setup_strength (weak,moderate,strong,unknown),
             next_action (WAIT,TAP,SWIPE,TYPE_TEXT),
             action_x (number 0..1), action_y (number 0..1), action_end_x (number 0..1),
