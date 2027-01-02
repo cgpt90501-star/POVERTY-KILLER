@@ -893,16 +893,16 @@ def test_floating_overlay_consent_path_checks_accessibility_and_cleans_up_failed
     assert "stopService(Intent(this, Mt5VisionCaptureService::class.java))" in flow
     assert "stopService(Intent(this, RobotBackgroundService::class.java))" in flow
 
-def test_gemini_vision_and_chat_use_supported_flash_lite_model_without_deprecated_sampling_params():
+def test_gemini_chat_uses_flash_lite_while_mt5_vision_uses_live_only():
     vision = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
-    assert 'const val MODEL = "gemini-3.5-flash-lite"' in vision
+    assert 'const val MODEL = "gemini-live-1"' in vision
     assert 'private const val MODEL = "gemini-3.5-flash-lite"' in chat
-    vision_request = vision.split('val body = JSONObject().put("contents"', 1)[1].split('val connection = URL', 1)[0]
+    assert "private fun request(" not in vision
+    assert "generateContent" not in vision
+    assert "inline_data" not in vision
     chat_request = chat.split('val body = JSONObject()', 1)[1].split('val connection = URL', 1)[0]
-    assert '"temperature"' not in vision_request
     assert '"temperature"' not in chat_request
-    assert '"maxOutputTokens"' in vision_request
     assert '"maxOutputTokens"' in chat_request
 
 def test_mt5_action_router_uses_live_accessibility_window_not_stale_package_event():
@@ -940,9 +940,8 @@ def test_mt5_visual_analysis_uses_persistent_gemini_live_video_transport():
     live = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
     gradle = source("app/build.gradle.kts")
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
-    process = processor.split("override fun processFrame", 1)[1].split("private fun request", 1)[0]
-    assert "liveSession.analyze(prompt, jpeg)" in process
-    assert "request(prompt, jpeg)" not in process
+    assert "liveSession.analyze(prompt, jpeg)" in processor
+    assert "request(prompt, jpeg)" not in processor
     assert "models/gemini-live-1" in live
     assert "realtimeInput" in live and '"video"' in live
     assert "report_chart_analysis" in live
