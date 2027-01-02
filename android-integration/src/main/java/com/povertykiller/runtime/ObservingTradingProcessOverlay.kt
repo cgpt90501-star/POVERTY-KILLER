@@ -26,28 +26,6 @@ import kotlin.math.min
  * Owner-controlled observing window. It displays the latest approved MT5 frame and
  * Gemini's structured chart interpretation. The display is NOT_TOUCHABLE; controls remain separate.
  */
-/** Actual delivery and scheduling timestamps for the single-screenshot Gemini loop. */
-object GeminiCaptureTiming {
-    @Volatile private var lastScreenshotReceivedAtEpochMs: Long = 0L
-    @Volatile private var nextScreenshotRequestedAtEpochMs: Long = 0L
-
-    fun markScreenshotReceived(atEpochMs: Long) {
-        if (atEpochMs > 0L) lastScreenshotReceivedAtEpochMs = atEpochMs
-    }
-
-    fun markNextScreenshotRequested(delayMs: Long, nowEpochMs: Long = System.currentTimeMillis()) {
-        nextScreenshotRequestedAtEpochMs = nowEpochMs + delayMs.coerceIn(1_000L, 300_000L)
-    }
-
-    fun snapshot(): Pair<Long, Long> =
-        lastScreenshotReceivedAtEpochMs to nextScreenshotRequestedAtEpochMs
-
-    fun clear() {
-        lastScreenshotReceivedAtEpochMs = 0L
-        nextScreenshotRequestedAtEpochMs = 0L
-    }
-}
-
 /** Latest evidence-backed chart interpretation for the passive observation window. */
 object ChartAnalysisSnapshot {
     @Volatile private var value: JSONObject = JSONObject()
@@ -592,21 +570,6 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
             paint.textSize = dp(7).toFloat()
             val status = when { bmp == null || BodyScreenFrameCache.ageMs() > 1_000L -> "WAITING FOR LIVE MT5 FRAMES"; !analysis.optBoolean("analysis_fresh", false) -> "LIVE COPY · WAITING FOR FRESH ANALYSIS"; else -> "LIVE COPY · " + analysis.optString("decision", "ANALYSING") }
             canvas.drawText(status.take(48), dp(8).toFloat(), h - dp(12).toFloat(), paint)
-            val timing = GeminiCaptureTiming.snapshot()
-            val clockFormat = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
-            val received = if (timing.first > 0L) clockFormat.format(java.util.Date(timing.first)) else "--:--:--"
-            val next = if (timing.second > 0L) clockFormat.format(java.util.Date(timing.second)) else "WAITING"
-            val timingText = "RX $received  ·  NEXT $next"
-            paint.textSize = dp(7).toFloat()
-            paint.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            val timingWidth = paint.measureText(timingText)
-            val timingLeft = (imageRight - timingWidth - dp(12)).coerceAtLeast(imageLeft + dp(3))
-            val timingBox = RectF(timingLeft, imageBottom - dp(17), imageRight - dp(3), imageBottom - dp(3))
-            paint.color = 0xCC10151C.toInt()
-            paint.style = Paint.Style.FILL
-            canvas.drawRoundRect(timingBox, dp(3).toFloat(), dp(3).toFloat(), paint)
-            paint.color = 0xFFFFD77B.toInt()
-            canvas.drawText(timingText, timingBox.left + dp(4), timingBox.bottom - dp(4), paint)
             canvas.drawText("DRAG TOP BAR · RESIZE CORNER · STOP TOP-RIGHT", split + dp(7), h - dp(12).toFloat(), paint)
         }
     }
