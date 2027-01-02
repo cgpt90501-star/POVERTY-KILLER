@@ -221,9 +221,11 @@ def test_gemini_accepts_any_visible_mt5_timeframe_without_allowlist():
 def test_gemini_live_turn_timeout_is_ninety_seconds_and_does_not_authorise_action():
     live = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
     host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
-    assert "TURN_TIMEOUT_MS = 90_000L" in live
-    assert "turn.done.await(TURN_TIMEOUT_MS, TimeUnit.MILLISECONDS)" in live
-    assert "Gemini Live analysis timed out." in live
+    assert "callTimeout(110, TimeUnit.SECONDS)" in live
+    assert "Gemini screenshot request failed" in live
+    assert "generateContent" in live
+    assert "inlineData" in live
+    assert "responseMimeType" in live
     assert "PovertyKillerRuntimeStatus.clearVision(message)" in host
     assert "(robotRunner as? VisionResultConsumer)?.onVisionUnavailable(message)" in host
 
@@ -325,9 +327,11 @@ def test_robot_owns_live_video_observation_timing_not_gemini_response():
     coordinator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyRuntimeCoordinator.kt")
     assert "RobotLocalObservationEngine.observe(context, packageName, visibleText)" in coordinator
     assert "Mt5VisionCaptureService.requestImmediateCapture()" in coordinator
-    assert "persistent Gemini Live session" in capture
+    assert "one timestamped JPEG screenshot" in capture
     live = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
-    assert "realtimeInput" in live and "turnComplete" in live
+    assert "generateContent" in live
+    assert "realtimeInput" not in live
+    assert "Robot recording is independent of Gemini response timing" in capture
     assert "Robot recording is independent of Gemini response timing" in capture
     assert "setOnImageAvailableListener" in capture
 
@@ -928,14 +932,17 @@ def test_floating_overlay_consent_path_checks_accessibility_and_cleans_up_failed
     assert "stopService(Intent(this, Mt5VisionCaptureService::class.java))" in flow
     assert "stopService(Intent(this, RobotBackgroundService::class.java))" in flow
 
-def test_gemini_chat_uses_flash_lite_while_mt5_vision_uses_live_only():
+def test_gemini_chat_and_mt5_vision_use_separate_text_and_screenshot_models():
     vision = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    session = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
-    assert 'const val MODEL = "gemini-live-1"' in vision
+    assert 'const val MODEL = "gemini-3.8-flash"' in vision
     assert 'private const val MODEL = "gemini-3.5-flash-lite"' in chat
-    assert "private fun request(" not in vision
-    assert "generateContent" not in vision
-    assert "inline_data" not in vision
+    assert "fun testConnection(): String" in vision
+    assert "BodyScreenRecordingBuffer.latest()" in vision
+    assert "generateContent" in session
+    assert "inlineData" in session
+    assert "realtimeInput" not in session
     chat_request = chat.split('val body = JSONObject()', 1)[1].split('val connection = URL', 1)[0]
     assert '"temperature"' not in chat_request
     assert '"maxOutputTokens"' in chat_request
@@ -944,6 +951,8 @@ def test_mt5_action_router_uses_live_accessibility_window_not_stale_package_even
     accessibility = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
     router = source("android-integration/src/main/java/com/povertykiller/runtime/RobotInstructionRouter.kt")
     active_package = accessibility.split("fun activePackage(): String", 1)[1].split("fun readVisibleText", 1)[0]
+    assert "service.windows" in active_package
+    assert "AccessibilityWindowInfo.TYPE_APPLICATION" in active_package
     assert "service.rootInActiveWindow" in active_package
     assert 'Mt5RobotAccessibilityService.activePackage() != instruction.targetPackage' in router
     assert 'return ""' in active_package
@@ -970,20 +979,20 @@ def test_entry_paths_do_not_add_unrequested_demo_account_gate():
 
 
 
-def test_mt5_visual_analysis_uses_persistent_gemini_live_video_transport():
+def test_mt5_visual_analysis_uses_one_still_jpeg_and_structured_generate_content():
     processor = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
-    live = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
+    api = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
     gradle = source("app/build.gradle.kts")
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     assert "liveSession.analyze(prompt, jpeg)" in processor
-    assert "request(prompt, jpeg)" not in processor
-    assert "models/gemini-live-1" in live
-    assert "realtimeInput" in live and '"video"' in live
-    assert "report_chart_analysis" in live
-    assert '"behavior", "BLOCKING"' in live
-    assert "GEMINI LIVE OUTPUT CONTRACT" in processor
-    assert "analysis_json string argument" in processor
-    assert "setupComplete" in live and "turnComplete" in live
+    assert "GEMINI SCREENSHOT JSON OUTPUT CONTRACT" in processor
+    assert "screenshot-reading test" in processor
+    assert "models/gemini-3.8-flash:generateContent" in api
+    assert "inlineData" in api and '"image/jpeg"' in api
+    assert "responseMimeType" in api and '"application/json"' in api
+    assert "thinkingLevel" in api
+    assert "realtimeInput" not in api and '"video"' not in api
+    assert "report_chart_analysis" not in api
     assert "com.squareup.okhttp3:okhttp:4.12.0" in gradle
     assert "BodyScreenRecordingBuffer.append" in capture
     assert "Mt5ChartFrameProcessor.cropForDisplay(bytes)" in capture
@@ -1063,7 +1072,8 @@ def test_gemini_chart_output_reaches_existing_overlay_with_price_time_metadata_o
     assert '.put("price_level", item.optString("price_level"' in overlay
     assert '.put("candle_time_epoch_ms", item.optLong("candle_time_epoch_ms"' in overlay
     assert "System.currentTimeMillis() - analysis.optLong(\"updated_at_epoch_ms\", 0L) <= 300_000L" in overlay
-    assert 'return snapshot.put("analysis_fresh", age <= MAX_ANALYSIS_AGE_MS)' in overlay
+    assert 'return snapshot.put("analysis_fresh", age <= expectedInterval + ANALYSIS_GRACE_MS)' in overlay
+    assert 'parsed.optLong("next_capture_delay_ms", 120_000L)' in overlay
 
 
 def test_gemini_event_watches_preserve_demo_test_watches_and_only_demo_pnl_closes_test_positions():
