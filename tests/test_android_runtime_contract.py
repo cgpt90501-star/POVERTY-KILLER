@@ -953,3 +953,14 @@ def test_mt5_visual_analysis_uses_persistent_gemini_live_video_transport():
     assert "com.squareup.okhttp3:okhttp:4.12.0" in gradle
     assert "BodyScreenRecordingBuffer.append" in capture
     assert "Mt5ChartFrameProcessor.cropForDisplay(bytes)" in capture
+
+
+
+def test_gemini_annotation_coordinates_match_the_existing_candle_only_crop():
+    processor = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5ChartFrameProcessor.kt")
+    vision = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert "CHART_TOP_RATIO = 0.145f" in processor
+    assert "CHART_BOTTOM_RATIO = 0.675f" in processor
+    assert "vertical range 14.5% through 67.5%" in vision
+    assert "lower RSI/indicator pane is excluded from the copied candle window" in vision
+    assert "vertical range 14.5% through 79.0%" not in vision
