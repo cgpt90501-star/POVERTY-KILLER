@@ -45,14 +45,22 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
         pending = turn
         val frame = JSONObject().put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP))
             .put("mimeType", "image/jpeg")
-        check(ws.send(JSONObject().put("realtimeInput", JSONObject().put("video", frame)).toString())) {
-            "Gemini Live rejected the MT5 video frame."
+        if (!ws.send(JSONObject().put("realtimeInput", JSONObject().put("video", frame)).toString())) {
+            pending = null
+            closeLocked()
+            throw IllegalStateException("Gemini Live rejected the MT5 video frame.")
         }
-        check(ws.send(JSONObject().put("realtimeInput", JSONObject().put("text", prompt)).toString())) {
-            "Gemini Live rejected the chart-analysis prompt."
+        if (!ws.send(JSONObject().put("realtimeInput", JSONObject().put("text", prompt)).toString())) {
+            pending = null
+            closeLocked()
+            throw IllegalStateException("Gemini Live rejected the chart-analysis prompt.")
         }
         lastInputAt = System.currentTimeMillis()
-        if (!turn.done.await(90, TimeUnit.SECONDS)) throw IllegalStateException("Gemini Live analysis timed out.")
+        if (!turn.done.await(90, TimeUnit.SECONDS)) {
+            pending = null
+            closeLocked()
+            throw IllegalStateException("Gemini Live analysis timed out.")
+        }
         pending = null
         turn.error.get()?.let { throw IllegalStateException(it) }
         turn.result.get() ?: throw IllegalStateException("Gemini Live returned no structured chart analysis.")
