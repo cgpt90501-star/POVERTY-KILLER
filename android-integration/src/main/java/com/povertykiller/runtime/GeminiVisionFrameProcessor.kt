@@ -216,7 +216,7 @@ class GeminiVisionFrameProcessor(
             - The Robot's ticket validation, duplicate protection and independent visual verification remain required; Gemini analysis does not bypass ticket validation.
             - Current owner-requested analysis context: $guidanceTaskContext
             - The active user-authorized chat task above is a separate short-lived screen/monitoring request. Treat it as analysis focus only. Keep task status ACTIVE until the owner cancels or replaces it. Keep task status ACTIVE until the owner cancels or replaces it.
-            - Without an active user-authorized chat task, next_options are suggestions only. For monitoring tasks, keep status ACTIVE until the owner cancels or replaces it.
+            - Without an active user-authorized chat task, next_options are suggestions only. For monitoring tasks, keep task status ACTIVE until the owner cancels or replaces it.
             - ACTIVE USER-AUTHORIZED GEMINI CHAT TASK: Treat the task as a short-lived screen/monitoring analysis request only; do not perform UI actions.
             - VERIFIED ROBOT PROCEDURE EXPERIENCE: Use stored verified procedures only as explanatory context; re-check every detail against this screenshot.
             - BOSS STATE includes stored Gemini body-training lessons and recent decisions; training notes are context, not proof.
@@ -262,7 +262,7 @@ class GeminiVisionFrameProcessor(
             command_id (empty), verified_command_id (only when verifying a Robot command),
             execution_verification (VERIFIED, FAILED, UNCERTAIN or NOT_APPLICABLE),
             execution_verification_detail, guidance_task_id (empty),
-            guidance_task_status (ACTIVE, COMPLETED, NEEDS_USER or NOT_APPLICABLE), guidance_task_evidence,
+            guidance_task_status (ACTIVE,COMPLETED,NEEDS_USER,NOT_APPLICABLE), guidance_task_evidence,
             verified_action (BUY, SELL, CLOSE, MODIFY or empty), verified_symbol, verified_ticket, verified_lot, verified_sl, verified_tp.
             Do not generate a Robot command. next_action must remain WAIT.
         """.trimIndent()
