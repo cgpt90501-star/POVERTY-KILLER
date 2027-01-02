@@ -31,6 +31,7 @@ class RobotBackgroundService : Service() {
     @Volatile private var stopping = false
     @Volatile private var running = false
     private var screenTextRecognizer: BodyScreenTextRecognizer? = null
+    @Volatile private var lastTrainingStartAttemptAtMs = 0L
     @Volatile private var lastOcrSequence = 0L
     @Volatile private var lastOcrAtMs = 0L
     private val ocrBusy = AtomicBoolean(false)
@@ -55,6 +56,7 @@ class RobotBackgroundService : Service() {
     private val bodyObserver = object : Runnable {
         override fun run() {
             if (stopping || !running) return
+            maybeStartGeminiBodyTraining()
             val frame = BodyScreenRecordingBuffer.latest()
             val recognizer = screenTextRecognizer
             if (frame != null) {
@@ -147,6 +149,22 @@ class RobotBackgroundService : Service() {
             com.povertykiller.app.MainActivity.dispatchFromRuntime()
             handler?.removeCallbacks(bodyObserver)
             handler?.post(bodyObserver)
+        }
+    }
+
+    /** Start the existing 50-question lesson automatically once the Robot, MT5 capture and hands are ready. */
+    private fun maybeStartGeminiBodyTraining() {
+        val now = System.currentTimeMillis()
+        if (now - lastTrainingStartAttemptAtMs < TRAINING_START_RETRY_MS) return
+        val state = GeminiBodyTrainingEngine.status(applicationContext)
+        val status = state.optString("status", "NOT_STARTED")
+        if (status !in setOf("NOT_STARTED", "PAUSED") || state.optInt("completed", 0) >= 50) return
+        lastTrainingStartAttemptAtMs = now
+        val result = GeminiBodyTrainingEngine.start(applicationContext, GeminiApiKeyStore(applicationContext))
+        if (!result.optBoolean("ok", false)) {
+            GeminiRobotActivityLog.record("IN", "ROBOT TRAINING WAIT", result.optString("message").take(180))
+        } else {
+            GeminiRobotActivityLog.record("IN", "ROBOT TRAINING", "Automatically started/resumed the existing 50-question body training.")
         }
     }
 
@@ -261,5 +279,6 @@ class RobotBackgroundService : Service() {
         private const val WAKELOCK_REFRESH_MS = 10 * 60 * 1000L
         private const val BODY_OBSERVER_INTERVAL_MS = 200L
         private const val LOCAL_OCR_INTERVAL_MS = 1_000L
+        private const val TRAINING_START_RETRY_MS = 5_000L
     }
 }
