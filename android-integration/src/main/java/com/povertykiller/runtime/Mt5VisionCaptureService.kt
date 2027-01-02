@@ -62,6 +62,16 @@ class Mt5VisionCaptureService : Service() {
         }
     }
 
+    private fun latestGeminiScreenshotCopy(): Pair<ByteArray, Long>? =
+        synchronized(geminiFrameLock) {
+            val jpeg = latestGeminiJpeg?.copyOf() ?: return@synchronized null
+            val capturedAt = latestGeminiCapturedAtMs
+            if (capturedAt <= 0L) {
+                jpeg.fill(0)
+                null
+            } else jpeg to capturedAt
+        }
+
     private val sampleRunnable = object : Runnable {
         override fun run() {
             if (projection == null || paused) return
@@ -408,6 +418,8 @@ class Mt5VisionCaptureService : Service() {
             activeInstance?.scheduleNextCapture(1_000L, immediate = true)
         }
         fun hasProjectionSession(): Boolean = activeInstance?.projection != null
+        fun latestGeminiScreenshot(): Pair<ByteArray, Long>? =
+            activeInstance?.takeIf { it.projection != null && !it.paused }?.latestGeminiScreenshotCopy()
         const val ACTION_PAUSE = "com.povertykiller.runtime.PAUSE_MT5_VISION"
         const val ACTION_RESUME = "com.povertykiller.runtime.RESUME_MT5_VISION"
         const val ACTION_STOP = "com.povertykiller.runtime.STOP_MT5_VISION"
