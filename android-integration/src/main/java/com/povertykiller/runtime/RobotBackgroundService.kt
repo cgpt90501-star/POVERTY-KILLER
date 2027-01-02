@@ -159,8 +159,12 @@ class RobotBackgroundService : Service() {
         val state = GeminiBodyTrainingEngine.status(applicationContext)
         val status = state.optString("status", "NOT_STARTED")
         if (status !in setOf("NOT_STARTED", "PAUSED") || state.optInt("completed", 0) >= 50) return
+        val keyStore = GeminiApiKeyStore(applicationContext)
+        if (!keyStore.hasKey() || !PovertyKillerRuntimeStatus.snapshot().captureActive ||
+            !Mt5RobotAccessibilityService.isConnected()
+        ) return
         lastTrainingStartAttemptAtMs = now
-        val result = GeminiBodyTrainingEngine.start(applicationContext, GeminiApiKeyStore(applicationContext))
+        val result = GeminiBodyTrainingEngine.start(applicationContext, keyStore)
         if (!result.optBoolean("ok", false)) {
             GeminiRobotActivityLog.record("IN", "ROBOT TRAINING WAIT", result.optString("message").take(180))
         } else {
