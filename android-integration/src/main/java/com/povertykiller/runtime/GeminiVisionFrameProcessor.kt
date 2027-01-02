@@ -206,16 +206,20 @@ class GeminiVisionFrameProcessor(
               Keep stable IDs for unchanged conditions. Do not pretend image-only structure changes can be
               detected by the local text watcher; choose the next screenshot time instead.
             - Use WAIT_FOR_CHANGE only when at least one supported local watch condition is supplied.
-              Otherwise choose a concrete next_capture_delay_ms.
+              Otherwise choose a concrete next_capture_delay_ms. Keep the delay between 1000 and 300000 milliseconds.
 
             ROBOT SUPPORT AND VERIFICATION:
             - The Robot's filtered event state below may summarize visible MT5 text and the selected chart. It is context accompanying the screenshot, not a replacement for visual evidence. Assess important events together with this screenshot.
             - If a Robot action is awaiting visual verification, report only what this screenshot visibly confirms. A dispatched gesture is not proof of success. Do not execute or repeat the action.
             - PENDING ROBOT EXECUTION: $pendingExecution
+            - The Robot's ticket validation, duplicate protection and independent visual verification remain required; Gemini analysis does not bypass ticket validation.
             - Current owner-requested analysis context: $guidanceTaskContext
+            - The active user-authorized chat task above is a separate short-lived screen/monitoring request. Treat it as analysis focus only.
+            - Without an active user-authorized chat task, next_options are suggestions only. For monitoring tasks, keep status ACTIVE until the owner cancels or replaces it.
             - ACTIVE USER-AUTHORIZED GEMINI CHAT TASK: Treat the task as a short-lived screen/monitoring analysis request only; do not perform UI actions.
             - VERIFIED ROBOT PROCEDURE EXPERIENCE: Use stored verified procedures only as explanatory context; re-check every detail against this screenshot.
             - BOSS STATE includes stored Gemini body-training lessons and recent decisions; training notes are context, not proof.
+            - VERIFIED ROBOT PROCEDURE EXPERIENCE: Re-check every stored procedure against the current screenshot. Never assume old coordinates still point to the same control.
             - Treat the owner request as a question/analysis focus only. Do not perform UI actions or orders.
 
             APPROVED SHARED INSTRUCTION ROOM:
@@ -256,7 +260,7 @@ class GeminiVisionFrameProcessor(
             command_id (empty), verified_command_id (only when verifying a Robot command),
             execution_verification (VERIFIED, FAILED, UNCERTAIN or NOT_APPLICABLE),
             execution_verification_detail, guidance_task_id (empty),
-            guidance_task_status (NOT_APPLICABLE), guidance_task_evidence,
+            guidance_task_status (ACTIVE, COMPLETED, NEEDS_USER or NOT_APPLICABLE), guidance_task_evidence,
             verified_action, verified_symbol, verified_ticket, verified_lot, verified_sl, verified_tp.
             Do not generate a Robot command. next_action must remain WAIT.
         """.trimIndent()
