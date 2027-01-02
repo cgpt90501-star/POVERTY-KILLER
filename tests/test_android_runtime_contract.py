@@ -1028,6 +1028,28 @@ def test_existing_50_question_training_starts_automatically_when_robot_prerequis
     assert "TRAINING_START_RETRY_MS = 5_000L" in service
 
 
+def test_gemini_chart_output_reaches_existing_overlay_with_price_time_metadata_only_when_accepted():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/ObservingTradingProcessOverlay.kt")
+    assert "ChartAnalysisSnapshot.update(parsed)" in brain
+    assert "ChartAnalysisSnapshot.update(it)" not in brain
+    for field in ("structure_events", "candle_patterns", "momentum_summary", "liquidity_sweeps", "key_price_levels"):
+        assert f'.put("{field}", parsed.optString("{field}"' in overlay
+    assert '.put("price_level", item.optString("price_level"' in overlay
+    assert '.put("candle_time_epoch_ms", item.optLong("candle_time_epoch_ms"' in overlay
+    assert "System.currentTimeMillis() - analysis.optLong(\"updated_at_epoch_ms\", 0L) <= 300_000L" in overlay
+
+
+def test_gemini_event_watches_preserve_demo_test_watches_and_only_demo_pnl_closes_test_positions():
+    observer = source("android-integration/src/main/java/com/povertykiller/runtime/RobotLocalObservationEngine.kt")
+    memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
+    assert "fun replaceGeminiWatchConditions" in observer
+    assert 'item.optString("id").startsWith("demo-")' in observer
+    assert 'condition.copy(id = "gemini-$id")' in observer
+    assert "if (demoPnlTriggered) DemoTradingTestEngine.onPnlWatchTriggered(context)" in observer
+    assert "RobotLocalObservationEngine.replaceGeminiWatchConditions(appContext, conditions)" in memory
+
+
 def test_robot_local_watch_events_request_one_gemini_observation_without_touching_recorder():
     coordinator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyRuntimeCoordinator.kt")
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
