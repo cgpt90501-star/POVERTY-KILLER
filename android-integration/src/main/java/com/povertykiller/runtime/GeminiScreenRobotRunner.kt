@@ -173,7 +173,6 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
                 try { org.json.JSONObject(it.instruction).optString("action") } catch (_: Exception) { "TEST" }
             } ?: result.decision
             ledger.record(instruction.id, "FAILED", "Robot $failedAction action failed: ${outcome.message}")
-            Mt5VisionCaptureService.requestImmediateCapture()
         }
         val message = if (outcome.status == RobotInstructionStatus.EXECUTION_ACCEPTED) {
             "Robot hands accepted Gemini's ${action.name} request. Waiting for a new screen observation to inspect the visible result."
