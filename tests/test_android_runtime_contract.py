@@ -314,6 +314,8 @@ def test_robot_owns_live_video_observation_timing_not_gemini_response():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     assert "next_capture_delay_ms (integer 1000..300000" in brain
     assert "Choose next_capture_delay_ms adaptively" in brain
+    assert "Use the Robot's local event filter sparingly" in brain
+    assert "Do not create watches for every small price movement" in brain
     assert "Keep the delay between 1000 and 300000 milliseconds" in brain
     assert "Keep the delay between 1000 and 120000 milliseconds" not in brain
     assert "guidanceMemory?.replaceLocalWatchConditions(watchConditions)" in brain
