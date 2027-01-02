@@ -67,7 +67,8 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
             .put("generationConfig", JSONObject()
                 .put("responseMimeType", "application/json")
                 .put("temperature", 0.15)
-                .put("maxOutputTokens", 4096))
+                .put("maxOutputTokens", 8192)
+                .put("thinkingConfig", JSONObject().put("thinkingLevel", "high")))
 
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent"
         val request = Request.Builder()
