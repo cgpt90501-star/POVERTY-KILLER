@@ -431,6 +431,12 @@ class GeminiVisionFrameProcessor(
             verified_sl (visible SL number or null), verified_tp (visible TP number or null).
             For a pending EXECUTE_ORDER, fill these verification fields only from this fresh screenshot.
             No markdown fences and no extra fields.
+
+            GEMINI LIVE OUTPUT CONTRACT:
+            Do not speak the JSON or return it as ordinary text. Call the report_chart_analysis
+            function exactly once for this frame. Put the complete JSON object specified above
+            into its analysis_json string argument as compact valid JSON. Do not omit fields,
+            invent evidence, add fields, or perform any action inside the function call.
         """.trimIndent()
         val parsed = try {
             liveSession.analyze(prompt, jpeg).also {
