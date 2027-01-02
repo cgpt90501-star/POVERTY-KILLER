@@ -33,7 +33,8 @@ import java.io.ByteArrayOutputStream
  *
  * Gemini screenshot delivery does not depend on Android's MT5 accessibility/focus detection.
  * The original display composition, including visible floating windows, is preserved; no
- * chart crop or overlay-hiding step is applied to Gemini's screenshot. Nothing is written
+ * chart crop or overlay-hiding step is applied to Gemini's screenshot. Each observation uses
+ * one timestamped JPEG screenshot, not a video stream. Nothing is written
  * to Gallery or persisted to disk.
  */
 class Mt5VisionCaptureService : Service() {
