@@ -412,6 +412,8 @@ class GeminiVisionFrameProcessor(
             confidence (number 0..1), rationale (short string), next_options (short conversational
             suggestions relevant to this screen, e.g. inspect balance/margin or switch timeframe),
             market_context (short string), plan (short next-investigation plan),
+            current_price (exact currently visible price/quote with side label when readable, otherwise NOT READABLE),
+            spread_summary (exact visible spread and its units when readable, otherwise NOT READABLE),
             next_observation (CONTINUE,REQUEST_TIMEFRAME,WAIT_FOR_CHANGE,NEED_CLEARER_SCREEN),
             next_capture_delay_ms (integer 1000..300000; your adaptive chosen delay until the next screenshot),
             requested_timeframe (exact timeframe string or empty), watch_for (short string),
