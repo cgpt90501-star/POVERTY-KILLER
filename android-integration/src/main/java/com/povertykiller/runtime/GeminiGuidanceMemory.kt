@@ -173,6 +173,69 @@ class GeminiGuidanceMemory(context: Context) {
     }
 
     /**
+     * Compact context for repeated Gemini vision turns. Keep current instructions,
+     * live watch state and recent evidence while avoiding replaying the full training
+     * and conversation archive on every screenshot.
+     */
+    @Synchronized
+    fun readCompactVisionBossStateJson(): String {
+        val task = readPendingGuidanceTask()
+        val mindset = readApprovedMindset()
+        val procedures = readProcedureHistory()
+        val compactProcedures = JSONArray().also { out ->
+            val start = (procedures.length() - 4).coerceAtLeast(0)
+            for (index in start until procedures.length()) {
+                val item = procedures.optJSONObject(index) ?: continue
+                out.put(JSONObject()
+                    .put("symbol", item.optString("symbol").take(16))
+                    .put("timeframe", item.optString("timeframe").take(8))
+                    .put("dispatch", item.optString("dispatch").take(160))
+                    .put("verification", item.optString("verification").take(160))
+                    .put("mindsetVersion", item.optLong("mindsetVersion"))
+                    .put("verifiedAtEpochMs", item.optLong("verifiedAtEpochMs")))
+            }
+        }
+        return JSONObject()
+            .put("owner_instruction_verbatim", readOwnerInstruction())
+            .put("approved_mindset", mindset?.let {
+                JSONObject().put("version", it.version).put("instruction", it.instruction)
+                    .put("approved_at_epoch_ms", it.approvedAtEpochMs)
+            } ?: JSONObject.NULL)
+            .put("active_task", task?.let {
+                JSONObject().put("id", it.id).put("kind", it.kind)
+                    .put("instruction_verbatim", it.instruction)
+                    .put("created_at_epoch_ms", it.createdAtEpochMs)
+                    .put("expires_at_epoch_ms", it.expiresAtEpochMs)
+            } ?: JSONObject.NULL)
+            .put("latest_mt5_observation", readLatestMarketContext())
+            .put("local_watch_state", RobotLocalObservationEngine.snapshotJson(appContext))
+            .put("execution_journal_latest", RobotExecutionLedger(appContext).latest() ?: JSONObject.NULL)
+            .put("next_wake", JSONObject()
+                .put("at_epoch_ms", prefs.getLong(KEY_NEXT_WAKE_AT, 0L))
+                .put("delay_ms", prefs.getLong(KEY_NEXT_WAKE_DELAY, 0L))
+                .put("reason", prefs.getString(KEY_NEXT_WAKE_REASON, "").orEmpty()))
+            .put("quota_state", JSONObject()
+                .put("retry_after_epoch_ms", prefs.getLong(KEY_QUOTA_RETRY_AT, 0L))
+                .put("reason", prefs.getString(KEY_QUOTA_REASON, "").orEmpty()))
+            .put("runtime_state", JSONObject(readRuntimeStateJson()))
+            .put("verified_procedures", compactProcedures)
+            .put("body_training_lessons", JSONArray().also { array ->
+                BodyLearningEngine.recentLessons(appContext, 4, "MT5_UI_TRAINING").forEach { array.put(it.take(360)) }
+                BodyLearningEngine.recentLessons(appContext, 4, "TRADING_STRATEGY_TRAINING").forEach { array.put(it.take(360)) }
+                BodyLearningEngine.recentLessons(appContext, 4, "BODY_EYES_HANDS_TRAINING").forEach { array.put(it.take(360)) }
+            })
+            .put("recent_gemini_decisions", JSONArray().also { array ->
+                BodyLearningEngine.recentLessons(appContext, 4, "GEMINI_VISUAL_DECISION").forEach { array.put(it.take(320)) }
+            })
+            .put("conversation_history", JSONArray().also { array ->
+                readConversationHistory().takeLast(4).forEach { (role, content) ->
+                    array.put(JSONObject().put("role", role).put("text", content.take(600)))
+                }
+            })
+            .toString()
+    }
+
+    /**
      * Durable structured state written by the local Robot and execution bridge.
      * Gemini receives this state on every chat and autonomous request.
      */
