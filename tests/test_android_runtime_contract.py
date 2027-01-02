@@ -165,12 +165,24 @@ def test_gemini_live_rate_limits_trigger_bounded_backoff_instead_of_request_stor
 
 def test_gemini_verifies_mt5_from_the_screenshot_not_android_focus():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
+    accessibility = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
     assert "val modelMt5ScreenVisible = parsed.optBoolean(\"mt5_screen_visible\", false)" in brain
     assert "val mt5ScreenVisible = modelMt5ScreenVisible" in brain
-    assert "The screenshot itself is the input" in brain
+    assert "attached JPEG is the visual source of truth" in brain
+    assert "Android foreground-app labels" in brain
+    assert "Android reports MT5 visible:" not in brain
     assert "MetaTrader 5 is not currently visible. Open MT5" not in brain
     assert "readVisibleText(" not in brain
     assert "positively identify the account as DEMO" not in brain
+    sample = capture.split("private val sampleRunnable", 1)[1].split("private val projectionCallback", 1)[0]
+    assert "hidePanelsForCapture" not in sample
+    assert "MAX_CAPTURE_WIDTH = 1440" in capture
+    assert "MAX_CAPTURE_HEIGHT = 2560" in capture
+    assert "ROBOT_JPEG_QUALITY = 82" in capture
+    visible = accessibility.split("fun visibleMt5Package(): String", 1)[1].split("fun readVisibleText", 1)[0]
+    assert "service.windows" in visible
+    assert "TYPE_APPLICATION) continue" not in visible
 
 
 def test_gemini_visual_plan_reaches_accessibility_robot_hands():
