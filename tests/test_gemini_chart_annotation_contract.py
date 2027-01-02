@@ -50,13 +50,21 @@ def test_recorded_chart_fills_only_the_existing_candle_pane_without_distortion()
     assert "val split = w * 0.66f" in overlay
 
 
-def test_actual_gemini_screenshot_receipt_and_next_request_times_are_displayed():
+def test_candle_window_is_a_live_robot_recording_feed_not_a_gemini_screenshot_panel():
     overlay = OVERLAY.read_text(encoding="utf-8")
     capture = (ROOT / "android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt").read_text(encoding="utf-8")
-    assert "object GeminiCaptureTiming" in overlay
-    assert "markScreenshotReceived(System.currentTimeMillis())" in capture
-    assert "markNextScreenshotRequested(effectiveDelay)" in capture
-    assert '"RX $received  ·  NEXT $next"' in overlay
+    assert "BodyScreenFrameCache.latestFrame()" in overlay
+    assert "BodyScreenFrameCache.store(chartFrame, now)" in capture
+    assert "ROBOT_FRAME_INTERVAL_MS" in capture
+    assert "GeminiCaptureTiming" not in overlay
+    assert '"RX $received' not in overlay
     assert "requestNextCapture(result.nextCaptureDelayMs)" in (
         ROOT / "android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt"
     ).read_text(encoding="utf-8")
+
+
+def test_gemini_annotation_contract_includes_evidence_based_buy_and_sell_points():
+    source = SESSION.read_text(encoding="utf-8")
+    assert "BUY POINT or SELL POINT" in source
+    assert "These are visual analysis" in source
+    assert "Do not force a point" in source
