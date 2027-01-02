@@ -40,6 +40,7 @@ class GeminiVisionFrameProcessor(
     private val executionLedger: RobotExecutionLedger? = null
 ) : VisionFrameProcessor {
     private val liveSession = GeminiLiveVideoSession(keyStore)
+    private val requestLock = java.util.concurrent.locks.ReentrantLock()
     private val sessionHistory = ArrayDeque<String>()
     private var frameNumber = 0
 
@@ -50,39 +51,41 @@ class GeminiVisionFrameProcessor(
     }
 
     fun testConnection(): String {
-        val now = System.currentTimeMillis()
-        var frame = LatestMt5FrameCache.snapshot()
-            ?.takeIf { now - it.second in 0L..2_500L }
-        if (frame == null) {
-            val previousCaptureAt = LatestMt5FrameCache.snapshot()?.second ?: 0L
-            Mt5VisionCaptureService.requestImmediateCapture()
-            val deadline = System.currentTimeMillis() + SCREENSHOT_TEST_WAIT_MS
-            while (System.currentTimeMillis() < deadline && frame == null) {
-                Thread.sleep(200L)
-                frame = LatestMt5FrameCache.snapshot()
-                    ?.takeIf { it.second > previousCaptureAt && System.currentTimeMillis() - it.second in 0L..MAX_FRAME_AGE_MS }
+        val frame = BodyScreenRecordingBuffer.latest()
+            ?: throw IllegalStateException("No MT5 screenshot is available. Start screen observation while MetaTrader 5 is visible, then test Gemini.")
+        try {
+            val age = System.currentTimeMillis() - frame.capturedAtEpochMs
+            if (age !in 0L..2_500L) {
+                throw IllegalStateException("The latest MT5 screenshot is not fresh yet. Keep MT5 visible while the screen recorder captures the next frame, then test again.")
             }
+            if (!requestLock.tryLock()) {
+                throw IllegalStateException("Gemini is already analysing an MT5 screenshot. Wait for that result, then test again.")
+            }
+            try {
+                val testPrompt = """
+                    Read this ONE still JPEG screenshot from the user's MetaTrader 5 display.
+                    This is a screenshot-reading test, not a video/live session. Inspect the image visually.
+                    Return exactly one JSON object with:
+                    screenshot_read (boolean), mt5_visible (boolean), chart_visible (boolean),
+                    symbol (string or NOT READABLE), timeframe (string or NOT READABLE),
+                    readability (CLEAR, PARTIAL, OBSCURED, UNREADABLE),
+                    visible_evidence (short description of what you can actually read),
+                    limitation (short string or empty).
+                    Do not guess prices, symbol, timeframe, candles or indicators. If unreadable, say so.
+                """.trimIndent()
+                val result = liveSession.analyze(testPrompt, frame.jpeg)
+                val read = result.optBoolean("screenshot_read", false)
+                val visible = result.optBoolean("chart_visible", false)
+                val symbol = result.optString("symbol", "NOT READABLE")
+                val readability = result.optString("readability", "UNKNOWN")
+                if (!read) throw IllegalStateException("Gemini received the screenshot but did not confirm that it read it.")
+                return "Screenshot analysis test passed. MT5 visible: ${result.optBoolean("mt5_visible", false)}; chart visible: $visible; symbol: $symbol; readability: $readability."
+            } finally {
+                requestLock.unlock()
+            }
+        } finally {
+            frame.jpeg.fill(0)
         }
-        val screenshot = frame
-            ?: throw IllegalStateException("No fresh MT5 screenshot is available. Open MetaTrader 5 and keep screen observation running, then test Gemini again.")
-        val testPrompt = """
-            Read this ONE still JPEG screenshot from the user's MetaTrader 5 display.
-            This is a screenshot-reading test, not a video/live session. Inspect the image visually.
-            Return exactly one JSON object with:
-            screenshot_read (boolean), mt5_visible (boolean), chart_visible (boolean),
-            symbol (string or NOT READABLE), timeframe (string or NOT READABLE),
-            readability (CLEAR, PARTIAL, OBSCURED, UNREADABLE),
-            visible_evidence (short description of what you can actually read),
-            limitation (short string or empty).
-            Do not guess prices, symbol, timeframe, candles or indicators. If unreadable, say so.
-        """.trimIndent()
-        val result = liveSession.analyze(testPrompt, screenshot.first)
-        val read = result.optBoolean("screenshot_read", false)
-        val visible = result.optBoolean("chart_visible", false)
-        val symbol = result.optString("symbol", "NOT READABLE")
-        val readability = result.optString("readability", "UNKNOWN")
-        if (!read) throw IllegalStateException("Gemini received the screenshot but did not confirm that it read it.")
-        return "Screenshot analysis test passed. MT5 visible: ${result.optBoolean("mt5_visible", false)}; chart visible: $visible; symbol: $symbol; readability: $readability."
     }
 
     override fun retryAfterMs(): Long = liveSession.retryAfterMs()
@@ -509,8 +512,13 @@ class GeminiVisionFrameProcessor(
             invent evidence, add unsupported fields, or perform any action from this analysis response.
         """.trimIndent()
         val parsed = try {
-            liveSession.analyze(prompt, jpeg).also {
-                GeminiRobotActivityLog.record("IN", "GEMINI ANALYSIS", "Gemini returned structured chart and market-structure analysis from screenshot #$frameNumber.")
+            requestLock.lock()
+            try {
+                liveSession.analyze(prompt, jpeg).also {
+                    GeminiRobotActivityLog.record("IN", "GEMINI ANALYSIS", "Gemini returned structured chart and market-structure analysis from screenshot #$frameNumber.")
+                }
+            } finally {
+                requestLock.unlock()
             }
         } catch (error: Exception) {
             GeminiRobotActivityLog.record("IN", "GEMINI ERROR", (error.message ?: error.javaClass.simpleName).take(260))
