@@ -32,8 +32,9 @@ def test_pnl_thresholds_trigger_automatic_close_and_stop_on_failure():
     runner = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
     assert '"PNL_ABOVE", 0.05' in engine
     assert '"PNL_BELOW", -0.10' in engine
-    assert "DemoTradingTestEngine.onPnlWatchTriggered(context)" in observer
-    assert "demoTestOwnsPnlWatch" in runner
+    assert "if (demoPnlTriggered) DemoTradingTestEngine.onPnlWatchTriggered(context)" in observer
+    assert 'item.optString("id").startsWith("demo-")' in observer
+    assert "RobotLocalObservationEngine.replaceGeminiWatchConditions(appContext, result.watchConditions)" in runner
     assert "Remaining stages stopped" in engine
 
 
