@@ -188,6 +188,7 @@ class Mt5VisionCaptureService : Service() {
             lastGeminiFrameAtMs = 0L
             PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen capture is active; Gemini receives the direct full-display screenshot while Robot rolling evidence remains MT5-only.")
             MainActivity.dispatchFromRuntime()
+            GeminiCaptureTiming.markNextScreenshotRequested(INITIAL_GEMINI_DELAY_MS)
             handler?.postDelayed(sampleRunnable, INITIAL_GEMINI_DELAY_MS)
         } catch (error: Exception) {
             PovertyKillerRuntime.host?.onVisionUnavailable("Screen recording could not start: ${error.javaClass.simpleName}")
@@ -237,6 +238,7 @@ class Mt5VisionCaptureService : Service() {
         PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen observation resumed using the existing Android capture permission.")
         MainActivity.dispatchFromRuntime()
         handler?.removeCallbacks(sampleRunnable)
+        GeminiCaptureTiming.markNextScreenshotRequested(INITIAL_GEMINI_DELAY_MS)
         handler?.postDelayed(sampleRunnable, INITIAL_GEMINI_DELAY_MS)
     }
 
@@ -384,6 +386,7 @@ class Mt5VisionCaptureService : Service() {
         BodyScreenRecordingBuffer.clear()
         BodyScreenFrameCache.clear()
         clearLatestGeminiFrame()
+        GeminiCaptureTiming.clear()
         lastRobotFrameAtMs = 0L
         lastGeminiFrameAtMs = 0L
         PovertyKillerRuntimeStatus.setCaptureActive(false, "MT5-only Robot screen recording stopped.")
