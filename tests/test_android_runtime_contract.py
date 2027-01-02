@@ -603,8 +603,8 @@ def test_gemini_decision_and_watch_conditions_reach_robot_runtime():
     assert 'RobotWatchCondition(' in brain
     assert 'watchConditions = if (accepted) watchConditions else emptyList()' in brain
     assert 'if (!demoTestOwnsPnlWatch) RobotLocalObservationEngine.replaceWatchConditions(appContext, result.watchConditions)' in runner
-    assert 'requestedCaptureDelayMs.coerceIn(1_000L, 120_000L)' in brain
-    assert "} else requestedCaptureDelayMs.coerceIn(1_000L, 120_000L)" in brain
+    assert 'requestedCaptureDelayMs.coerceIn(1_000L, 300_000L)' in brain
+    assert "} else requestedCaptureDelayMs.coerceIn(1_000L, 300_000L)" in brain
 
 
 def test_floating_remote_exposes_guarded_single_action_mt5_tests():
