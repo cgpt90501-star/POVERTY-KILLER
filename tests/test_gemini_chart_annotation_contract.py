@@ -28,6 +28,9 @@ def test_gemini_returns_real_swing_and_structure_overlay_primitives():
         assert structure in source
     assert "HORIZONTAL_LINE" in overlay and "TREND_LINE" in overlay
     assert "canvas.drawCircle" in overlay
+    assert "paint.strokeWidth = dp(2).toFloat()" in overlay
+    assert "canvas.drawRoundRect(labelBox" in overlay
+    assert "paint.measureText(label)" in overlay
     assert "chart_annotations" in PROCESSOR.read_text(encoding="utf-8")
 
 
