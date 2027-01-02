@@ -118,8 +118,9 @@ def test_robot_recording_is_continuous_and_gemini_readiness_expires_if_stills_st
     assert "requestNextCapture(delayMs: Long)" in capture
     assert "setOnImageAvailableListener" in capture
     assert "BodyScreenRecordingBuffer.append" in capture
-    assert "PANEL_HIDE_SETTLE_MS" in capture
-    assert "hidePanelsForCapture()" in capture
+    sample = capture.split("private val sampleRunnable", 1)[1].split("private val projectionCallback", 1)[0]
+    assert "hidePanelsForCapture" not in sample
+    assert "including floating windows and overlays" in sample
     assert "SAMPLE_INTERVAL_MS" not in capture
     assert "lastVisionAtEpochMs" in status
     assert "MAX_VISION_AGE_MS" in status
@@ -272,9 +273,10 @@ def test_large_overlay_panels_auto_hide_before_mt5_capture():
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     assert "activityMonitorVisible = true" in overlay
     assert "activityMonitorVisible = false" in overlay
-    assert "hidePanelsForCapture()" in capture
-    assert "PANEL_HIDE_SETTLE_MS" in capture
-    assert "panel auto-hides during MT5 capture" in overlay
+    sample = capture.split("private val sampleRunnable", 1)[1].split("private val projectionCallback", 1)[0]
+    assert "hidePanelsForCapture" not in sample
+    assert "including floating windows and overlays" in sample
+    assert "activityMonitorVisible = true" in overlay
 
 
 
