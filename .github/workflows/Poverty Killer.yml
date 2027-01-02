@@ -74,8 +74,11 @@ jobs:
         run: gradle --no-daemon testDebugUnitTest assembleDebug
       - name: Verify APK package and output
         run: |
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          test "$(stat -c%s app/build/outputs/apk/debug/app-debug.apk)" -gt 1000000
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          test "$(stat -c%s "$APK")" -gt 1000000
+          aapt dump badging "$APK" | grep -F "package: name='com.povertykiller.app'"
+          apksigner verify --verbose "$APK"
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
