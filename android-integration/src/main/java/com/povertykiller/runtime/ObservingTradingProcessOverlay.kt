@@ -464,8 +464,8 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
             canvas.drawText("GEMINI ADVISOR", split + dp(7), dp(17).toFloat(), paint)
             val imageTop = dp(24).toFloat()
             val imageBottom = h - dp(24).toFloat()
-            val imageLeft = dp(5).toFloat()
-            val imageRight = split - dp(5).toFloat()
+            val imageLeft = 0f
+            val imageRight = split
             val bmp = frame()
             var chartRect: RectF? = null
             if (bmp != null && !bmp.isRecycled) {
