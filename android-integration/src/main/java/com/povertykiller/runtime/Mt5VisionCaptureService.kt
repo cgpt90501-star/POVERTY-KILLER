@@ -73,14 +73,14 @@ class Mt5VisionCaptureService : Service() {
             }
             try {
                 // Gemini Live receives the latest JPEG frame from the existing rolling recording stream.
-                GeminiRobotActivityLog.record("OUT", "SCREEN CAPTURE", "Fresh MT5 video frame selected for the persistent Gemini Live session; Robot rolling recording remains independent.")
+                GeminiRobotActivityLog.record("OUT", "SCREEN CAPTURE", "One fresh MT5 screenshot selected for Gemini image analysis; Robot rolling recording remains independent.")
                 host.onVisionFrame(latest.jpeg, latest.capturedAtEpochMs)
             } catch (error: Exception) {
                 latest.jpeg.fill(0)
                 RuntimeRecoveryManager.recordFailure("GEMINI_SCREENSHOT")
                 GeminiRobotActivityLog.record("IN", "GEMINI SCREENSHOT ERROR",
                     "${error.javaClass.simpleName}: ${(error.message ?: "no details").take(160)}")
-                PovertyKillerRuntime.host?.onVisionUnavailable("Gemini Live video-frame delivery failed; Robot recording continues.")
+                PovertyKillerRuntime.host?.onVisionUnavailable("Gemini screenshot analysis failed; Robot screen recording continues.")
                 scheduleNextCapture(RuntimeRecoveryManager.nextRetryDelayMs("GEMINI_SCREENSHOT"))
             }
         }
@@ -209,9 +209,9 @@ class Mt5VisionCaptureService : Service() {
             // MediaProjection mirrors the whole display, so foreground identity is a hard capture boundary.
             val foregroundPackage = Mt5RobotAccessibilityService.activePackage()
             if (foregroundPackage != RobotInstructionRouter.MT5_PACKAGE) {
-                BodyScreenRecordingBuffer.clear()
-                BodyScreenFrameCache.clear()
-                LatestMt5FrameCache.clear()
+                // Do not append this display frame, but retain the last verified MT5 frames.
+                // Clearing all caches here made a transient overlay/window focus change erase
+                // the Robot recording and the floating chart even while MT5 remained visible.
                 lastRobotFrameAtMs = 0L
                 if (foregroundPackage != lastRejectedForegroundPackage) {
                     lastRejectedForegroundPackage = foregroundPackage
@@ -220,7 +220,7 @@ class Mt5VisionCaptureService : Service() {
                         "Screen recording is active, but frame delivery is paused because foreground package is not MetaTrader 5. No non-MT5 screen is stored or sent for chart analysis."
                     )
                     PovertyKillerRuntime.host?.onVisionUnavailable(
-                        "Waiting for MetaTrader 5 in the foreground. Other app screens are excluded from chart recording and Gemini analysis."
+                        "MetaTrader 5 is not currently visible as an application window. Other app screens are not sent to Gemini."
                     )
                 }
                 return
