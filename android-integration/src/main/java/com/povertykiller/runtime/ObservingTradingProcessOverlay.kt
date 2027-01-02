@@ -56,7 +56,7 @@ object ChartAnalysisSnapshot {
         val snapshot = JSONObject(value.toString())
         val updatedAt = snapshot.optLong("updated_at_epoch_ms", 0L)
         val age = nowEpochMs - updatedAt
-        if (updatedAt <= 0L || age !in 0L..MAX_ANALYSIS_AGE_MS) {
+        if (updatedAt <= 0L || age < 0L) {
             return JSONObject()
                 .put("decision", "WAIT")
                 .put("signal_status", "WAIT · NO FRESH ANALYSIS")
@@ -80,7 +80,9 @@ object ChartAnalysisSnapshot {
                 .put("analysis_fresh", false)
                 .put("updated_at_epoch_ms", updatedAt)
         }
-        return snapshot.put("analysis_fresh", true)
+        // Keep the last validated annotation set visible while Gemini is waiting for
+        // its chosen next observation. The market panel still marks it as stale.
+        return snapshot.put("analysis_fresh", age <= MAX_ANALYSIS_AGE_MS)
     }
 
     private const val MAX_ANALYSIS_AGE_MS = 8_000L
