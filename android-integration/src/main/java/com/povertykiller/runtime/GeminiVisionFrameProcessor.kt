@@ -1,12 +1,7 @@
 package com.povertykiller.runtime
 
-import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.SocketTimeoutException
-import java.net.URL
-import java.security.MessageDigest
 import java.util.ArrayDeque
 
 /** Stateful Gemini agent adapter with bounded session memory and no broker execution. */
@@ -47,18 +42,11 @@ class GeminiVisionFrameProcessor(
     private val liveSession = GeminiLiveVideoSession(keyStore)
     private val sessionHistory = ArrayDeque<String>()
     private var frameNumber = 0
-    private var nextRequestAllowedAtMs = 0L
-    private var rateLimitBackoffMs = 15_000L
-
-    @Synchronized
-    override fun retryAfterMs(): Long = (nextRequestAllowedAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
 
     @Synchronized fun resetSession() {
         liveSession.close()
         sessionHistory.clear()
         frameNumber = 0
-        nextRequestAllowedAtMs = 0L
-        rateLimitBackoffMs = 15_000L
     }
 
     fun testConnection(): String = liveSession.testConnection()
@@ -721,120 +709,9 @@ class GeminiVisionFrameProcessor(
         )
     }
 
-    @Synchronized
-    private fun request(prompt: String, jpeg: ByteArray?): JSONObject {
-        val now = System.currentTimeMillis()
-        if (now < nextRequestAllowedAtMs) {
-            val seconds = ((nextRequestAllowedAtMs - now + 999L) / 1000L).coerceAtLeast(1L)
-            throw IllegalStateException("Gemini rate-limit pause: retry in $seconds seconds. AI must WAIT.")
-        }
-        val apiKey = keyStore.readApiKey()
-            ?: throw IllegalStateException("Gemini API key is not saved on this device. Open Settings and add it.")
-        val parts = JSONArray().put(JSONObject().put("text", prompt))
-        if (jpeg != null) parts.put(JSONObject().put("inline_data", JSONObject()
-            .put("mime_type", "image/jpeg").put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP))))
-        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", parts)))
-            .put("generationConfig", JSONObject()
-                .put("maxOutputTokens", 900).put("responseMimeType", "application/json"))
-        val connection = URL("$API_ROOT/$MODEL:generateContent").openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = "POST"
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            connection.setRequestProperty("x-goog-api-key", apiKey)
-            GeminiRobotActivityLog.record("OUT", "GEMINI REQUEST", "HTTPS request started · model=$MODEL · image=${if (jpeg == null) "no" else "yes"} · prompt and image payload sent securely.")
-            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (status !in 200..299) {
-                GeminiRobotActivityLog.record("IN", "GEMINI HTTP ERROR", "HTTP $status · response body withheld from activity log to avoid exposing sensitive content.")
-                if (status == 429 || status == 503) {
-                    val retryDelayMs = parseRetryAfterMs(connection.getHeaderField("Retry-After"))
-                        ?: parseGeminiRetryDelayMs(responseText)
-                        ?: rateLimitBackoffMs
-                    nextRequestAllowedAtMs = System.currentTimeMillis() + retryDelayMs
-                    guidanceMemory?.saveQuotaState(nextRequestAllowedAtMs, "HTTP $status")
-                    rateLimitBackoffMs = (retryDelayMs * 2L).coerceAtMost(MAX_RATE_LIMIT_BACKOFF_MS)
-                    GeminiRobotActivityLog.record(
-                        "IN", "GEMINI RETRY SCHEDULED",
-                        "HTTP $status · next request held for at least ${retryDelayMs / 1000L}s. Server retry guidance is used when supplied."
-                    )
-                }
-                val detail = try { JSONObject(responseText).optJSONObject("error")?.optString("message") }
-                    catch (_: Exception) { null }
-                throw IllegalStateException("Gemini API returned HTTP $status" +
-                    if (!detail.isNullOrBlank()) ": " + detail.take(220) else ".")
-            }
-            nextRequestAllowedAtMs = 0L
-            guidanceMemory?.saveQuotaState(0L, "CLEAR")
-            rateLimitBackoffMs = 15_000L
-            return JSONObject(responseText)
-        } catch (error: SocketTimeoutException) {
-            GeminiRobotActivityLog.record("IN", "GEMINI TIMEOUT", "Timed out while sending or receiving analysis. No Robot action was authorised.")
-            throw IllegalStateException("Gemini connection timed out while sending or receiving the screen analysis. Check the internet connection and try again; no Robot action was authorised.", error)
-        } finally { connection.disconnect() }
-    }
-
-    private fun parseRetryAfterMs(header: String?): Long? {
-        val value = header?.trim().orEmpty()
-        if (value.isBlank()) return null
-        value.toLongOrNull()?.let { seconds ->
-            if (seconds >= 0L) return (seconds * 1000L).coerceAtLeast(1_000L)
-        }
-        return try {
-            val date = java.text.SimpleDateFormat(
-                "EEE, dd MMM yyyy HH:mm:ss z", java.util.Locale.US
-            ).parse(value)?.time ?: return null
-            (date - System.currentTimeMillis()).coerceAtLeast(1_000L)
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun parseGeminiRetryDelayMs(responseText: String): Long? {
-        return try {
-            val details = JSONObject(responseText).optJSONObject("error")?.optJSONArray("details")
-                ?: return null
-            for (index in 0 until details.length()) {
-                val detail = details.optJSONObject(index) ?: continue
-                if (detail.optString("@type").endsWith("RetryInfo")) {
-                    val raw = detail.optString("retryDelay", "")
-                    val seconds = Regex("^([0-9]+(?:\\.[0-9]+)?)s$").matchEntire(raw)
-                        ?.groupValues?.getOrNull(1)?.toDoubleOrNull()
-                    if (seconds != null && seconds.isFinite() && seconds >= 0.0) {
-                        return (seconds * 1000.0).toLong().coerceAtLeast(1_000L)
-                    }
-                }
-            }
-            null
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun extractText(response: JSONObject): String {
-        val candidates = response.optJSONArray("candidates") ?: JSONArray()
-        val candidate = candidates.optJSONObject(0) ?: throw IllegalStateException("Gemini returned no response candidate.")
-        val content = candidate.optJSONObject("content") ?: throw IllegalStateException("Gemini response did not contain text.")
-        val parts = content.optJSONArray("parts") ?: JSONArray()
-        val output = buildString {
-            for (index in 0 until parts.length()) append(parts.optJSONObject(index)?.optString("text", "").orEmpty())
-        }.trim()
-        if (output.isBlank()) throw IllegalStateException("Gemini returned no readable text.")
-        return output
-    }
-
     companion object {
-        const val MODEL = "gemini-3.5-flash-lite"
-        private const val API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
-        private const val CONNECT_TIMEOUT_MS = 25_000
-        // Gemini image analysis can take longer on mobile networks; avoid a premature 35-second failure.
-        private const val READ_TIMEOUT_MS = 90_000
+        const val MODEL = "gemini-live-1"
         private const val MAX_FRAME_AGE_MS = 45_000L
         private const val MAX_MEMORY_NOTES = 8
-        private const val MAX_RATE_LIMIT_BACKOFF_MS = 120_000L
     }
 }
