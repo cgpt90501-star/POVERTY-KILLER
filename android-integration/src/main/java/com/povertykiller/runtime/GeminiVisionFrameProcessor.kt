@@ -209,9 +209,12 @@ class GeminiVisionFrameProcessor(
               support_levels, resistance_levels, ema_summary, rsi_summary, signal_status,
               entry_level, stop_loss_level, take_profit_level and overlay_regions fields.
             - The owner-facing observation chart is a cropped live copy of the existing Android screen-recording
-              frames. Its source crop is the full screenshot width and vertical range 14.5% through 79.0%.
-              The crop contains the MT5 price chart and lower indicator pane. Base chart annotations only
-              on this crop, not on phone controls, status/navigation bars, floating panels or buy/sell widgets.
+              frames. Its source crop is the full screenshot width and vertical range 14.5% through 67.5%,
+              matching the Android candle-window crop. It contains the main MT5 candlestick chart only;
+              the lower RSI/indicator pane is excluded from the copied candle window. You may read indicator
+              values from the original screenshot for analysis, but base chart annotations only on the
+              copied candlestick crop, not on the lower pane, phone controls, status/navigation bars,
+              floating panels or buy/sell widgets.
             - The copied candles and indicator pixels are rendered from the existing recording stream by
               Android. You must NEVER create, redraw, recolour, smooth, replace or fabricate candles or EMA/RSI
               lines. Your role is analysis and temporary vector annotations drawn on top of the untouched copy.
