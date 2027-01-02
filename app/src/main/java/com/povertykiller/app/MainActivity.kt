@@ -278,7 +278,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             return JSONObject().put("ok", true).put("pending", true)
-                .put("message", "Testing a real Gemini API request.").toString()
+                .put("message", "Testing a real Gemini Live session.").toString()
         }
 
 
