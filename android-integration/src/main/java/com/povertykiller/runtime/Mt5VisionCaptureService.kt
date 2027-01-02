@@ -207,7 +207,7 @@ class Mt5VisionCaptureService : Service() {
         try {
             // Never record another app (for example ChatGPT or the PK overlay screen) as market evidence.
             // MediaProjection mirrors the whole display, so foreground identity is a hard capture boundary.
-            val foregroundPackage = Mt5RobotAccessibilityService.activePackage()
+            val foregroundPackage = Mt5RobotAccessibilityService.visibleMt5Package()
             if (foregroundPackage != RobotInstructionRouter.MT5_PACKAGE) {
                 // Do not append this display frame, but retain the last verified MT5 frames.
                 // Clearing all caches here made a transient overlay/window focus change erase
