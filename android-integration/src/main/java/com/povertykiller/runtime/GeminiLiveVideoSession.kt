@@ -139,6 +139,7 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
         }
         setupError?.let { closeLocked(); throw IllegalStateException(it) }
         if (socket == null) throw IllegalStateException("Gemini Live closed during setup.")
+        lastInputAt = System.currentTimeMillis()
     }
 
     fun close() = synchronized(lock) { closeLocked() }
