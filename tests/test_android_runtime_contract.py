@@ -609,6 +609,7 @@ def test_gemini_decision_and_watch_conditions_reach_robot_runtime():
     assert 'parsed.optString("decision", "WAIT").trim().uppercase()' in brain
     assert 'takeIf { it in setOf("BUY", "SELL", "WAIT") } ?: "WAIT"' in brain
     assert 'parsed.optJSONArray("watch_conditions")' in brain
+    assert "minOf(rawConditions.length(), 8)" in brain
     assert 'RobotWatchCondition(' in brain
     assert 'watchConditions = if (accepted) watchConditions else emptyList()' in brain
     assert 'if (result.analysisAccepted)' in runner
