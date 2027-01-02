@@ -66,6 +66,28 @@ object RobotLocalObservationEngine {
         prefs.edit().putString(KEY_CONDITIONS, array.toString()).commit()
     }
 
+    /** Replace Gemini-owned watches without disturbing an active demo-test P/L watch. */
+    fun replaceGeminiWatchConditions(context: Context, conditions: List<RobotWatchCondition>) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val existing = try { JSONArray(prefs.getString(KEY_CONDITIONS, "[]")) } catch (_: Exception) { JSONArray() }
+        val demoWatches = (0 until existing.length()).mapNotNull { index ->
+            val item = existing.optJSONObject(index) ?: return@mapNotNull null
+            if (!item.optString("id").startsWith("demo-")) return@mapNotNull null
+            RobotWatchCondition(
+                id = item.optString("id"),
+                type = item.optString("type"),
+                value = item.optDouble("value", Double.NaN),
+                reason = item.optString("reason"),
+                match = item.optString("match")
+            )
+        }
+        val geminiWatches = conditions.map { condition ->
+            val id = condition.id.removePrefix("gemini-").take(56)
+            condition.copy(id = "gemini-$id")
+        }
+        replaceWatchConditions(context, demoWatches + geminiWatches)
+    }
+
     fun hasActiveWatchConditions(context: Context): Boolean {
         val raw = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_CONDITIONS, "[]") ?: "[]"
@@ -125,6 +147,7 @@ object RobotLocalObservationEngine {
         val raw = prefs.getString(KEY_CONDITIONS, null) ?: return false
         val conditions = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
         var triggered = false
+        var pnlTriggered = false
         for (index in 0 until conditions.length()) {
             val item = conditions.optJSONObject(index) ?: continue
             if (item.optBoolean("triggered", false)) continue
@@ -158,6 +181,7 @@ object RobotLocalObservationEngine {
                 item.put("triggered", true).put("triggeredAtEpochMs", now)
                 if (observed != null) item.put("observedValue", observed)
                 triggered = true
+                if (type == "PNL_ABOVE" || type == "PNL_BELOW") pnlTriggered = true
                 GeminiRobotActivityLog.record(
                     "IN", "LOCAL WATCH TRIGGERED",
                     "${item.optString("id")} $type ${if (type == "TEXT_CONTAINS") matchText else target}; observed=${observed ?: "visible text/time/candle event"}. Gemini will reassess."
@@ -166,7 +190,7 @@ object RobotLocalObservationEngine {
         }
         if (triggered) {
             prefs.edit().putString(KEY_CONDITIONS, conditions.toString()).commit()
-            DemoTradingTestEngine.onPnlWatchTriggered(context)
+            if (pnlTriggered) DemoTradingTestEngine.onPnlWatchTriggered(context)
         }
         return triggered
     }
