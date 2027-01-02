@@ -133,6 +133,6 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
         const val MODEL = "gemini-3.8-flash"
         const val INITIAL_RATE_LIMIT_BACKOFF_MS = 15_000L
         const val MAX_RATE_LIMIT_BACKOFF_MS = 120_000L
-        val RETRY_DELAY_PATTERN = Regex("""retryDelay\s*:\s*"(\d+(?:\.\d+)?)s"""", RegexOption.IGNORE_CASE)
+        val RETRY_DELAY_PATTERN = Regex("""retryDelay\s*:\s*"(\d+(?:\.\d+)?)s""", RegexOption.IGNORE_CASE)
     }
 }
