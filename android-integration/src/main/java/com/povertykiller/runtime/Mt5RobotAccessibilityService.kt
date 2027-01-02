@@ -209,7 +209,8 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
             val service = activeService ?: return ""
             val visibleWindows = try { service.windows } catch (_: Exception) { emptyList() }
             for (window in visibleWindows) {
-                if (window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
+                // Inspect every accessible window type: system/application overlays can sit above MT5
+                // without changing the underlying MT5 application window that owns the chart.
                 val root = try { window.root } catch (_: Exception) { null } ?: continue
                 val packageName = try { root.packageName?.toString().orEmpty() } catch (_: Exception) { "" }
                 try { root.recycle() } catch (_: Exception) { }
