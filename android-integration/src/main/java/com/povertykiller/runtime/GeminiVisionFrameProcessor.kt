@@ -631,10 +631,6 @@ class GeminiVisionFrameProcessor(
         val screenContextOk = visible || (modelMt5ScreenVisible && decision == "WAIT")
         val accepted = mt5ScreenVisible && frameStillFresh && decisionOk && screenContextOk && confidenceOk && nextOk &&
             actionOk && orderStateOk && verificationOk && guidanceTaskStatusOk
-        // Install event watches only after the screenshot and Gemini response pass validation.
-        // This lets the Robot trigger one fresh Gemini observation for a significant visible
-        // change without polling or forwarding every recorded frame.
-        if (accepted) guidanceMemory?.replaceLocalWatchConditions(watchConditions)
         if (executionVerification == "FAILED" && activeGuidanceTask?.kind == "EXECUTE_ORDER" &&
             pendingExecutionRecord != null
         ) {
