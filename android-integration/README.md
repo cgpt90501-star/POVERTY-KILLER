@@ -6,13 +6,13 @@ This source set is compiled into the app module and contains the Android body an
 
 - MediaProjection capture service with bounded in-memory frame buffer.
 - ML Kit local OCR and Accessibility-based visible-screen text/actions.
-- Gemini visual still-frame processor and screen-action runner.
+- persistent Gemini Live video-frame processor and screen-action runner.
 - Movable floating control service with pause/resume controls.
 - Local memory, learning records, execution ledger and deterministic strategy evaluators.
 
 ## Current completion boundary
 
-The Gemini visual path is connected in the application installer. It still requires a valid on-device API key, a successful real API request, fresh visible MT5 frames and enabled Accessibility for actions.
+The Gemini Live visual path is connected in the application installer. It uses the existing MediaProjection recording stream and sends timestamped JPEG video frames over a persistent Live WebSocket. It still requires a valid on-device API key, a successful Live session, fresh visible MT5 frames and enabled Accessibility for actions.
 
 The local strategy evaluators accept completed OHLC evidence, but the live screen-observation path does not yet build complete verified multi-timeframe OHLC history or invoke the evaluators in an independent automatic trading loop. OCR observations and a single visible price are not a substitute for candle history.
 
