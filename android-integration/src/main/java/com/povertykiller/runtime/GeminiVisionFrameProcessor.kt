@@ -487,13 +487,8 @@ class GeminiVisionFrameProcessor(
         val plan = parsed.optString("plan", "").take(160)
         val nextObservation = parsed.optString("next_observation", "CONTINUE").uppercase()
         val requestedTimeframe = parsed.optString("requested_timeframe", "").uppercase()
-        val requestedCaptureDelayMs = parsed.optLong(
-            "next_capture_delay_ms",
-            if (activeGuidanceTask?.kind == "EXECUTE_ORDER") 3_000L else 120_000L
-        )
-        val nextCaptureDelayMs = if (activeGuidanceTask?.kind == "EXECUTE_ORDER") {
-            requestedCaptureDelayMs.coerceIn(1_000L, 12_000L)
-        } else requestedCaptureDelayMs.coerceIn(1_000L, 120_000L)
+        val requestedCaptureDelayMs = parsed.optLong("next_capture_delay_ms", 120_000L)
+        val nextCaptureDelayMs = requestedCaptureDelayMs.coerceIn(1_000L, 300_000L)
         guidanceMemory?.saveNextWake(
             capturedAtEpochMs + nextCaptureDelayMs,
             nextCaptureDelayMs,
