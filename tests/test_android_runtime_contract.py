@@ -946,7 +946,8 @@ def test_mt5_action_router_uses_live_accessibility_window_not_stale_package_even
     visible_mt5 = accessibility.split("fun visibleMt5Package(): String", 1)[1].split("fun readVisibleText", 1)[0]
     assert "service.rootInActiveWindow" in active_package
     assert "service.windows" in visible_mt5
-    assert "AccessibilityWindowInfo.TYPE_APPLICATION" in visible_mt5
+    assert "window.root" in visible_mt5
+    assert "TYPE_APPLICATION) continue" not in visible_mt5
     assert 'Mt5RobotAccessibilityService.activePackage() != instruction.targetPackage' in router
     assert 'return ""' in active_package
 
