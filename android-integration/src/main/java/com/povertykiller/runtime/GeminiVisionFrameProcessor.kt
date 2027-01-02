@@ -83,7 +83,7 @@ class GeminiVisionFrameProcessor(
         val guidanceTaskContext = activeGuidanceTask?.let {
             "Task ID: ${it.id}\nTask kind: ${it.kind}\nUser-authorized task: ${it.instruction}\nCreated at: ${it.createdAtEpochMs}\nExpires at: ${if (it.expiresAtEpochMs > 0L) it.expiresAtEpochMs else "until user cancels or replaces it"}"
         } ?: "No active conversational Robot task."
-        val bossState = guidanceMemory?.readBossStateJson() ?: "{}"
+        val bossState = guidanceMemory?.readCompactVisionBossStateJson() ?: "{}"
         val foregroundPackage = Mt5RobotAccessibilityService.activePackage()
         val pendingExecutionRecord = executionLedger?.latest()?.takeIf {
             it.optString("stage") in setOf("DISPATCHING", "AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN")
@@ -380,7 +380,7 @@ class GeminiVisionFrameProcessor(
             otherwise keep verification UNCERTAIN or NOT_APPLICABLE and explain what is missing.
 
             VERIFIED ROBOT PROCEDURE EXPERIENCE (historical; never replay blindly):
-            ${guidanceMemory?.readVerifiedProcedures()?.ifBlank { "No verified MT5 procedures have been learned yet." }
+            ${guidanceMemory?.readVerifiedProcedures()?.take(1_200)?.ifBlank { "No verified MT5 procedures have been learned yet." }
                 ?: "No verified MT5 procedures have been learned yet."}
             Reuse this only as contextual experience when the visible screen and task match.
             Revalidate every screen and target. Never assume old coordinates still point to the same control.
