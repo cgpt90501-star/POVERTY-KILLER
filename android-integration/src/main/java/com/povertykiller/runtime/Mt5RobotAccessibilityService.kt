@@ -195,11 +195,18 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
 
         fun isConnected(): Boolean = activeService != null
 
-        /** Re-check the actual active Accessibility window at dispatch time; never trust a stale event package. */
+        /** Re-check the focused Accessibility window for Robot actions. */
         fun activePackage(): String {
             val service = activeService ?: return ""
-            // Floating app windows can become rootInActiveWindow. Check visible application
-            // windows first so an MT5 chart underneath a Poverty Killer overlay is still found.
+            val root = try { service.rootInActiveWindow } catch (_: Exception) { null } ?: return ""
+            val packageName = try { root.packageName?.toString().orEmpty() } catch (_: Exception) { "" }
+            try { root.recycle() } catch (_: Exception) { }
+            return packageName
+        }
+
+        /** MT5 visibility check for screenshot capture; floating app overlays may own the focused root. */
+        fun visibleMt5Package(): String {
+            val service = activeService ?: return ""
             val visibleWindows = try { service.windows } catch (_: Exception) { emptyList() }
             for (window in visibleWindows) {
                 if (window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
@@ -208,10 +215,7 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
                 try { root.recycle() } catch (_: Exception) { }
                 if (packageName == RobotInstructionRouter.MT5_PACKAGE) return packageName
             }
-            val root = try { service.rootInActiveWindow } catch (_: Exception) { null } ?: return ""
-            val packageName = try { root.packageName?.toString().orEmpty() } catch (_: Exception) { "" }
-            try { root.recycle() } catch (_: Exception) { }
-            return packageName
+            return activePackage()
         }
 
         /** Returns only text currently exposed by Android's active accessibility window. */
