@@ -993,3 +993,7 @@ def test_robot_can_work_across_mt5_screens_without_a_chart_only_navigation_restr
     assert "Do not navigate to Quotes" not in brain
     assert "Follow the chart-only order lesson" not in brain
     assert "Never leave MT5" in brain
+    assert "not restricted to the chart screen" in brain
+    assert "Navigate within the visible MT5 app" in brain
+    assert "Do not navigate to account overview" not in brain
+    assert "Use only controls visibly" not in brain
