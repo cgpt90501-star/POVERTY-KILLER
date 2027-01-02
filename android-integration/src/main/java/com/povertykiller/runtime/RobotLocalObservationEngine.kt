@@ -49,15 +49,17 @@ object RobotLocalObservationEngine {
                     old.optString("type") == condition.type &&
                     old.optDouble("value", Double.NaN) == condition.value &&
                     old.optString("match", "") == condition.match
+                val preserveTriggered = unchanged && condition.type != "CANDLE_CLOSE" &&
+                    old?.optBoolean("triggered", false) == true
                 val next = JSONObject()
                     .put("id", condition.id)
                     .put("type", condition.type)
                     .put("value", condition.value)
                     .put("reason", condition.reason.take(120))
                     .put("match", condition.match.take(80))
-                    .put("triggered", unchanged && old?.optBoolean("triggered", false) == true)
-                    .put("triggeredAtEpochMs", if (unchanged) old?.optLong("triggeredAtEpochMs", 0L) ?: 0L else 0L)
-                if (unchanged && old != null && old.has("observedPrice")) {
+                    .put("triggered", preserveTriggered)
+                    .put("triggeredAtEpochMs", if (preserveTriggered) old?.optLong("triggeredAtEpochMs", 0L) ?: 0L else 0L)
+                if (unchanged && condition.type != "CANDLE_CLOSE" && old != null && old.has("observedPrice")) {
                     next.put("observedPrice", old.optDouble("observedPrice"))
                 }
                 array.put(next)
