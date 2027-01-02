@@ -70,9 +70,9 @@ object RobotLocalObservationEngine {
     fun replaceGeminiWatchConditions(context: Context, conditions: List<RobotWatchCondition>) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val existing = try { JSONArray(prefs.getString(KEY_CONDITIONS, "[]")) } catch (_: Exception) { JSONArray() }
-        val demoWatches = (0 until existing.length()).mapNotNull { index ->
+        val existingNonGeminiWatches = (0 until existing.length()).mapNotNull { index ->
             val item = existing.optJSONObject(index) ?: return@mapNotNull null
-            if (!item.optString("id").startsWith("demo-")) return@mapNotNull null
+            if (item.optString("id").startsWith("gemini-")) return@mapNotNull null
             RobotWatchCondition(
                 id = item.optString("id"),
                 type = item.optString("type"),
@@ -85,7 +85,7 @@ object RobotLocalObservationEngine {
             val id = condition.id.removePrefix("gemini-").take(56)
             condition.copy(id = "gemini-$id")
         }
-        replaceWatchConditions(context, demoWatches + geminiWatches)
+        replaceWatchConditions(context, existingNonGeminiWatches + geminiWatches)
     }
 
     fun hasActiveWatchConditions(context: Context): Boolean {
