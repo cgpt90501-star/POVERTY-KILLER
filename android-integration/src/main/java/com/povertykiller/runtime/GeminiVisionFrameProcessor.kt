@@ -147,7 +147,7 @@ class GeminiVisionFrameProcessor(
             SCREENSHOT RULES:
             - This request contains exactly one still JPEG screenshot, not video, a recording or a frame sequence.
             - Android reports MT5 visible: $trustedMt5Foreground. MT5 remains visible even when a floating control or activity overlay is visible.
-            - Analyse the chart and instrument currently selected by the user in MT5, including any timeframe MT5 presents.
+            - Analyse the chart and instrument currently selected by the user in MT5, including any timeframe MT5 presents. Support any symbol exactly as displayed, including broker suffixes such as EURUSDm or XAUUSDm.
             - Approved MT5 package: ${RobotInstructionRouter.MT5_PACKAGE}. This is capture metadata only.
             - The screenshot is the sole visual evidence. Do not use Accessibility/OCR text, external quotes,
               hidden feed values, old frames or guessed chart details to fill anything unreadable.
@@ -223,7 +223,7 @@ class GeminiVisionFrameProcessor(
             - Treat the owner request as a question/analysis focus only. Do not perform UI actions or orders.
 
             APPROVED SHARED INSTRUCTION ROOM:
-            The exact owner_instruction_verbatim field inside BOSS STATE is the highest application-level instruction.
+            The exact owner_instruction_verbatim field in BOSS STATE is the highest application-level instruction.
             The approved mindset is the next-priority persistent rule. The active user-authorized chat task above is a separate short-lived screen/monitoring request.
             OWNER INSTRUCTIONS AND RECENT CONTEXT:
             $bossState
@@ -242,7 +242,8 @@ class GeminiVisionFrameProcessor(
             mt5_screen_visible (boolean), chart_visible (boolean), symbol (string),
             timeframe (exact visible string or empty), decision (BUY, SELL or WAIT as analysis only),
             confidence (0..1), rationale (short), next_options (short optional suggestions),
-            market_context, plan, current_price, spread_summary,
+            market_context, plan, current_price (exact currently visible price/quote with side label when readable, otherwise NOT READABLE),
+            spread_summary (exact visible spread and its units when readable, otherwise NOT READABLE),
             next_observation (CONTINUE, REQUEST_TIMEFRAME, WAIT_FOR_CHANGE, NEED_CLEARER_SCREEN),
             next_capture_delay_ms (1000..300000), requested_timeframe, watch_for,
             watch_conditions (up to 8; id, type, value, reason, optional match),
