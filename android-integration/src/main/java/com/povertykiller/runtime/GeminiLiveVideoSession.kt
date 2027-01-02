@@ -52,12 +52,14 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
         }
         val key = keyStore.readApiKey()
             ?: throw IllegalStateException("Gemini API key is not saved on this device.")
-        val imagePart = JSONObject().put(
-            "inlineData",
-            JSONObject()
-                .put("mimeType", "image/jpeg")
-                .put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP))
-        )
+        val imagePart = JSONObject()
+            .put(
+                "inlineData",
+                JSONObject()
+                    .put("mimeType", "image/jpeg")
+                    .put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP))
+            )
+            .put("mediaResolution", JSONObject().put("level", "MEDIA_RESOLUTION_HIGH"))
         val textPart = JSONObject().put("text", prompt)
         val requestJson = JSONObject()
             .put("contents", JSONArray().put(
@@ -66,9 +68,8 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
             ))
             .put("generationConfig", JSONObject()
                 .put("responseMimeType", "application/json")
-                .put("temperature", 0.15)
-                .put("maxOutputTokens", 8192)
-                .put("thinkingConfig", JSONObject().put("thinkingLevel", "high")))
+                .put("maxOutputTokens", 16384)
+                .put("thinkingConfig", JSONObject().put("thinkingLevel", "HIGH")))
 
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent"
         val request = Request.Builder()
