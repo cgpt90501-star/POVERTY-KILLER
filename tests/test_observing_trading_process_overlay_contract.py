@@ -67,7 +67,7 @@ def test_observing_chart_uses_existing_recording_frames_not_gemini_stills():
 def test_gemini_annotations_are_temporary_overlays_not_redrawn_candles():
     gemini = (ROOT / "android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt").read_text(encoding="utf-8")
     overlay = OVERLAY.read_text(encoding="utf-8")
-    assert "You must NEVER create, redraw, recolour, smooth, replace or fabricate candles" in gemini
+    assert "You must NEVER create, redraw, recolour, smooth, replace or fabricate candles or EMA/RSI lines" in gemini
     assert "chart_annotations" in gemini
     assert "HORIZONTAL_LINE" in overlay and "TREND_LINE" in overlay
     assert "updated_at_epoch_ms" in overlay
