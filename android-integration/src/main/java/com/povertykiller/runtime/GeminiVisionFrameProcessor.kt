@@ -160,7 +160,7 @@ class GeminiVisionFrameProcessor(
             - Read EMA periods from visible labels rather than guessing from colours. Read RSI period/value only when legible.
               Consider visible indicators as evidence, not requirements.
             - The existing floating candle window uses the full screenshot width and vertical range
-              14.5% through 67.5%; its copied candle window excludes the lower RSI pane.
+              vertical range 14.5% through 67.5%; its copied candle window excludes the lower RSI pane.
               The original screenshot sent to Gemini remains the full screen.
 
             INDEPENDENT REASONING:
@@ -174,17 +174,16 @@ class GeminiVisionFrameProcessor(
               screenshot. Do not manufacture exact entry, stop-loss or take-profit prices.
             - You may return chart annotations when you can anchor them confidently to visible pixels.
               Otherwise leave annotations empty. Never redraw or alter the original chart image.
-            - Choose the next observation time based on what you see. Use local watch conditions only
-              for events the existing local watcher can genuinely observe; do not pretend it can detect
-              visual-only pattern changes.
+            - Choose the next observation time based on what you see. Use local watch conditions only for events the existing local watcher can genuinely observe; do not pretend it can detect
+              visual-only pattern changes. Supported watch types include PRICE_ABOVE, PRICE_BELOW, SPREAD_ABOVE,
+              SPREAD_BELOW, CANDLE_CLOSE and TIME_AT.
             - Examine BOTH BUY and SELL opportunities symmetrically, but do not force a directional answer. Consider visible market structure.
-              WAIT means no new entry is justified by Gemini's visual analysis; the independent Robot
-              manages its own strategy and positions.
+              WAIT means no new entry is justified by Gemini's visual analysis; the independent Robot manages its own strategy and positions.
             - You must NEVER create, redraw, recolour, smooth, replace or fabricate candles or EMA/RSI lines.
               Original MT5 pixels remain unchanged; chart annotations are temporary overlay metadata only.
             - Use the Robot's local event filter sparingly. Do not create watches for every small price movement.
               Keep a stable id for each unchanged condition. Keep the delay between 1000 and 300000 milliseconds.
-            - Choose next_capture_delay_ms adaptively (integer 1000..300000) from the screenshot.
+            - Choose next_capture_delay_ms adaptively from the screenshot. next_capture_delay_ms (integer 1000..300000) is the returned observation interval.
             - The Robot's filtered event state below may summarize visible MT5 text and the selected chart.
               This context is not a replacement for the screenshot.
 
