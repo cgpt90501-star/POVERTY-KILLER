@@ -182,6 +182,8 @@ def test_gemini_verifies_mt5_from_the_screenshot_not_android_focus():
     assert "MAX_CAPTURE_HEIGHT = 2560" in capture
     assert "ROBOT_JPEG_QUALITY = 92" in capture
     assert "latestGeminiJpeg" in capture
+    assert "fun latestGeminiScreenshot(): Pair<ByteArray, Long>?" in capture
+    assert "latestGeminiScreenshotCopy()" in capture
     assert "FALLBACK_JPEG_QUALITY = 72" in capture
     assert "handler?.postDelayed(this, GEMINI_FRAME_WAIT_RETRY_MS)" in capture
     assert "latestGeminiCapturedAtMs" in capture
@@ -940,7 +942,7 @@ def test_gemini_chat_and_mt5_vision_use_separate_text_and_screenshot_models():
     assert 'const val MODEL = "gemini-3.8-flash"' in vision
     assert 'private const val MODEL = "gemini-3.5-flash-lite"' in chat
     assert "fun testConnection(): String" in vision
-    assert "BodyScreenRecordingBuffer.latest()" in vision
+    assert "Mt5VisionCaptureService.latestGeminiScreenshot()" in vision
     assert "generateContent" in session
     assert "inlineData" in session
     assert "realtimeInput" not in session
