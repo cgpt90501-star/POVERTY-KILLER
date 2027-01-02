@@ -180,7 +180,12 @@ def test_gemini_verifies_mt5_from_the_screenshot_not_android_focus():
     assert "hidePanelsForCapture" not in sample
     assert "MAX_CAPTURE_WIDTH = 1440" in capture
     assert "MAX_CAPTURE_HEIGHT = 2560" in capture
-    assert "ROBOT_JPEG_QUALITY = 82" in capture
+    assert "ROBOT_JPEG_QUALITY = 92" in capture
+    assert "latestGeminiJpeg" in capture
+    assert "latestGeminiCapturedAtMs" in capture
+    assert "latestGeminiJpeg = bytes.copyOf()" in capture
+    assert "The full-display screenshot remains available to Gemini" in capture
+    assert "Non-MT5 frames are excluded only from the Robot's rolling MT5 evidence" in capture
     visible = accessibility.split("fun visibleMt5Package(): String", 1)[1].split("fun readVisibleText", 1)[0]
     assert "service.windows" in visible
     assert "TYPE_APPLICATION) continue" not in visible
