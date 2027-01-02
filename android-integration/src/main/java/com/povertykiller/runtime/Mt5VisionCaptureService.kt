@@ -381,7 +381,6 @@ class Mt5VisionCaptureService : Service() {
         BodyScreenRecordingBuffer.clear()
         BodyScreenFrameCache.clear()
         clearLatestGeminiFrame()
-        GeminiCaptureTiming.clear()
         lastRobotFrameAtMs = 0L
         lastGeminiFrameAtMs = 0L
         PovertyKillerRuntimeStatus.setCaptureActive(false, "MT5-only Robot screen recording stopped.")
