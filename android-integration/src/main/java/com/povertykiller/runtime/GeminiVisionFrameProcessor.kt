@@ -462,7 +462,6 @@ class GeminiVisionFrameProcessor(
         """.trimIndent()
         val parsed = try {
             liveSession.analyze(prompt, jpeg).also {
-                ChartAnalysisSnapshot.update(it)
                 GeminiRobotActivityLog.record("IN", "GEMINI ANALYSIS", "Gemini Live returned a structured chart and market-structure observation for frame #$frameNumber.")
             }
         } catch (error: Exception) {
@@ -698,6 +697,8 @@ class GeminiVisionFrameProcessor(
             }
         }
         if (accepted) {
+            // Only a validated fresh MT5 analysis may replace the chart annotations.
+            ChartAnalysisSnapshot.update(parsed)
             val marketSnapshot = "MT5=${if (mt5ScreenVisible) "foreground" else "unverified"}; symbol=${symbol.ifBlank { "unknown" }}; timeframe=${timeframe.ifBlank { "unknown" }}; decision=$decision; confidence=${if (confidence.isFinite()) (confidence * 100).toInt() else 0}%; setup=$context; rationale=$rationale; plan=$plan"
             guidanceMemory?.saveLatestMarketContext(marketSnapshot)
             guidanceMemory?.recordWorkerLesson(
