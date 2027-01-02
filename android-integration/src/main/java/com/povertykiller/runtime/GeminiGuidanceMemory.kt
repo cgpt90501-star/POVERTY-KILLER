@@ -124,7 +124,7 @@ class GeminiGuidanceMemory(context: Context) {
     /** Install only the locally monitorable watch conditions from an accepted Gemini analysis. */
     @Synchronized
     fun replaceLocalWatchConditions(conditions: List<RobotWatchCondition>) {
-        RobotLocalObservationEngine.replaceWatchConditions(appContext, conditions)
+        RobotLocalObservationEngine.replaceGeminiWatchConditions(appContext, conditions)
     }
 
     /** Durable state bundle included in every Gemini request, independent of API session state. */
