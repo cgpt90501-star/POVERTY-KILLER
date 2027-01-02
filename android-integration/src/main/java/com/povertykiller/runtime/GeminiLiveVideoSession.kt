@@ -75,7 +75,7 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
                     .put("parameters", schema)
                 val setup = JSONObject().put("setup", JSONObject()
                     .put("model", "models/gemini-live-1")
-                    .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("AUDIO")))
+                    .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("AUDIO")).put("maxOutputTokens", 2048))
                     .put("outputAudioTranscription", JSONObject())
                     .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", JSONArray().put(fn)))))
                 if (!ws.send(setup.toString())) {
