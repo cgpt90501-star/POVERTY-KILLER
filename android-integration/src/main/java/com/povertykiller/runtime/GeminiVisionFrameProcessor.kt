@@ -240,7 +240,7 @@ class GeminiVisionFrameProcessor(
             Return exactly one valid JSON object. No markdown fences, no extra text.
             Include:
             mt5_screen_visible (boolean), chart_visible (boolean), symbol (string),
-            timeframe (exact visible string or empty), decision (BUY, SELL or WAIT as analysis only),
+            timeframe (exact visible timeframe string or empty), decision (BUY, SELL or WAIT as analysis only),
             confidence (0..1), rationale (short), next_options (short optional suggestions),
             market_context, plan, current_price (exact currently visible price/quote with side label when readable, otherwise NOT READABLE),
             spread_summary (exact visible spread and its units when readable, otherwise NOT READABLE),
