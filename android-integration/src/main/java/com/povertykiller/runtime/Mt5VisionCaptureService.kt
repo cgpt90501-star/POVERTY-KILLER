@@ -47,33 +47,51 @@ class Mt5VisionCaptureService : Service() {
     @Volatile private var immediateCaptureRequested = false
     @Volatile private var paused = false
     @Volatile private var lastRobotFrameAtMs = 0L
+    @Volatile private var lastGeminiFrameAtMs = 0L
     @Volatile private var lastRejectedForegroundPackage = ""
+    private val geminiFrameLock = Any()
+    private var latestGeminiJpeg: ByteArray? = null
+    private var latestGeminiCapturedAtMs: Long = 0L
+
+    private fun clearLatestGeminiFrame() {
+        synchronized(geminiFrameLock) {
+            latestGeminiJpeg?.fill(0)
+            latestGeminiJpeg = null
+            latestGeminiCapturedAtMs = 0L
+        }
+    }
 
     private val sampleRunnable = object : Runnable {
         override fun run() {
             if (projection == null || paused) return
             immediateCaptureRequested = false
-            // Select the actual visible display image, including floating windows and overlays.
-            // Gemini should see the same screen composition the owner is looking at.
-            val latest = BodyScreenRecordingBuffer.latest()
-            if (latest == null || System.currentTimeMillis() - latest.capturedAtEpochMs > MAX_GEMINI_FRAME_AGE_MS) {
-                latest?.jpeg?.fill(0)
+            // Send the latest direct full-display screenshot. This cache is deliberately
+            // independent of the Robot's MT5-only rolling recording filter.
+            val latest = synchronized(geminiFrameLock) {
+                val capturedAt = latestGeminiCapturedAtMs
+                val copy = latestGeminiJpeg?.copyOf()
+                if (copy == null || capturedAt <= 0L ||
+                    System.currentTimeMillis() - capturedAt > MAX_GEMINI_FRAME_AGE_MS) {
+                    copy?.fill(0)
+                    null
+                } else copy to capturedAt
+            }
+            if (latest == null) {
                 handler?.postDelayed(this, GEMINI_FRAME_WAIT_RETRY_MS)
                 return
             }
             val host = PovertyKillerRuntime.host
             if (host == null) {
-                latest.jpeg.fill(0)
-                PovertyKillerRuntimeStatus.clearVision("Robot recording is active; Gemini screenshot channel is not connected.")
+                latest.first.fill(0)
+                PovertyKillerRuntimeStatus.clearVision("Screen capture is active; Gemini analysis worker is not connected.")
                 MainActivity.dispatchFromRuntime()
                 return
             }
             try {
-                // Gemini receives one still JPEG screenshot selected from the existing in-memory recording stream.
-                GeminiRobotActivityLog.record("OUT", "SCREEN CAPTURE", "One fresh MT5 screenshot selected for Gemini image analysis; Robot rolling recording remains independent.")
-                host.onVisionFrame(latest.jpeg, latest.capturedAtEpochMs)
+                GeminiRobotActivityLog.record("OUT", "SCREEN CAPTURE", "One fresh, unmodified full-display screenshot sent to Gemini for independent visual interpretation.")
+                host.onVisionFrame(latest.first, latest.second)
             } catch (error: Exception) {
-                latest.jpeg.fill(0)
+                latest.first.fill(0)
                 RuntimeRecoveryManager.recordFailure("GEMINI_SCREENSHOT")
                 GeminiRobotActivityLog.record("IN", "GEMINI SCREENSHOT ERROR",
                     "${error.javaClass.simpleName}: ${(error.message ?: "no details").take(160)}")
@@ -178,7 +196,9 @@ class Mt5VisionCaptureService : Service() {
         BodyScreenRecordingBuffer.clear()
         BodyScreenFrameCache.clear()
         LatestMt5FrameCache.clear()
+        clearLatestGeminiFrame()
         lastRobotFrameAtMs = 0L
+        lastGeminiFrameAtMs = 0L
         PovertyKillerRuntimeStatus.setCaptureActive(false, "Screen observation paused; Android capture permission is retained for quick resume.")
         MainActivity.dispatchFromRuntime()
         PovertyKillerRuntime.host?.onVisionUnavailable("Screen observation paused by owner.")
@@ -190,6 +210,9 @@ class Mt5VisionCaptureService : Service() {
         BodyScreenRecordingBuffer.clear()
         BodyScreenFrameCache.clear()
         LatestMt5FrameCache.clear()
+        clearLatestGeminiFrame()
+        lastRobotFrameAtMs = 0L
+        lastGeminiFrameAtMs = 0L
         attachFrameListener()
         PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen observation resumed using the existing Android capture permission.")
         MainActivity.dispatchFromRuntime()
@@ -202,30 +225,11 @@ class Mt5VisionCaptureService : Service() {
         var bitmap: Bitmap? = null
         var cropped: Bitmap? = null
         try {
-            // Never record another app (for example ChatGPT or the PK overlay screen) as market evidence.
-            // MediaProjection mirrors the whole display, so foreground identity is a hard capture boundary.
-            val foregroundPackage = Mt5RobotAccessibilityService.visibleMt5Package()
-            if (foregroundPackage != RobotInstructionRouter.MT5_PACKAGE) {
-                // Do not append this display frame, but retain the last verified MT5 frames.
-                // Clearing all caches here made a transient overlay/window focus change erase
-                // the Robot recording and the floating chart even while MT5 remained visible.
-                lastRobotFrameAtMs = 0L
-                if (foregroundPackage != lastRejectedForegroundPackage) {
-                    lastRejectedForegroundPackage = foregroundPackage
-                    GeminiRobotActivityLog.record(
-                        "BLOCKED", "NON-MT5 FRAME REJECTED",
-                        "Screen recording is active, but frame delivery is paused because foreground package is not MetaTrader 5. No non-MT5 screen is stored or sent for chart analysis."
-                    )
-                    PovertyKillerRuntime.host?.onVisionUnavailable(
-                        "MetaTrader 5 is not currently visible as an application window. Other app screens are not sent to Gemini."
-                    )
-                }
-                return
-            }
-            lastRejectedForegroundPackage = ""
+            // Gemini gets the direct full-display pixels regardless of Android window focus.
+            // The Robot's persistent rolling evidence remains MT5-only below.
             val now = System.currentTimeMillis()
-            if (now - lastRobotFrameAtMs < ROBOT_FRAME_INTERVAL_MS) return
-            lastRobotFrameAtMs = now
+            if (now - lastGeminiFrameAtMs < ROBOT_FRAME_INTERVAL_MS) return
+            lastGeminiFrameAtMs = now
 
             val plane = capturedImage.planes[0]
             val pixelStride = plane.pixelStride
@@ -244,6 +248,31 @@ class Mt5VisionCaptureService : Service() {
                 bytes.fill(0)
                 throw IllegalStateException("Robot frame is empty or exceeds the recording buffer limit")
             }
+            synchronized(geminiFrameLock) {
+                latestGeminiJpeg?.fill(0)
+                latestGeminiJpeg = bytes.copyOf()
+                latestGeminiCapturedAtMs = now
+            }
+
+            val foregroundPackage = Mt5RobotAccessibilityService.visibleMt5Package()
+            if (foregroundPackage != RobotInstructionRouter.MT5_PACKAGE) {
+                lastRobotFrameAtMs = 0L
+                if (foregroundPackage != lastRejectedForegroundPackage) {
+                    lastRejectedForegroundPackage = foregroundPackage
+                    GeminiRobotActivityLog.record(
+                        "INFO", "ROBOT FRAME FILTERED",
+                        "The full-display screenshot remains available to Gemini. Non-MT5 frames are excluded only from the Robot's rolling MT5 evidence."
+                    )
+                }
+                bytes.fill(0)
+                return
+            }
+            lastRejectedForegroundPackage = ""
+            if (now - lastRobotFrameAtMs < ROBOT_FRAME_INTERVAL_MS) {
+                bytes.fill(0)
+                return
+            }
+            lastRobotFrameAtMs = now
             val sequence = BodyScreenRecordingBuffer.append(bytes, now)
             if (sequence != null) {
                 if (sequence % 5L == 0L) GeminiRobotActivityLog.record("IN", "ROBOT SCREEN RECORDING", "Robot rolling frame sequence $sequence captured at ${now}.")
@@ -324,7 +353,9 @@ class Mt5VisionCaptureService : Service() {
         try { activeProjection?.stop() } catch (_: Exception) { }
         BodyScreenRecordingBuffer.clear()
         BodyScreenFrameCache.clear()
+        clearLatestGeminiFrame()
         lastRobotFrameAtMs = 0L
+        lastGeminiFrameAtMs = 0L
         PovertyKillerRuntimeStatus.setCaptureActive(false, "MT5-only Robot screen recording stopped.")
         MainActivity.dispatchFromRuntime()
         PovertyKillerRuntime.host?.onVisionUnavailable("Gemini screenshot analysis and Robot screen recording stopped.")
@@ -378,6 +409,6 @@ class Mt5VisionCaptureService : Service() {
         private const val MAX_GEMINI_OBSERVATION_DELAY_MS = 300_000L
         private const val ROBOT_FRAME_INTERVAL_MS = 200L
         private const val MAX_FRAME_BYTES = 8 * 1024 * 1024
-        private const val ROBOT_JPEG_QUALITY = 82
+        private const val ROBOT_JPEG_QUALITY = 92
     }
 }
