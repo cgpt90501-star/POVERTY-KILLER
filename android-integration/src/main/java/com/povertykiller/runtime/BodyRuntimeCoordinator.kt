@@ -26,12 +26,10 @@ object BodyRuntimeCoordinator {
     fun onScreenObservation(context: Context, packageName: String, visibleText: String) {
         if (visibleText.isBlank()) return
         BodyMemoryStore.recordScreenObservation(context, packageName, visibleText)
-        if (packageName == RobotInstructionRouter.MT5_PACKAGE &&
+        if (packageName == RobotInstructionRouter.MT5_PACKAGE) {
+            // Local watch conditions are evaluated by the Robot's own observer.
+            // They never change Gemini's fixed one-minute screenshot schedule.
             RobotLocalObservationEngine.observe(context, packageName, visibleText)
-        ) {
-            // The Robot, not Gemini, requests an extra fresh screenshot when an armed
-            // local watch condition fires. Gemini only analyses the supplied frame.
-            Mt5VisionCaptureService.requestImmediateCapture()
         }
     }
 
