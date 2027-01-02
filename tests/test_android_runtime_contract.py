@@ -1040,6 +1040,7 @@ def test_gemini_chart_output_reaches_existing_overlay_with_price_time_metadata_o
     assert '.put("price_level", item.optString("price_level"' in overlay
     assert '.put("candle_time_epoch_ms", item.optLong("candle_time_epoch_ms"' in overlay
     assert "System.currentTimeMillis() - analysis.optLong(\"updated_at_epoch_ms\", 0L) <= 300_000L" in overlay
+    assert 'return snapshot.put("analysis_fresh", age <= MAX_ANALYSIS_AGE_MS)' in overlay
 
 
 def test_gemini_event_watches_preserve_demo_test_watches_and_only_demo_pnl_closes_test_positions():
