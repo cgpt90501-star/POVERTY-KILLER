@@ -94,8 +94,9 @@ def test_gemini_key_is_encrypted_and_never_embedded_in_source():
     assert "AndroidKeyStore" in store
     assert "AES/GCM/NoPadding" in store
     assert "readApiKey()" in live
-    assert "URLEncoder.encode(key" in live
-    assert "x-goog-api-key" not in processor + live
+    assert 'header("x-goog-api-key", key)' in live
+    assert "key=" not in live
+    assert "x-goog-api-key" in live
     assert "apiKey=" not in processor + live
 
 
@@ -363,15 +364,15 @@ def test_gemini_command_identity_and_verification_are_tied_to_fresh_screenshots(
     assert "PENDING ROBOT EXECUTION:" in brain
     assert "$pendingExecution" in brain
     assert 'optString("dispatchDetail").ifBlank' in brain
-    assert "readVisibleText(3_000)" in brain
-    assert "Supplementary text exposed by this same visible MT5 window" in brain
+    assert "readVisibleText(" not in brain
+    assert "The screenshot is the sole visual evidence" in brain
 
 
 def test_gemini_live_quota_retry_uses_handshake_retry_after_and_host_cooldown():
     live = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
-    assert 'response?.header("Retry-After")' in live
+    assert 'response.header("Retry-After")' in live
     assert "RETRY_DELAY_PATTERN" in live
     assert "retryAfterMs(): Long" in live
     assert "override fun retryAfterMs(): Long = liveSession.retryAfterMs()" in brain
@@ -519,50 +520,33 @@ def test_chat_tasks_are_executed_only_from_fresh_screenshot_guidance_and_verifie
     assert 'ledger.hasSeen(instruction.id)' in router
 
 
-def test_owner_authorized_order_tasks_require_visual_ticket_and_execution_verification():
+def test_gemini_reports_visual_evidence_without_issuing_robot_orders():
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     assert '"kind":"EXECUTE_ORDER"' in chat
-    assert 'action in setOf("BUY", "SELL", "CLOSE", "MODIFY")' in chat
     assert 'functionDeclarations' in chat
-    assert 'optJSONObject("functionCall")' in chat
     assert 'No Robot action requested.' in chat
     assert 'toolConfig' in chat and 'functionCallingConfig' in chat
-    for tool_name in ('execute_order', 'set_watch', 'set_next_wake', 'capture_again', 'update_mindset', 'ask_user', 'wait', 'tap', 'swipe', 'type_text'):
-        assert f'"name", "{tool_name}"' in chat
-    assert 'It does not bypass ticket' in brain
-    assert 'For MONITORING tasks whose instruction is a JSON watch object' in brain
-    assert 'For MT5_CONTROL tasks whose instruction is JSON' in brain
-    assert 'independent visual' in brain
-    assert 'val orderEvidenceMatches = expectedOrder?.let' in brain
-    assert 'verifiedAction == expectedAction' in brain
-    assert 'verifiedSymbol.equals(expectedSymbol, ignoreCase = true)' in brain
-    assert 'executionVerification != "VERIFIED" || orderEvidenceMatches' in brain
-    assert 'verified_action (BUY,SELL,CLOSE,MODIFY or empty)' in brain
-    assert 'APPROVE AS MINDSET' in chat
-    assert 'CLOSE needs a visible position ticket or explicit position volume.' in chat
-    assert 'MODIFY needs at least one explicit new SL or TP value.' in chat
-    assert 'owner_instruction_verbatim in BOSS STATE as the highest operating authority' in chat
+    assert "PENDING ROBOT EXECUTION" in brain
+    assert "report only what this screenshot visibly confirms" in brain
+    assert "Do not execute or repeat the action" in brain
+    assert 'val robotAction = "WAIT"' in brain
+    assert 'executionVerification' in brain
+    assert 'verified_action (BUY, SELL, CLOSE, MODIFY or empty)' in brain
+    assert 'owner_instruction_verbatim' in brain
     memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
-    overlay = source("android-integration/src/main/java/com/povertykiller/runtime/OverlayControlService.kt")
     assert 'fun saveOwnerInstruction(instruction: String)' in memory
     assert 'readOwnerInstruction()' in memory
-    assert 'owner_instruction_verbatim' in memory
-    assert 'showOwnerInstructionEditor()' in overlay
-    assert 'saveOwnerInstruction(exact)' in overlay
-    assert 'service.ownerPopup?.isShowing == true' in overlay
-    assert 'service.ownerPopup?.dismiss()' in overlay
-    assert 'The exact owner_instruction_verbatim field in BOSS STATE' in brain
 
 
 def test_active_chat_task_can_authorize_chart_timeframe_changes_without_being_overridden_by_default_guidance():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     assert "active user-authorized chat task" in brain
-    assert "Without an active user-authorized chat task, suggestions" in brain
-    assert "short-lived screen/monitoring" in brain
+    assert "Without an active user-authorized chat task, next_options are suggestions only" in brain
+    assert "short-lived screen/monitoring request" in brain
     assert "guidanceTaskContext" in brain
     assert "expiresAtEpochMs" in brain
-    assert "remain ACTIVE until the user cancels or replaces it" in brain
+    assert "keep task status ACTIVE until the owner cancels or replaces it" in brain
 
 
 def test_typed_gemini_history_remains_separate_from_local_body_voice():
@@ -1040,7 +1024,8 @@ def test_gemini_vision_uses_compact_recent_memory_without_changing_chat_memory()
     memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
     chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
     assert "readCompactVisionBossStateJson()" in brain
-    assert "readVerifiedProcedures()?.take(1_200)" in brain
+    assert "readCompactVisionBossStateJson()" in brain
+    assert "stored verified procedures only as explanatory context" in brain
     assert "fun readCompactVisionBossStateJson()" in memory
     assert 'recentLessons(appContext, 4, "MT5_UI_TRAINING")' in memory
     assert 'recentLessons(appContext, 4, "TRADING_STRATEGY_TRAINING")' in memory
