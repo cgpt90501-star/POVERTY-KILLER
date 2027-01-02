@@ -197,6 +197,9 @@ class GeminiVisionFrameProcessor(
             - Read the visible candlesticks, price/time scales and indicator panels independently.
               Report only swing highs/lows and support/resistance that can be located in visible price
               action. Do not infer hidden candles or fabricate OHLC values.
+            - Read the current visible quote/price and spread only when their labels and values are
+              legible. Preserve the displayed side and units; otherwise return NOT READABLE. Never
+              calculate or invent a spread from ambiguous bid/ask text.
             - Describe market structure using higher-high/higher-low, lower-high/lower-low, range,
               or unclear only when supported by visible completed swings. Mark unconfirmed swings.
             - Read EMA periods from visible labels; never guess a line's period from its colour.
