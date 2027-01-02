@@ -121,6 +121,12 @@ class GeminiGuidanceMemory(context: Context) {
     @Synchronized
     fun readOwnerInstruction(): String = prefs.getString(KEY_OWNER_INSTRUCTION, "").orEmpty()
 
+    /** Install only the locally monitorable watch conditions from an accepted Gemini analysis. */
+    @Synchronized
+    fun replaceLocalWatchConditions(conditions: List<RobotWatchCondition>) {
+        RobotLocalObservationEngine.replaceWatchConditions(appContext, conditions)
+    }
+
     /** Durable state bundle included in every Gemini request, independent of API session state. */
     @Synchronized
     fun readBossStateJson(): String {
