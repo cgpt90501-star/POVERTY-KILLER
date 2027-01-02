@@ -1030,6 +1030,21 @@ def test_existing_50_question_training_starts_automatically_when_robot_prerequis
     assert "TRAINING_START_RETRY_MS = 5_000L" in service
 
 
+def test_gemini_vision_uses_compact_recent_memory_without_changing_chat_memory():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
+    chat = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceChatClient.kt")
+    assert "readCompactVisionBossStateJson()" in brain
+    assert "readVerifiedProcedures()?.take(1_200)" in brain
+    assert "fun readCompactVisionBossStateJson()" in memory
+    assert 'recentLessons(appContext, 4, "MT5_UI_TRAINING")' in memory
+    assert 'recentLessons(appContext, 4, "TRADING_STRATEGY_TRAINING")' in memory
+    assert 'recentLessons(appContext, 4, "BODY_EYES_HANDS_TRAINING")' in memory
+    assert 'recentLessons(appContext, 4, "GEMINI_VISUAL_DECISION")' in memory
+    assert "content.take(600)" in memory
+    assert "guidanceMemory.readBossStateJson()" in chat
+
+
 def test_gemini_chart_output_reaches_existing_overlay_with_price_time_metadata_only_when_accepted():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     overlay = source("android-integration/src/main/java/com/povertykiller/runtime/ObservingTradingProcessOverlay.kt")
