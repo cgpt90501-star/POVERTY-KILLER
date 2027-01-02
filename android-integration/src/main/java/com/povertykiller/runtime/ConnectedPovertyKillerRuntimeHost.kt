@@ -67,6 +67,7 @@ class ConnectedPovertyKillerRuntimeHost(
 ) : PovertyKillerRuntimeHost {
 
     private val visionBusy = AtomicBoolean(false)
+    private val pendingObservationRequested = AtomicBoolean(false)
     private val robotBusy = AtomicBoolean(false)
     private val visionExecutor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "PK-Gemini-Agent").apply { isDaemon = true }
@@ -101,7 +102,11 @@ class ConnectedPovertyKillerRuntimeHost(
         }
         if (!visionBusy.compareAndSet(false, true)) {
             jpeg.fill(0)
-            events.onAiStatus(false, "Gemini is still analysing the previous frame; this frame was skipped.")
+            // Preserve a significant Robot event that arrives during an in-flight
+            // Gemini turn. The current turn finishes first; then one fresh frame is
+            // requested, rather than overlapping or duplicating Gemini requests.
+            pendingObservationRequested.set(true)
+            events.onAiStatus(false, "Gemini is still analysing the previous frame; the latest event is queued for one follow-up observation.")
             return
         }
 
@@ -141,6 +146,9 @@ class ConnectedPovertyKillerRuntimeHost(
                 } finally {
                     jpeg.fill(0)
                     visionBusy.set(false)
+                    if (pendingObservationRequested.getAndSet(false)) {
+                        Mt5VisionCaptureService.requestImmediateCapture()
+                    }
                 }
             }
         } catch (_: RejectedExecutionException) {
