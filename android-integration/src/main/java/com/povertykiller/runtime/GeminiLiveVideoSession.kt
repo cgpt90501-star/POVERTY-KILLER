@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Stateless Gemini screenshot analyser.
  * Each request contains exactly one in-memory JPEG screenshot plus its text instructions.
- * No Live session, realtimeInput, video stream, audio, or uploaded recording is used.
+ * No persistent session, video stream, audio, or uploaded recording is used.
  */
 internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
     private val client = OkHttpClient.Builder()
@@ -48,7 +48,7 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
         require(jpeg.isNotEmpty()) { "The MT5 screenshot is empty." }
         val cooldown = retryAfterMs()
         if (cooldown > 0L) {
-            throw IllegalStateException("Gemini quota pause: retry in ${cooldown / 1000L}s.")
+            throw IllegalStateException("Gemini rate-limit pause: retry in ${cooldown / 1000L}s.")
         }
         val key = keyStore.readApiKey()
             ?: throw IllegalStateException("Gemini API key is not saved on this device.")
