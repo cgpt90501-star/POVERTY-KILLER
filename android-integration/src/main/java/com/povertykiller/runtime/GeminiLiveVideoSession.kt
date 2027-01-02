@@ -20,6 +20,26 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
     @Volatile private var socket: WebSocket? = null
     @Volatile private var pending: Pending? = null
     @Volatile private var lastInputAt = 0L
+    @Volatile private var nextRequestAllowedAtMs = 0L
+    @Volatile private var rateLimitBackoffMs = INITIAL_RATE_LIMIT_BACKOFF_MS
+
+    fun retryAfterMs(): Long = (nextRequestAllowedAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
+
+    private fun scheduleRateLimitCooldown(retryAfterHeader: String?, errorBody: String, statusCode: Int?) {
+        val isRateLimited = statusCode == 429 || statusCode == 503 ||
+            errorBody.contains("RESOURCE_EXHAUSTED", ignoreCase = true) ||
+            errorBody.contains("rate limit", ignoreCase = true) ||
+            errorBody.contains("quota", ignoreCase = true) ||
+            errorBody.contains("UNAVAILABLE", ignoreCase = true)
+        if (!isRateLimited) return
+        val headerDelay = retryAfterHeader?.trim()?.toLongOrNull()?.let { it * 1_000L }
+        val bodyDelay = RETRY_DELAY_PATTERN.find(errorBody)?.groupValues?.getOrNull(1)
+            ?.toDoubleOrNull()?.times(1_000.0)?.toLong()
+        val delay = (headerDelay ?: bodyDelay ?: rateLimitBackoffMs)
+            .coerceIn(1_000L, MAX_RATE_LIMIT_BACKOFF_MS)
+        nextRequestAllowedAtMs = maxOf(nextRequestAllowedAtMs, System.currentTimeMillis() + delay)
+        rateLimitBackoffMs = (delay * 2L).coerceAtMost(MAX_RATE_LIMIT_BACKOFF_MS)
+    }
 
     private class Pending {
         val done = CountDownLatch(1)
@@ -34,6 +54,8 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
 
     fun analyze(prompt: String, jpeg: ByteArray): JSONObject = synchronized(lock) {
         require(jpeg.isNotEmpty()) { "Empty MT5 video frame." }
+        val cooldown = retryAfterMs()
+        if (cooldown > 0L) throw IllegalStateException("Gemini rate-limit pause: retry in ${cooldown / 1000L}s.")
         if (socket == null || System.currentTimeMillis() - lastInputAt > 100_000L) {
             closeLocked()
             connectLocked()
@@ -54,7 +76,7 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
             throw IllegalStateException("Gemini Live rejected the chart-analysis prompt.")
         }
         lastInputAt = System.currentTimeMillis()
-        if (!turn.done.await(90, TimeUnit.SECONDS)) {
+        if (!turn.done.await(TURN_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
             pending = null
             closeLocked()
             throw IllegalStateException("Gemini Live analysis timed out.")
@@ -97,8 +119,10 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
                     val message = JSONObject(text)
                     if (message.has("setupComplete")) connectionLatch.countDown()
                     if (message.has("error")) {
-                        val detail = message.optJSONObject("error")?.optString("message").orEmpty()
-                        val detailMessage = "Gemini Live API error: " + detail.take(200)
+                        val error = message.optJSONObject("error")
+                        val detail = error?.toString().orEmpty()
+                        val detailMessage = "Gemini Live API error: " + (error?.optString("message").orEmpty()).take(200)
+                        scheduleRateLimitCooldown(null, detail, error?.optInt("code"))
                         connectionError.set(detailMessage)
                         pending?.let { it.error.set(detailMessage); it.done.countDown() }
                         connectionLatch.countDown()
@@ -118,8 +142,13 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
                                 .put("response", JSONObject().put("result", JSONObject().put("accepted", parsed != null))))))
                             .toString())
                     }
-                    if (message.optJSONObject("serverContent")?.optBoolean("turnComplete", false) == true)
+                    if (message.optJSONObject("serverContent")?.optBoolean("turnComplete", false) == true) {
+                        if (pending?.result?.get() != null) {
+                            nextRequestAllowedAtMs = 0L
+                            rateLimitBackoffMs = INITIAL_RATE_LIMIT_BACKOFF_MS
+                        }
                         pending?.done?.countDown()
+                    }
                     if (message.has("goAway")) ws.close(1000, "Renew session")
                 } catch (e: Exception) {
                     pending?.let { it.error.set("Gemini Live response parse failed."); it.done.countDown() }
@@ -127,7 +156,10 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
             }
 
             override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
-                val detail = "Gemini Live connection failed: " + (t.message ?: t.javaClass.simpleName).take(160)
+                val responseBody = try { response?.body?.string().orEmpty() } catch (_: Exception) { "" }
+                val statusCode = response?.code
+                scheduleRateLimitCooldown(response?.header("Retry-After"), responseBody, statusCode)
+                val detail = "Gemini Live connection failed" + (statusCode?.let { " (HTTP $it)" } ?: "") + ": " + (t.message ?: t.javaClass.simpleName).take(160)
                 connectionError.set(detail)
                 connectionLatch.countDown()
                 if (socket === ws) {
@@ -154,7 +186,11 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
         lastInputAt = System.currentTimeMillis()
     }
 
-    fun close() = synchronized(lock) { closeLocked() }
+    fun close() = synchronized(lock) {
+        closeLocked()
+        nextRequestAllowedAtMs = 0L
+        rateLimitBackoffMs = INITIAL_RATE_LIMIT_BACKOFF_MS
+    }
 
     private fun closeLocked() {
         try { socket?.close(1000, "POVERTY KILLER reset") } catch (_: Exception) { }
@@ -162,5 +198,12 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
         pending?.let { it.error.set("Gemini Live session reset."); it.done.countDown() }
         pending = null
         lastInputAt = 0L
+    }
+
+    private companion object {
+        const val TURN_TIMEOUT_MS = 90_000L
+        const val INITIAL_RATE_LIMIT_BACKOFF_MS = 15_000L
+        const val MAX_RATE_LIMIT_BACKOFF_MS = 120_000L
+        val RETRY_DELAY_PATTERN = Regex("""retryDelay\\s*""" + """\\s*:\\s*""" + """\\s*"(\\d+(?:\\.\\d+)?)s""", RegexOption.IGNORE_CASE)
     }
 }
