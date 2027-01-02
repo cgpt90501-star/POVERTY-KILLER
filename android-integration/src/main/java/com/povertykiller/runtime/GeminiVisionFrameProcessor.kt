@@ -44,6 +44,7 @@ class GeminiVisionFrameProcessor(
     private val guidanceMemory: GeminiGuidanceMemory? = null,
     private val executionLedger: RobotExecutionLedger? = null
 ) : VisionFrameProcessor {
+    private val liveSession = GeminiLiveVideoSession(keyStore)
     private val sessionHistory = ArrayDeque<String>()
     private var frameNumber = 0
     private var nextRequestAllowedAtMs = 0L
@@ -53,6 +54,7 @@ class GeminiVisionFrameProcessor(
     override fun retryAfterMs(): Long = (nextRequestAllowedAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
 
     @Synchronized fun resetSession() {
+        liveSession.close()
         sessionHistory.clear()
         frameNumber = 0
         nextRequestAllowedAtMs = 0L
@@ -438,9 +440,9 @@ class GeminiVisionFrameProcessor(
             No markdown fences and no extra fields.
         """.trimIndent()
         val parsed = try {
-            JSONObject(extractText(request(prompt, jpeg))).also {
+            liveSession.analyze(prompt, jpeg).also {
                 ChartAnalysisSnapshot.update(it)
-                GeminiRobotActivityLog.record("IN", "GEMINI ANALYSIS", "Gemini returned a structured chart and market-structure observation for frame #$frameNumber.")
+                GeminiRobotActivityLog.record("IN", "GEMINI ANALYSIS", "Gemini Live returned a structured chart and market-structure observation for frame #$frameNumber.")
             }
         } catch (error: Exception) {
             GeminiRobotActivityLog.record("IN", "GEMINI ERROR", (error.message ?: error.javaClass.simpleName).take(260))
