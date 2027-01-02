@@ -181,6 +181,12 @@ class GeminiVisionFrameProcessor(
             - Supplementary text exposed by this same visible MT5 window (may be incomplete):
             ${visibleMt5AccessibilityText.ifBlank { "No additional Accessibility text is exposed." }}
             - Treat the screenshot as visual truth; use this text only to help read visible labels and figures.
+            - The durable BOSS STATE below includes the Robot's locally filtered MT5 watch state
+              (latest visible price, spread, P/L and any triggered watch conditions). Treat those
+              entries as event context accompanying this screenshot, not as a substitute for the
+              screenshot. If a significant event triggered this observation, assess it together
+              with the screenshot in this same request. Do not ask for repeated frames for the same
+              unchanged event; choose the next adaptive observation time.
             - If the foreground package matches the approved MT5 package, the MT5 application is
               foreground even when a floating control or activity overlay is visible. Do not call
               that screen ChatGPT, Downloads, or another app merely because an overlay contains text.
@@ -411,6 +417,11 @@ class GeminiVisionFrameProcessor(
             invalidation (short string),
             chart_readability (CLEAR,PARTIAL,OBSCURED,UNREADABLE),
             trend_structure (short evidence-based description of trend and market structure),
+            structure_events (HH, HL, LH, LL, BOS, CHOCH or NONE with exact visible levels),
+            candle_patterns (visible completed candle formations or NONE),
+            momentum_summary (evidence-based momentum description or NOT READABLE),
+            liquidity_sweeps (visible sweep level and candle time or NONE),
+            key_price_levels (important exact visible levels and their role or NONE),
             swing_highs (visible confirmed swing-high prices or NONE),
             swing_lows (visible confirmed swing-low prices or NONE),
             support_levels (visible confirmed support prices or NONE),
