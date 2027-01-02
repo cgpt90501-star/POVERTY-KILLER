@@ -1018,7 +1018,9 @@ def test_existing_50_question_training_starts_automatically_when_robot_prerequis
     assert "TRAINING_START_RETRY_MS = 5_000L" in service
 
 
-def test_robot_local_watch_event_requests_an_extra_gemini_review_frame():
+def test_robot_local_watch_events_do_not_change_gemini_one_minute_schedule():
     coordinator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyRuntimeCoordinator.kt")
+    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
     assert "RobotLocalObservationEngine.observe(context, packageName, visibleText)" in coordinator
-    assert "Mt5VisionCaptureService.requestImmediateCapture()" in coordinator
+    assert "requestImmediateCapture()" not in coordinator
+    assert "requestImmediateCapture()" not in runner
