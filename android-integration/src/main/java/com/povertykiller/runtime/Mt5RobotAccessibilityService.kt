@@ -209,8 +209,9 @@ class Mt5RobotAccessibilityService : AccessibilityService() {
                 if (packageName == RobotInstructionRouter.MT5_PACKAGE) return packageName
             }
             val root = try { service.rootInActiveWindow } catch (_: Exception) { null } ?: return ""
-            return try { root.packageName?.toString().orEmpty() } catch (_: Exception) { "" }
-                .also { try { root.recycle() } catch (_: Exception) { } }
+            val packageName = try { root.packageName?.toString().orEmpty() } catch (_: Exception) { "" }
+            try { root.recycle() } catch (_: Exception) { }
+            return packageName
         }
 
         /** Returns only text currently exposed by Android's active accessibility window. */
