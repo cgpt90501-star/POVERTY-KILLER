@@ -511,7 +511,7 @@ class GeminiVisionFrameProcessor(
         val watchFor = parsed.optString("watch_for", "").take(120)
         val watchConditions = try {
             val rawConditions = parsed.optJSONArray("watch_conditions") ?: JSONArray()
-            (0 until rawConditions.length()).mapNotNull { index ->
+            (0 until minOf(rawConditions.length(), 8)).mapNotNull { index ->
                 val item = rawConditions.optJSONObject(index) ?: return@mapNotNull null
                 val id = item.optString("id").trim()
                 val type = item.optString("type").trim().uppercase()
