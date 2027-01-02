@@ -309,6 +309,7 @@ def test_robot_owns_live_video_observation_timing_not_gemini_response():
     capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     assert "requestNextCapture(result.nextCaptureDelayMs)" in host
     assert "GEMINI_OBSERVATION_INTERVAL_MS" not in host
+    assert "pendingObservationRequested" in host
     assert "MAX_GEMINI_OBSERVATION_DELAY_MS = 300_000L" in capture
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     assert "next_capture_delay_ms (integer 1000..300000" in brain
