@@ -152,8 +152,10 @@ class GeminiVisionFrameProcessor(
             - Read the visible symbol, timeframe, price scale, time scale, candles and indicators.
               Use exact displayed values only. If unreadable, return NOT READABLE.
             - Read spread only when its label, value and units are legible. Never calculate it from ambiguous text.
-            - Read EMA periods from visible labels; never guess line periods by colour. Read RSI period/value
-              only when legible. Do not invent OHLC values or hidden candles.
+            - Read EMA periods and RSI values from the original full screenshot when their labels and values
+              are visible; never guess line periods by colour. The copied candle window excludes the lower RSI
+              pane, so keep indicator readings in the information panel and do not anchor candle annotations there.
+              Do not invent OHLC values or hidden candles.
 
             MARKET STRUCTURE:
             - Identify confirmed HH, HL, LH, LL, BOS and CHOCH from visible completed swings only.
