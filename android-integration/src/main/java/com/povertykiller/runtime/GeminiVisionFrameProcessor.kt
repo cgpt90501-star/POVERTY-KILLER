@@ -51,6 +51,8 @@ class GeminiVisionFrameProcessor(
 
     fun testConnection(): String = liveSession.testConnection()
 
+    override fun retryAfterMs(): Long = liveSession.retryAfterMs()
+
     @Synchronized
     override fun processFrame(jpeg: ByteArray, capturedAtEpochMs: Long): VisionFrameResult {
         if (jpeg.isEmpty()) throw IllegalArgumentException("The captured MT5 image is empty.")
