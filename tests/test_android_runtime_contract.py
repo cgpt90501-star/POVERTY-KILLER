@@ -163,15 +163,14 @@ def test_gemini_live_rate_limits_trigger_bounded_backoff_instead_of_request_stor
     assert "processor.retryAfterMs()" in host
 
 
-def test_mt5_foreground_identity_uses_accessibility_and_reads_visible_account_figures():
+def test_gemini_verifies_mt5_from_the_screenshot_not_android_focus():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
-    assert "val foregroundPackage = Mt5RobotAccessibilityService.visibleMt5Package()" in brain
-    assert "val trustedMt5Foreground = foregroundPackage == RobotInstructionRouter.MT5_PACKAGE" in brain
+    assert "val modelMt5ScreenVisible = parsed.optBoolean(\"mt5_screen_visible\", false)" in brain
+    assert "val mt5ScreenVisible = modelMt5ScreenVisible" in brain
+    assert "The screenshot itself is the input" in brain
+    assert "MetaTrader 5 is not currently visible. Open MT5" not in brain
     assert "readVisibleText(" not in brain
-    assert "val mt5ScreenVisible = trustedMt5Foreground" in brain
-    assert "floating control or activity overlay is visible" in brain
     assert "positively identify the account as DEMO" not in brain
-    assert "Android package=$foregroundPackage" in brain
 
 
 def test_gemini_visual_plan_reaches_accessibility_robot_hands():
