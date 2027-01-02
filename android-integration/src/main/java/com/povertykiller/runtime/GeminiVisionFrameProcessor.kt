@@ -503,11 +503,10 @@ class GeminiVisionFrameProcessor(
             For a pending EXECUTE_ORDER, fill these verification fields only from this fresh screenshot.
             No markdown fences and no extra fields.
 
-            GEMINI LIVE OUTPUT CONTRACT:
-            Do not speak the JSON or return it as ordinary text. Call the report_chart_analysis
-            function exactly once for this frame. Put the complete JSON object specified above
-            into its analysis_json string argument as compact valid JSON. Do not omit fields,
-            invent evidence, add fields, or perform any action inside the function call.
+            GEMINI SCREENSHOT JSON OUTPUT CONTRACT:
+            Return the complete JSON object specified above as valid JSON text. Do not call a tool
+            or function. Do not return audio, video, or streaming content. Do not omit required fields,
+            invent evidence, add unsupported fields, or perform any action from this analysis response.
         """.trimIndent()
         val parsed = try {
             liveSession.analyze(prompt, jpeg).also {
