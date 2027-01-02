@@ -30,12 +30,12 @@ def test_recording_rejects_non_mt5_foreground_frames_before_encoding():
         ROOT / "android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt"
     ).read_text(encoding="utf-8")
     block = source.split("private fun consumeRobotFrame", 1)[1].split("private fun startAsForeground", 1)[0]
-    gate = block.index("Mt5RobotAccessibilityService.activePackage()")
+    gate = block.index("Mt5RobotAccessibilityService.visibleMt5Package()")
     encode = block.index("Bitmap.createBitmap")
     assert gate < encode
     assert "foregroundPackage != RobotInstructionRouter.MT5_PACKAGE" in block
-    assert "BodyScreenRecordingBuffer.clear()" in block
-    assert "BodyScreenFrameCache.clear()" in block
-    assert "LatestMt5FrameCache.clear()" in block
+    assert "BodyScreenRecordingBuffer.clear()" not in block
+    assert "BodyScreenFrameCache.clear()" not in block
+    assert "LatestMt5FrameCache.clear()" not in block
     assert '"NON-MT5 FRAME REJECTED"' in block
     assert "No non-MT5 screen is stored or sent for chart analysis." in block
