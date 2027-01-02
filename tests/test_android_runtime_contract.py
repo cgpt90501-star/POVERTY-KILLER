@@ -1047,7 +1047,8 @@ def test_gemini_event_watches_preserve_demo_test_watches_and_only_demo_pnl_close
     observer = source("android-integration/src/main/java/com/povertykiller/runtime/RobotLocalObservationEngine.kt")
     memory = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiGuidanceMemory.kt")
     assert "fun replaceGeminiWatchConditions" in observer
-    assert 'item.optString("id").startsWith("demo-")' in observer
+    assert 'item.optString("id").startsWith("gemini-")' in observer
+    assert "existingNonGeminiWatches + geminiWatches" in observer
     assert 'condition.copy(id = "gemini-$id")' in observer
     assert "if (demoPnlTriggered) DemoTradingTestEngine.onPnlWatchTriggered(context)" in observer
     assert "RobotLocalObservationEngine.replaceGeminiWatchConditions(appContext, conditions)" in memory
