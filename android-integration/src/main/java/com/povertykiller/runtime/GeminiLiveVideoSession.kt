@@ -72,6 +72,7 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
                     .put("required", JSONArray().put("analysis_json"))
                 val fn = JSONObject().put("name", "report_chart_analysis")
                     .put("description", "Return the requested structured MT5 chart analysis.")
+                    .put("behavior", "BLOCKING")
                     .put("parameters", schema)
                 val setup = JSONObject().put("setup", JSONObject()
                     .put("model", "models/gemini-live-1")
