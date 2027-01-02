@@ -56,6 +56,7 @@ object ChartAnalysisSnapshot {
             .put("take_profit_level", parsed.optString("take_profit_level", ""))
             .put("chart_readability", parsed.optString("chart_readability", "UNKNOWN"))
             .put("chart_annotations", sanitizeAnnotations(parsed.optJSONArray("chart_annotations")))
+            .put("next_capture_delay_ms", parsed.optLong("next_capture_delay_ms", 120_000L).coerceIn(1_000L, 300_000L))
             .put("updated_at_epoch_ms", System.currentTimeMillis())
     }
     fun latest(nowEpochMs: Long = System.currentTimeMillis()): JSONObject {
@@ -94,10 +95,11 @@ object ChartAnalysisSnapshot {
         }
         // Keep the last validated annotation set visible while Gemini is waiting for
         // its chosen next observation. The market panel still marks it as stale.
-        return snapshot.put("analysis_fresh", age <= MAX_ANALYSIS_AGE_MS)
+        val expectedInterval = snapshot.optLong("next_capture_delay_ms", 120_000L).coerceIn(1_000L, 300_000L)
+        return snapshot.put("analysis_fresh", age <= expectedInterval + ANALYSIS_GRACE_MS)
     }
 
-    private const val MAX_ANALYSIS_AGE_MS = 8_000L
+    private const val ANALYSIS_GRACE_MS = 20_000L
 
     private fun sanitizeAnnotations(raw: org.json.JSONArray?): org.json.JSONArray {
         val safe = org.json.JSONArray()
@@ -398,10 +400,10 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
             lastRecordedAnalysisAt = analysisAt
         }
 
-        val status = if (fresh) "CURRENT STATUS: LIVE ANALYSIS" else "CURRENT STATUS: WAITING · LAST ANALYSIS IS NOT CURRENT"
+        val status = when { analysisAt <= 0L -> "WAITING FOR FIRST MT5 SCREENSHOT ANALYSIS"; fresh -> "GEMINI ANALYSIS READY · NEXT SCREENSHOT SCHEDULED"; else -> "NEXT GEMINI ANALYSIS OVERDUE · RETRYING" }
         if (status != lastHistoryStatus && !fresh) {
             val stamp = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
-            marketHistory.addLast("● $stamp  SYSTEM\nGemini analysis is not fresh. Waiting for the next update; previous entries are history only.")
+            marketHistory.addLast("● $stamp  SYSTEM\nThe next scheduled Gemini screenshot analysis has not arrived yet. The last confirmed analysis remains in the history above.")
             while (marketHistory.size > MAX_MARKET_HISTORY_ENTRIES) marketHistory.removeFirst()
             lastHistoryStatus = status
         } else if (fresh) {
