@@ -17,11 +17,9 @@ class GeminiScreenRobotRunner(context: Context) : RobotCycleRunner, VisionResult
 
     override fun onVisionResult(result: VisionFrameResult) {
         latest = result
-        val testPrefs = appContext.getSharedPreferences("pk_demo_press_test", Context.MODE_PRIVATE)
-        val testPhase = testPrefs.getString("phase", "").orEmpty()
-        val demoTestOwnsPnlWatch = testPrefs.getBoolean("automatic_test_active", false) &&
-            testPhase in setOf("BUY_WATCH", "SELL_WATCH")
-        if (!demoTestOwnsPnlWatch) RobotLocalObservationEngine.replaceWatchConditions(appContext, result.watchConditions)
+        if (result.analysisAccepted) {
+            RobotLocalObservationEngine.replaceGeminiWatchConditions(appContext, result.watchConditions)
+        }
         val pending = ledger.latest()
         val freshEvidenceForPending = pending != null &&
             pending.optString("stage") in setOf("DISPATCHING", "AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN") &&
