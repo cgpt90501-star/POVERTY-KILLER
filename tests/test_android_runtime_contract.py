@@ -946,6 +946,9 @@ def test_mt5_visual_analysis_uses_persistent_gemini_live_video_transport():
     assert "models/gemini-live-1" in live
     assert "realtimeInput" in live and '"video"' in live
     assert "report_chart_analysis" in live
+    assert '"behavior", "BLOCKING"' in live
+    assert "GEMINI LIVE OUTPUT CONTRACT" in processor
+    assert "analysis_json string argument" in processor
     assert "setupComplete" in live and "turnComplete" in live
     assert "com.squareup.okhttp3:okhttp:4.12.0" in gradle
     assert "BodyScreenRecordingBuffer.append" in capture
