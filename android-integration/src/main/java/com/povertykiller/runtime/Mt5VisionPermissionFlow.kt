@@ -34,7 +34,7 @@ class Mt5VisionPermissionFlow(
         try {
             if (Build.VERSION.SDK_INT >= 26) activity.startForegroundService(serviceIntent)
             else activity.startService(serviceIntent)
-            onStatus(true, "Screen-recording permission granted; Robot rolling recording is starting. Gemini still screenshots are optional.")
+            onStatus(true, "Screen-recording permission granted; Robot rolling recording is starting. Gemini Live chart analysis is optional.")
         } catch (error: Exception) {
             onStatus(false, "Could not start AI screen reading: ${error.javaClass.simpleName}")
         }
