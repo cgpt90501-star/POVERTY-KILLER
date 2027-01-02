@@ -169,6 +169,11 @@ internal class GeminiLiveVideoSession(private val keyStore: GeminiApiKeyStore) {
             - TREND_LINE: connect two actual swing points (for example HL-to-HH or LH-to-LL).
             - MARKER: mark the exact candle wick/turning point for HH, HL, LH, LL or a
               liquidity sweep. Put the label at that same point.
+            - Also mark a clearly justified potential BUY POINT or SELL POINT on the exact
+              candle/price area that supports the setup. Use label BUY POINT or SELL POINT,
+              direction BULLISH or BEARISH, and MARKER kind. These are visual analysis
+              annotations only, not orders or Robot execution commands. Do not force a point
+              when neither side has a defensible setup.
             - LABEL: place a text label at the exact relevant candle/level without a line.
             - Label swing points explicitly as HH, HL, LH, LL. Label breaks as BOS ↑/↓
               or CHOCH ↑/↓ only when the screenshot proves the break.
