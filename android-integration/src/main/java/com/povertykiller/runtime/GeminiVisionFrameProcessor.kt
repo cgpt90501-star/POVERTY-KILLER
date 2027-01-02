@@ -121,7 +121,7 @@ class GeminiVisionFrameProcessor(
             "Task ID: ${it.id}\nTask kind: ${it.kind}\nUser-authorized task: ${it.instruction}\nCreated at: ${it.createdAtEpochMs}\nExpires at: ${if (it.expiresAtEpochMs > 0L) it.expiresAtEpochMs else "until user cancels or replaces it"}"
         } ?: "No active conversational Robot task."
         val bossState = guidanceMemory?.readCompactVisionBossStateJson() ?: "{}"
-        val foregroundPackage = Mt5RobotAccessibilityService.activePackage()
+        val foregroundPackage = Mt5RobotAccessibilityService.visibleMt5Package()
         val pendingExecutionRecord = executionLedger?.latest()?.takeIf {
             it.optString("stage") in setOf("DISPATCHING", "AWAITING_FRESH_EVIDENCE", "FRESH_EVIDENCE_RECEIVED", "UNCERTAIN")
         }
