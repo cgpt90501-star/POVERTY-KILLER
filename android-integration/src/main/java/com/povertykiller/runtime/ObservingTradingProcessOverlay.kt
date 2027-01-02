@@ -348,6 +348,11 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
                 append("● ").append(stamp).append("  GEMINI UPDATE\n")
                 append("SIGNAL: ").append(a.optString("signal_status", "WAIT")).append('\n')
                 append("STRUCTURE: ").append(a.optString("trend_structure", "Unclear")).append('\n')
+                append("STRUCTURE EVENTS: ").append(a.optString("structure_events", "Not confirmed")).append('\n')
+                append("CANDLE FORMATION: ").append(a.optString("candle_patterns", "Not confirmed")).append('\n')
+                append("MOMENTUM: ").append(a.optString("momentum_summary", "Not readable")).append('\n')
+                append("LIQUIDITY SWEEP: ").append(a.optString("liquidity_sweeps", "Not confirmed")).append('\n')
+                append("KEY PRICE LEVELS: ").append(a.optString("key_price_levels", "Not confirmed")).append('\n')
                 append("SWING HIGH: ").append(a.optString("swing_highs", "Not confirmed")).append('\n')
                 append("SWING LOW: ").append(a.optString("swing_lows", "Not confirmed")).append('\n')
                 append("SUPPORT: ").append(a.optString("support_levels", "Not confirmed")).append('\n')
@@ -477,7 +482,17 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
                         }
                         "LABEL" -> Unit
                     }
-                    val label = item.optString("label")
+                    val label = buildString {
+                        append(item.optString("label"))
+                        val priceLevel = item.optString("price_level", "NONE")
+                        if (priceLevel.isNotBlank() && priceLevel != "NONE") append(" · ").append(priceLevel)
+                        val candleTime = item.optLong("candle_time_epoch_ms", 0L)
+                        if (candleTime > 0L) {
+                            val stamp = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                                .format(java.util.Date(candleTime))
+                            append(" · ").append(stamp)
+                        }
+                    }
                     if (label.isNotBlank()) {
                         paint.style = Paint.Style.FILL
                         paint.textSize = dp(8).toFloat()
