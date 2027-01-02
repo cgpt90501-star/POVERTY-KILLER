@@ -612,22 +612,31 @@ def test_floating_remote_exposes_guarded_single_action_mt5_tests():
     assert "Mt5RobotAccessibilityService.activePackage() != RobotInstructionRouter.MT5_PACKAGE" in overlay
     assert "One visible action per fresh screenshot" in overlay
     assert "A gesture is not proof" in overlay
-def test_robot_is_taught_chart_only_mt5_buy_sell_sl_tp_and_close_workflow():
+def test_robot_can_use_all_relevant_mt5_screens_for_buy_sell_sl_tp_and_close():
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     lesson = source("docs/MT5-CHART-ONLY-ROBOT-LESSON.md")
     for phrase in (
-        "CHART-ONLY MT5 ANDROID ROBOT LESSON",
-        "Keep the user's candlestick chart",
+        "FULL MT5 ANDROID ROBOT LESSON",
+        "not limited",
+        "Quotes, Chart, Trade/Positions",
         "BUY: SL below entry and TP above entry",
         "SELL: SL above entry and TP below entry",
-        "on-chart Close",
-        "preserve the visible symbol and configured volume",
+        "configured volume",
         "A gesture is not proof",
     ):
         assert phrase in brain
+    for phrase in (
+        "FULL MT5 ANDROID ROBOT LESSON",
+        "not restricted to the chart screen",
+        "Quotes, Chart, Trade/Positions",
+        "BUY: SL below entry and TP above entry",
+        "SELL: SL above entry and TP below entry",
+        "configured volume",
+        "A gesture is not proof",
+    ):
         assert phrase in lesson
-    assert "Do not navigate to Quotes" in brain
-    assert "do not switch tabs as a workaround" in brain
+    assert "Do not navigate to Quotes" not in brain
+    assert "do not switch tabs as a workaround" not in brain
 
 
 def test_robot_is_taught_to_use_existing_mt5_ema_and_rsi_without_reconfiguring_chart():
