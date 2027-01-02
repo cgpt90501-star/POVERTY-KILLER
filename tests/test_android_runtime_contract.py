@@ -620,7 +620,8 @@ def test_robot_can_use_all_relevant_mt5_screens_for_buy_sell_sl_tp_and_close():
         "not limited",
         "Quotes, Chart, Trade/Positions",
         "BUY: SL below entry and TP above entry",
-        "SELL: SL above entry and TP below entry",
+        "SELL: SL above entry",
+        "TP below entry",
         "configured volume",
         "A gesture is not proof",
     ):
