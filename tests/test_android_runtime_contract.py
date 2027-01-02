@@ -182,6 +182,8 @@ def test_gemini_verifies_mt5_from_the_screenshot_not_android_focus():
     assert "MAX_CAPTURE_HEIGHT = 2560" in capture
     assert "ROBOT_JPEG_QUALITY = 92" in capture
     assert "latestGeminiJpeg" in capture
+    assert "FALLBACK_JPEG_QUALITY = 72" in capture
+    assert "handler?.postDelayed(this, GEMINI_FRAME_WAIT_RETRY_MS)" in capture
     assert "latestGeminiCapturedAtMs" in capture
     assert "latestGeminiJpeg = bytes.copyOf()" in capture
     assert "The full-display screenshot remains available to Gemini" in capture
