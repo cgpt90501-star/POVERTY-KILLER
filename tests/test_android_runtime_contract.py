@@ -997,3 +997,9 @@ def test_robot_can_work_across_mt5_screens_without_a_chart_only_navigation_restr
     assert "Navigate within the visible MT5 app" in brain
     assert "Do not navigate to account overview" not in brain
     assert "Use only controls visibly" not in brain
+def test_verified_non_chart_mt5_screens_are_accepted_for_navigation_but_not_new_entries():
+    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
+    assert 'val modelMt5ScreenVisible = parsed.optBoolean("mt5_screen_visible", false)' in brain
+    assert 'val screenContextOk = visible || (modelMt5ScreenVisible && decision == "WAIT")' in brain
+    assert 'frameStillFresh && decisionOk && screenContextOk' in brain
+    assert 'val identityOk = visible' in brain
