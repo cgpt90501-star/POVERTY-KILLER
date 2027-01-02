@@ -950,10 +950,11 @@ def test_gemini_chat_and_mt5_vision_use_separate_text_and_screenshot_models():
 def test_mt5_action_router_uses_live_accessibility_window_not_stale_package_event():
     accessibility = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5RobotAccessibilityService.kt")
     router = source("android-integration/src/main/java/com/povertykiller/runtime/RobotInstructionRouter.kt")
-    active_package = accessibility.split("fun activePackage(): String", 1)[1].split("fun readVisibleText", 1)[0]
-    assert "service.windows" in active_package
-    assert "AccessibilityWindowInfo.TYPE_APPLICATION" in active_package
+    active_package = accessibility.split("fun activePackage(): String", 1)[1].split("fun visibleMt5Package", 1)[0]
+    visible_mt5 = accessibility.split("fun visibleMt5Package(): String", 1)[1].split("fun readVisibleText", 1)[0]
     assert "service.rootInActiveWindow" in active_package
+    assert "service.windows" in visible_mt5
+    assert "AccessibilityWindowInfo.TYPE_APPLICATION" in visible_mt5
     assert 'Mt5RobotAccessibilityService.activePackage() != instruction.targetPackage' in router
     assert 'return ""' in active_package
 
