@@ -52,21 +52,21 @@ class GeminiVisionFrameProcessor(
 
     // The test reads one fresh still image from the existing MT5 rolling buffer.
     fun testConnection(): String {
-        // The screenshot itself is the input. Do not block the test on Android's focused-app identity;
-        // floating windows can change accessibility focus while the MT5 chart remains on screen.
-        val frame = BodyScreenRecordingBuffer.latest()
-            ?: throw IllegalStateException("No MT5 screenshot is available. Start screen observation while MetaTrader 5 is visible, then test Gemini.")
+        // Use the same direct full-display screenshot cache as normal Gemini analysis.
+        // This test must not depend on the Robot's separate MT5-only recording filter.
+        val frame = Mt5VisionCaptureService.latestGeminiScreenshot()
+            ?: throw IllegalStateException("No fresh display screenshot is available yet. Start screen observation and wait for the first captured frame.")
         try {
-            val age = System.currentTimeMillis() - frame.capturedAtEpochMs
+            val age = System.currentTimeMillis() - frame.second
             if (age !in 0L..2_500L) {
-                throw IllegalStateException("The latest MT5 screenshot is not fresh yet. Keep MT5 visible while the screen recorder captures the next frame, then test again.")
+                throw IllegalStateException("The latest display screenshot is stale. Keep screen observation running and retry.")
             }
             if (!requestLock.tryLock()) {
-                throw IllegalStateException("Gemini is already analysing an MT5 screenshot. Wait for that result, then test again.")
+                throw IllegalStateException("Gemini is already analysing a screenshot. Wait for that result, then test again.")
             }
             try {
                 val testPrompt = """
-                    Read this ONE still JPEG screenshot from the user's MetaTrader 5 display.
+                    Read this ONE still JPEG screenshot from the user's phone display.
                     This is a screenshot-reading test, not a video/live session. Inspect the image visually.
                     Return exactly one JSON object with:
                     screenshot_read (boolean), mt5_visible (boolean), chart_visible (boolean),
@@ -76,7 +76,7 @@ class GeminiVisionFrameProcessor(
                     limitation (short string or empty).
                     Do not guess prices, symbol, timeframe, candles or indicators. If unreadable, say so.
                 """.trimIndent()
-                val result = liveSession.analyze(testPrompt, frame.jpeg)
+                val result = liveSession.analyze(testPrompt, frame.first)
                 val read = result.optBoolean("screenshot_read", false)
                 val visible = result.optBoolean("chart_visible", false)
                 val symbol = result.optString("symbol", "NOT READABLE")
@@ -87,7 +87,7 @@ class GeminiVisionFrameProcessor(
                 requestLock.unlock()
             }
         } finally {
-            frame.jpeg.fill(0)
+            frame.first.fill(0)
         }
     }
 
