@@ -351,7 +351,7 @@ class Mt5VisionCaptureService : Service() {
         val target = handler ?: return
         if (projection == null) return
         if (immediate) immediateCaptureRequested = true
-        val effectiveDelay = if (immediateCaptureRequested) 1_000L else delayMs.coerceIn(1_000L, 120_000L)
+        val effectiveDelay = if (immediateCaptureRequested) 1_000L else delayMs.coerceIn(1_000L, MAX_GEMINI_OBSERVATION_DELAY_MS)
         target.removeCallbacks(sampleRunnable)
         target.postDelayed(sampleRunnable, effectiveDelay)
     }
@@ -378,6 +378,7 @@ class Mt5VisionCaptureService : Service() {
         private const val INITIAL_GEMINI_DELAY_MS = 1_000L
         private const val GEMINI_FRAME_WAIT_RETRY_MS = 250L
         private const val MAX_GEMINI_FRAME_AGE_MS = 2_000L
+        private const val MAX_GEMINI_OBSERVATION_DELAY_MS = 300_000L
         private const val ROBOT_FRAME_INTERVAL_MS = 200L
         private const val MAX_FRAME_BYTES = 5 * 1024 * 1024
         private const val ROBOT_JPEG_QUALITY = 68
