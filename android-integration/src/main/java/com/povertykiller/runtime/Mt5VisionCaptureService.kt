@@ -28,10 +28,10 @@ import java.io.ByteArrayOutputStream
 /**
  * One user-approved capture session with two separate consumers:
  * 1) Robot: continuous, bounded rolling screen recording in BodyScreenRecordingBuffer.
- * 2) Gemini: timestamped JPEG video frames from the same recording stream are sent
- *    through the persistent Gemini Live WebSocket when the AI scheduler requests them.
+ * 2) Gemini: one timestamped JPEG screenshot is selected from the same in-memory stream
+ *    and sent as a still image only when its adaptive observation is due.
  *
- * Robot recording is independent of Gemini response timing; Live video frames follow
+ * Robot recording is independent of Gemini response timing; screenshot requests follow
  * the next-observation delay selected by Gemini. Recording is never written
  * to Gallery or uploaded. The rolling buffer is kept in phone memory only.
  */
@@ -72,7 +72,7 @@ class Mt5VisionCaptureService : Service() {
                 return
             }
             try {
-                // Gemini Live receives the latest JPEG frame from the existing rolling recording stream.
+                // Gemini receives one still JPEG screenshot selected from the existing in-memory recording stream.
                 GeminiRobotActivityLog.record("OUT", "SCREEN CAPTURE", "One fresh MT5 screenshot selected for Gemini image analysis; Robot rolling recording remains independent.")
                 host.onVisionFrame(latest.jpeg, latest.capturedAtEpochMs)
             } catch (error: Exception) {
@@ -294,7 +294,7 @@ class Mt5VisionCaptureService : Service() {
             .setContentTitle("POVERTY KILLER • ROBOT SCREEN RECORDING")
             .setContentText("Robot rolling screen recording is active.")
             .setStyle(Notification.BigTextStyle().bigText(
-                "Robot records a rolling sequence of screen frames in temporary phone memory. Gemini Live receives frames from the existing recording stream when requested. Nothing is saved to Gallery."
+                "Robot records a rolling sequence of screen frames in temporary phone memory. Gemini receives one still JPEG screenshot from the existing in-memory recording stream only when requested. Nothing is saved to Gallery."
             ))
             .setContentIntent(openApp)
             .setCategory(Notification.CATEGORY_SERVICE)
@@ -330,7 +330,7 @@ class Mt5VisionCaptureService : Service() {
         lastRobotFrameAtMs = 0L
         PovertyKillerRuntimeStatus.setCaptureActive(false, "MT5-only Robot screen recording stopped.")
         MainActivity.dispatchFromRuntime()
-        PovertyKillerRuntime.host?.onVisionUnavailable("Gemini Live video-frame delivery and Robot screen recording stopped.")
+        PovertyKillerRuntime.host?.onVisionUnavailable("Gemini screenshot analysis and Robot screen recording stopped.")
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
             @Suppress("DEPRECATION") stopForeground(true)
         }
