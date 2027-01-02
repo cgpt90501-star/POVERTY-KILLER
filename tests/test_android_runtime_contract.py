@@ -443,7 +443,7 @@ def test_local_price_watcher_is_symbol_agnostic_and_never_blocks_gemini():
     assert "condition.value > 0.0" in observer
     assert "visible MT5 text and the selected chart" in brain
     assert "SPREAD_ABOVE" in brain and "TIME_AT" in brain
-    assert "RobotLocalObservationEngine.replaceWatchConditions(appContext, result.watchConditions)" in runner
+    assert "RobotLocalObservationEngine.replaceGeminiWatchConditions(appContext, result.watchConditions)" in runner
     assert "RobotLocalObservationEngine.shouldSample()" in accessibility
     assert "RobotLocalObservationEngine.observe(applicationContext" in accessibility
     assert "requestImmediateCapture()" in accessibility
@@ -611,7 +611,7 @@ def test_gemini_decision_and_watch_conditions_reach_robot_runtime():
     assert 'parsed.optJSONArray("watch_conditions")' in brain
     assert 'RobotWatchCondition(' in brain
     assert 'watchConditions = if (accepted) watchConditions else emptyList()' in brain
-    assert 'if (!demoTestOwnsPnlWatch) RobotLocalObservationEngine.replaceWatchConditions(appContext, result.watchConditions)' in runner
+    assert 'if (result.analysisAccepted)' in runner
     assert 'requestedCaptureDelayMs.coerceIn(1_000L, 300_000L)' in brain
 
 
