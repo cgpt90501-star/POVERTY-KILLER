@@ -157,7 +157,6 @@ internal class ObservingTradingProcessOverlay private constructor(private val co
         WindowManager.LayoutParams(
             width, height, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_SECURE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 if (touchable) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
             PixelFormat.TRANSLUCENT
