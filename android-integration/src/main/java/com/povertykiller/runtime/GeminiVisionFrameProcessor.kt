@@ -71,7 +71,7 @@ class GeminiVisionFrameProcessor(
         }
         LatestMt5FrameCache.update(jpeg, capturedAtEpochMs)
         frameNumber += 1
-        GeminiRobotActivityLog.record("OUT", "FRAME → GEMINI", "Sending fresh MT5 screen frame #$frameNumber (${jpeg.size} bytes, captured ${capturedAtEpochMs}). Image stays in memory; no screenshot is saved by the monitor.")
+        GeminiRobotActivityLog.record("OUT", "FRAME → GEMINI", "Sending fresh MT5 video frame #$frameNumber (${jpeg.size} bytes, captured ${capturedAtEpochMs}) to the persistent Gemini Live session. Frame stays in memory; no screenshot is saved by the monitor.")
         val prior = sessionHistory.joinToString("\n") { "- $it" }.ifBlank { "No previous observations in this session." }
         val activeGuidanceTask = guidanceMemory?.readPendingGuidanceTask()
         val failedTestRecord = if (activeGuidanceTask?.kind == "EXECUTE_ORDER") {
