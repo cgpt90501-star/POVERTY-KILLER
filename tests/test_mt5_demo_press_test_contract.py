@@ -76,8 +76,9 @@ def test_automatic_mode_allows_verified_chart_position_management_while_waiting_
     runner = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
     brain = read_source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     assert 'result.robotAction !in setOf("TAP", "SWIPE", "TYPE_TEXT")' in runner
-    assert "WAIT means no new entry is justified" in brain
-    assert "modify SL/TP or close" in brain
+    assert "WAIT means no new entry is justified by Gemini's visual analysis" in brain
+    assert "independent Robot manages its own strategy and positions" in brain
+    assert 'val robotAction = "WAIT"' in brain
 
 
 def test_gemini_accepts_non_chart_mt5_navigation_only_with_wait_decision():
