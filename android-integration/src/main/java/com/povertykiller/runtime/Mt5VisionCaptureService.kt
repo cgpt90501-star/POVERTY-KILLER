@@ -65,8 +65,8 @@ class Mt5VisionCaptureService : Service() {
         override fun run() {
             if (projection == null || paused) return
             immediateCaptureRequested = false
-            // Send the latest direct full-display screenshot. This cache is deliberately
-            // independent of the Robot's MT5-only rolling recording filter.
+            // Send the latest direct full-display screenshot, including floating windows and overlays.
+            // This cache is deliberately independent of the Robot's MT5-only rolling recording filter.
             val latest = synchronized(geminiFrameLock) {
                 val capturedAt = latestGeminiCapturedAtMs
                 val copy = latestGeminiJpeg?.copyOf()
@@ -167,7 +167,10 @@ class Mt5VisionCaptureService : Service() {
             attachFrameListener()
             BodyScreenRecordingBuffer.clear()
             BodyScreenFrameCache.clear()
-            PovertyKillerRuntimeStatus.setCaptureActive(true, "MT5-only rolling screen recording is active; non-MT5 foreground frames are discarded.")
+            clearLatestGeminiFrame()
+            lastRobotFrameAtMs = 0L
+            lastGeminiFrameAtMs = 0L
+            PovertyKillerRuntimeStatus.setCaptureActive(true, "Screen capture is active; Gemini receives the direct full-display screenshot while Robot rolling evidence remains MT5-only.")
             MainActivity.dispatchFromRuntime()
             handler?.postDelayed(sampleRunnable, INITIAL_GEMINI_DELAY_MS)
         } catch (error: Exception) {
