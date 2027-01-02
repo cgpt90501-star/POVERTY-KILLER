@@ -302,7 +302,7 @@ class GeminiVisionFrameProcessor(
               based on what you need to inspect next: use a short delay when confirming a UI action or fast
               market change, and a longer delay when waiting for a meaningful candle or setup. Do not use
               a fixed periodic schedule. The Android host will capture one bootstrap frame at session start;
-              after that it follows your requested delay. Keep the delay between 1000 and 120000 milliseconds.
+              after that it follows your requested delay. Keep the delay between 1000 and 300000 milliseconds.
             - Be willing to WAIT. Confidence must reflect evidence, not optimism.
             - Previous notes are memory; the current screenshot is current market truth.
 
@@ -622,6 +622,10 @@ class GeminiVisionFrameProcessor(
         val screenContextOk = visible || (modelMt5ScreenVisible && decision == "WAIT")
         val accepted = mt5ScreenVisible && frameStillFresh && decisionOk && screenContextOk && confidenceOk && nextOk &&
             actionOk && orderStateOk && verificationOk && guidanceTaskStatusOk
+        // Install event watches only after the screenshot and Gemini response pass validation.
+        // This lets the Robot trigger one fresh Gemini observation for a significant visible
+        // change without polling or forwarding every recorded frame.
+        if (accepted) guidanceMemory?.replaceLocalWatchConditions(watchConditions)
         if (executionVerification == "FAILED" && activeGuidanceTask?.kind == "EXECUTE_ORDER" &&
             pendingExecutionRecord != null
         ) {
