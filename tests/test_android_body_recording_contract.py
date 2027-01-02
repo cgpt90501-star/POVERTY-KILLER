@@ -17,15 +17,16 @@ def test_robot_has_bounded_continuous_screen_recording_buffer():
     assert "fun latest(" in source
 
 
-def test_media_projection_records_for_robot_and_feeds_gemini_live_from_same_stream():
+def test_media_projection_keeps_robot_recording_and_sends_only_still_jpeg_to_gemini():
     source = read("Mt5VisionCaptureService.kt")
     assert "setOnImageAvailableListener" in source
     assert "BodyScreenRecordingBuffer.append" in source
     assert "host.onVisionFrame(latest.jpeg" in source
-    assert "Gemini Live receives the latest JPEG frame from the existing rolling recording stream" in source
+    assert "one still JPEG screenshot selected from the existing in-memory recording stream" in source
     assert "Robot recording is independent of Gemini response timing" in source
     live = read("GeminiLiveVideoSession.kt")
-    assert "realtimeInput" in live and "image/jpeg" in live
+    assert "generateContent" in live and "image/jpeg" in live
+    assert "realtimeInput" not in live
 
 
 def test_robot_body_runs_local_ocr_without_gemini_gate():
