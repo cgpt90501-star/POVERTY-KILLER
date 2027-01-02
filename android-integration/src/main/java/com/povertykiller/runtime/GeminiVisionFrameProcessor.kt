@@ -52,6 +52,9 @@ class GeminiVisionFrameProcessor(
 
     // The test reads one fresh still image from the existing MT5 rolling buffer.
     fun testConnection(): String {
+        if (Mt5RobotAccessibilityService.visibleMt5Package() != RobotInstructionRouter.MT5_PACKAGE) {
+            throw IllegalStateException("MetaTrader 5 is not currently visible. Open MT5 and keep its chart on screen before testing Gemini.")
+        }
         val frame = BodyScreenRecordingBuffer.latest()
             ?: throw IllegalStateException("No MT5 screenshot is available. Start screen observation while MetaTrader 5 is visible, then test Gemini.")
         try {
