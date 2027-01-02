@@ -53,11 +53,8 @@ class Mt5VisionCaptureService : Service() {
         override fun run() {
             if (projection == null || paused) return
             immediateCaptureRequested = false
-            // Hide optional floating panels while selecting the Gemini frame; Robot recording remains continuous.
-            if (OverlayControlService.hidePanelsForCapture()) {
-                handler?.postDelayed(this, PANEL_HIDE_SETTLE_MS)
-                return
-            }
+            // Select the actual visible display image, including floating windows and overlays.
+            // Gemini should see the same screen composition the owner is looking at.
             val latest = BodyScreenRecordingBuffer.latest()
             if (latest == null || System.currentTimeMillis() - latest.capturedAtEpochMs > MAX_GEMINI_FRAME_AGE_MS) {
                 latest?.jpeg?.fill(0)
@@ -373,14 +370,14 @@ class Mt5VisionCaptureService : Service() {
         private const val CHANNEL_ID = "pk_robot_recording"
         private const val NOTIFICATION_ID = 4101
         private const val PANEL_HIDE_SETTLE_MS = 220L
-        private const val MAX_CAPTURE_WIDTH = 1280
-        private const val MAX_CAPTURE_HEIGHT = 720
+        private const val MAX_CAPTURE_WIDTH = 1440
+        private const val MAX_CAPTURE_HEIGHT = 2560
         private const val INITIAL_GEMINI_DELAY_MS = 1_000L
         private const val GEMINI_FRAME_WAIT_RETRY_MS = 250L
         private const val MAX_GEMINI_FRAME_AGE_MS = 2_000L
         private const val MAX_GEMINI_OBSERVATION_DELAY_MS = 300_000L
         private const val ROBOT_FRAME_INTERVAL_MS = 200L
-        private const val MAX_FRAME_BYTES = 5 * 1024 * 1024
-        private const val ROBOT_JPEG_QUALITY = 68
+        private const val MAX_FRAME_BYTES = 8 * 1024 * 1024
+        private const val ROBOT_JPEG_QUALITY = 82
     }
 }
