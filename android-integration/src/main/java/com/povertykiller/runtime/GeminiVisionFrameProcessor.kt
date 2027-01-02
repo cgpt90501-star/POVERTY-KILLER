@@ -157,7 +157,7 @@ class GeminiVisionFrameProcessor(
               Use exact displayed values only. If unreadable, return NOT READABLE.
             - Read spread only when its label, value and units are legible. Never calculate it from ambiguous text.
             - Read EMA periods from visible labels and RSI values from the original full screenshot when their labels and values
-              are visible; never guess line periods by colour. The copied candle window excludes the lower RSI
+              are visible; never guess line periods by colour. Read RSI period/value only when legible. The copied candle window excludes the lower RSI
               pane, so keep indicator readings in the information panel and do not anchor candle annotations there.
               Do not invent OHLC values or hidden candles.
 
@@ -201,6 +201,7 @@ class GeminiVisionFrameProcessor(
               (including 2–5 minutes) when stable, or the remaining time to a visible candle close.
               Do not use a fixed one-minute schedule.
             - Use the Robot's local event filter sparingly. Do not create watches for every small price movement. Keep a stable id for each unchanged condition.
+            - Supported local watch types include PRICE_ABOVE, PRICE_BELOW, SPREAD_ABOVE, SPREAD_BELOW, CANDLE_CLOSE and TIME_AT; use only when their values are readable.
             - Use watch_conditions sparingly for important locally monitorable events only: key price
               threshold crossing, meaningful spread change, or candle close. Do not watch every small move.
               Keep stable IDs for unchanged conditions. Do not pretend image-only structure changes can be
@@ -214,7 +215,7 @@ class GeminiVisionFrameProcessor(
             - PENDING ROBOT EXECUTION: $pendingExecution
             - The Robot's ticket validation, duplicate protection and independent visual verification remain required; Gemini analysis does not bypass ticket validation.
             - Current owner-requested analysis context: $guidanceTaskContext
-            - The active user-authorized chat task above is a separate short-lived screen/monitoring request. Treat it as analysis focus only.
+            - The active user-authorized chat task above is a separate short-lived screen/monitoring request. Treat it as analysis focus only. Keep task status ACTIVE until the owner cancels or replaces it.
             - Without an active user-authorized chat task, next_options are suggestions only. For monitoring tasks, keep status ACTIVE until the owner cancels or replaces it.
             - ACTIVE USER-AUTHORIZED GEMINI CHAT TASK: Treat the task as a short-lived screen/monitoring analysis request only; do not perform UI actions.
             - VERIFIED ROBOT PROCEDURE EXPERIENCE: Use stored verified procedures only as explanatory context; re-check every detail against this screenshot.
@@ -262,7 +263,7 @@ class GeminiVisionFrameProcessor(
             execution_verification (VERIFIED, FAILED, UNCERTAIN or NOT_APPLICABLE),
             execution_verification_detail, guidance_task_id (empty),
             guidance_task_status (ACTIVE, COMPLETED, NEEDS_USER or NOT_APPLICABLE), guidance_task_evidence,
-            verified_action, verified_symbol, verified_ticket, verified_lot, verified_sl, verified_tp.
+            verified_action (BUY, SELL, CLOSE, MODIFY or empty), verified_symbol, verified_ticket, verified_lot, verified_sl, verified_tp.
             Do not generate a Robot command. next_action must remain WAIT.
         """.trimIndent()
         val parsed = try {
