@@ -1003,7 +1003,7 @@ def test_gemini_annotation_coordinates_match_the_existing_candle_only_crop():
     assert "CHART_TOP_RATIO = 0.145f" in processor
     assert "CHART_BOTTOM_RATIO = 0.675f" in processor
     assert "vertical range 14.5% through 67.5%" in vision
-    assert "lower RSI/indicator pane is excluded from the copied candle window" in vision
+    assert "copied candle window excludes the lower RSI" in vision
     assert "vertical range 14.5% through 79.0%" not in vision
 
 def test_gemini_does_not_navigate_or_operate_mt5_controls():
