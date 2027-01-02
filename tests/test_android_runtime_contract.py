@@ -312,7 +312,7 @@ def test_robot_owns_live_video_observation_timing_not_gemini_response():
     assert "MAX_GEMINI_OBSERVATION_DELAY_MS = 300_000L" in capture
     brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     assert "next_capture_delay_ms (integer 1000..300000" in brain
-    assert "choose next_capture_delay_ms adaptively" in brain
+    assert "Choose next_capture_delay_ms adaptively" in brain
     coordinator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyRuntimeCoordinator.kt")
     assert "RobotLocalObservationEngine.observe(context, packageName, visibleText)" in coordinator
     assert "Mt5VisionCaptureService.requestImmediateCapture()" in coordinator
@@ -1023,9 +1023,11 @@ def test_existing_50_question_training_starts_automatically_when_robot_prerequis
     assert "TRAINING_START_RETRY_MS = 5_000L" in service
 
 
-def test_robot_local_watch_events_do_not_change_gemini_one_minute_schedule():
+def test_robot_local_watch_events_request_one_gemini_observation_without_touching_recorder():
     coordinator = source("android-integration/src/main/java/com/povertykiller/runtime/BodyRuntimeCoordinator.kt")
-    runner = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
+    capture = source("android-integration/src/main/java/com/povertykiller/runtime/Mt5VisionCaptureService.kt")
     assert "RobotLocalObservationEngine.observe(context, packageName, visibleText)" in coordinator
-    assert "requestImmediateCapture()" not in coordinator
-    assert "requestImmediateCapture()" not in runner
+    assert "Mt5VisionCaptureService.requestImmediateCapture()" in coordinator
+    assert "requestNextCapture(result.nextCaptureDelayMs)" in source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
+    assert "ROBOT_FRAME_INTERVAL_MS = 200L" in capture
+    assert "requestImmediateCapture()" not in source("android-integration/src/main/java/com/povertykiller/runtime/GeminiScreenRobotRunner.kt")
