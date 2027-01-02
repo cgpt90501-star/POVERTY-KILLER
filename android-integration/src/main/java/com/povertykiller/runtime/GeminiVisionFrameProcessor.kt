@@ -197,7 +197,7 @@ class GeminiVisionFrameProcessor(
             - Keep next_action as WAIT and all action coordinates at zero. The independent Robot and
               its existing systems remain responsible for their own strategy and actions.
             - When checking a pending Robot action, report only what this screenshot visibly proves.
-              report only what this screenshot visibly confirms. A dispatched gesture is not proof of success.
+              report only what this screenshot visibly confirms. Do not execute or repeat the action. A dispatched gesture is not proof of success.
             - Gemini analysis is supporting information; it must not replace or control the Robot.
 
             CURRENT CONTEXT:
@@ -213,7 +213,7 @@ class GeminiVisionFrameProcessor(
             ACTIVE USER-AUTHORIZED GEMINI CHAT TASK:
             The active user-authorized chat task above is a separate short-lived screen/monitoring request.
             Treat it as analysis focus only; do not perform UI actions. Without an active user-authorized chat task, next_options are suggestions only. Keep task status ACTIVE until the owner cancels
-            or replaces it. Do not guess coordinates.
+            or replaces it. keep task status ACTIVE until the owner cancels or replaces it. Do not guess coordinates.
             VERIFIED ROBOT PROCEDURE EXPERIENCE:
             Use stored verified procedures only as explanatory context; re-check every detail against this screenshot.
             Never assume old coordinates still point to the same control.
