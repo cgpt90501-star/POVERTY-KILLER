@@ -31,7 +31,7 @@ data class VisionFrameResult(
     val mt5ScreenVerified: Boolean = false,
     val nextOptions: String = "",
     val watchConditions: List<RobotWatchCondition> = emptyList(),
-    /** Gemini-selected delay before the next requested screen observation. */
+    /** Legacy response field; the Robot owns the fixed Gemini observation schedule. */
     val nextCaptureDelayMs: Long = 5_000L
 )
 
@@ -114,7 +114,7 @@ class ConnectedPovertyKillerRuntimeHost(
                     // Gemini response is the control signal: execute its validated next
                     // Robot instruction now, then let Gemini choose the next observation time.
                     robotRunner?.runCycle()
-                    Mt5VisionCaptureService.requestNextCapture(result.nextCaptureDelayMs)
+                    Mt5VisionCaptureService.requestNextCapture(GEMINI_OBSERVATION_INTERVAL_MS)
                     PovertyKillerRuntimeStatus.setVisionResult(
                         verified = result.chartIdentityVerified,
                         screenVerified = result.mt5ScreenVerified,
@@ -191,6 +191,7 @@ class ConnectedPovertyKillerRuntimeHost(
 
     companion object {
         private const val MAX_FRAME_AGE_MS = 45_000L
+        private const val GEMINI_OBSERVATION_INTERVAL_MS = 60_000L
     }
 }
 
