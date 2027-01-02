@@ -219,12 +219,13 @@ def test_gemini_accepts_any_visible_mt5_timeframe_without_allowlist():
 
 
 def test_gemini_live_turn_timeout_is_ninety_seconds_and_does_not_authorise_action():
-    brain = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiVisionFrameProcessor.kt")
     live = source("android-integration/src/main/java/com/povertykiller/runtime/GeminiLiveVideoSession.kt")
+    host = source("android-integration/src/main/java/com/povertykiller/runtime/ConnectedPovertyKillerRuntimeHost.kt")
     assert "TURN_TIMEOUT_MS = 90_000L" in live
     assert "turn.done.await(TURN_TIMEOUT_MS, TimeUnit.MILLISECONDS)" in live
     assert "Gemini Live analysis timed out." in live
-    assert "no Robot action was authorised" in brain
+    assert "PovertyKillerRuntimeStatus.clearVision(message)" in host
+    assert "(robotRunner as? VisionResultConsumer)?.onVisionUnavailable(message)" in host
 
 
 
