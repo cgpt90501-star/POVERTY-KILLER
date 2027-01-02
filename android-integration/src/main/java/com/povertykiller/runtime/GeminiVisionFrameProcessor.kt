@@ -788,6 +788,7 @@ class GeminiVisionFrameProcessor(
     companion object {
         const val MODEL = "gemini-3.8-flash"
         private const val MAX_FRAME_AGE_MS = 45_000L
-        private const val MAX_MEMORY_NOTES = 8\n        private const val SCREENSHOT_TEST_WAIT_MS = 12_000L
+        private const val MAX_MEMORY_NOTES = 8
+        private const val SCREENSHOT_TEST_WAIT_MS = 12_000L
     }
 }
