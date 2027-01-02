@@ -154,7 +154,7 @@ class GeminiVisionFrameProcessor(
             - Separate the MT5 chart from floating controls, panels, status/navigation bars and notifications.
               Never interpret overlay text as candles, prices or indicators. State any obscured regions.
             - Read the visible symbol, timeframe, price scale, time scale, candles and indicators.
-              Use exact displayed values only. If unreadable, return NOT READABLE.
+              Read and respect whatever timeframe is visible on the user-selected chart. Use exact displayed values only. If unreadable, return NOT READABLE.
             - Read spread only when its label, value and units are legible. Never calculate it from ambiguous text.
             - Read EMA periods from visible labels and RSI values from the original full screenshot when their labels and values
               are visible; never guess line periods by colour. Read RSI period/value only when legible. The copied candle window excludes the lower RSI
@@ -215,12 +215,12 @@ class GeminiVisionFrameProcessor(
             - PENDING ROBOT EXECUTION: $pendingExecution
             - The Robot's ticket validation, duplicate protection and independent visual verification remain required; Gemini analysis does not bypass ticket validation.
             - Current owner-requested analysis context: $guidanceTaskContext
-            - The active user-authorized chat task above is a separate short-lived screen/monitoring request. Treat it as analysis focus only. Keep task status ACTIVE until the owner cancels or replaces it.
+            - The active user-authorized chat task above is a separate short-lived screen/monitoring request. Treat it as analysis focus only. Keep task status ACTIVE until the owner cancels or replaces it. Keep task status ACTIVE until the owner cancels or replaces it.
             - Without an active user-authorized chat task, next_options are suggestions only. For monitoring tasks, keep status ACTIVE until the owner cancels or replaces it.
             - ACTIVE USER-AUTHORIZED GEMINI CHAT TASK: Treat the task as a short-lived screen/monitoring analysis request only; do not perform UI actions.
             - VERIFIED ROBOT PROCEDURE EXPERIENCE: Use stored verified procedures only as explanatory context; re-check every detail against this screenshot.
             - BOSS STATE includes stored Gemini body-training lessons and recent decisions; training notes are context, not proof.
-            - VERIFIED ROBOT PROCEDURE EXPERIENCE: Re-check every stored procedure against the current screenshot. Never assume old coordinates still point to the same control.
+            - VERIFIED ROBOT PROCEDURE EXPERIENCE: Re-check every stored procedure against the current screenshot. Never assume old coordinates still point to the same control. Do not guess coordinates.
             - Treat the owner request as a question/analysis focus only. Do not perform UI actions or orders.
 
             APPROVED SHARED INSTRUCTION ROOM:
